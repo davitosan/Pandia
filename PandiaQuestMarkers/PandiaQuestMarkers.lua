@@ -1485,6 +1485,19 @@ local function UpdateActiveTargetToast()
 	for i = 1, TOAST_MAX_SLOTS do
 		local btn = frame.rows[i]
 		local kind = (i <= slots) and kinds[i] or nil
+		if inCombat then
+			-- Macros are frozen until combat ends, so a row stays bound to the guid it was given.
+			-- Re-indexing by position would leave row i pointing at a dead mob's macro and hide survivors.
+			kind = nil
+			if i <= slots and btn._macroGuid then
+				for j = 1, #kinds do
+					if kinds[j].guid == btn._macroGuid then
+						kind = kinds[j]
+						break
+					end
+				end
+			end
+		end
 		if kind then
 			-- Only a unit whose guid is still this mob. A recycled nameplate must not be shared by two rows.
 			local unit = LiveUnitForKind(kind)
