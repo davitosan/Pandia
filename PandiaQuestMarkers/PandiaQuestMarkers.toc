@@ -33,7 +33,10 @@
 ## IconTexture: Interface/AddOns/PandiaQuestMarkers/pandia-icon
 
 Locales.lua
+PandiaKit.lua
 Launcher.lua
 ToastLogic.lua
 QuestLogic.lua
 PandiaQuestMarkers.lua
+Toast.lua
+Options.lua

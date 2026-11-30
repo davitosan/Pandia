@@ -33,5 +33,6 @@
 ## IconTexture: Interface/AddOns/PandiaNameplates/pandia-icon
 
 Locales.lua
+PandiaKit.lua
 Launcher.lua
 PandiaNameplates.lua

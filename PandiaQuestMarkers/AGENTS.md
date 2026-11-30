@@ -11,7 +11,9 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - `PandiaQuestMarkers.toc` — load `Locales.lua`, then `ToastLogic.lua`, then `QuestLogic.lua`, then `PandiaQuestMarkers.lua`
 - `ToastLogic.lua` — pure layout, sticky, and icon-reservation helpers (`PandiaQuestMarkersToastLogic`); no WoW API; covered by `../tests/toast_logic_test.lua`
 - `QuestLogic.lua` — pure tooltip work state + hostile/friendly/tap-denied mark decision (`PandiaQuestMarkersQuestLogic`); covered by `../tests/quest_logic_test.lua`
-- `PandiaQuestMarkers.lua` — marking, tooltips, toast UI, options
+- `PandiaQuestMarkers.lua` — marking state, quest decisions, plate icons, scanning, events (exports helpers on `ns`)
+- `Toast.lua` — click-to-mark toast (secure rows, shells)
+- `Options.lua` — settings canvas
 - `Locales.lua` → `PandiaQuestMarkersLocale`
 
 ## Quest / tooltip logic
@@ -23,6 +25,15 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - Context off (Solo / Group / Raid / PvP checkbox, or the current instance does not match): hide plate icons and the toast. Turning the context back on scans again.
 - World objects: `TooltipDataProcessor` post-call, plus `GetWorldCursor` on mouseover and the 0.4s scan. Do not poll the cursor from `OnUpdate`. Wrap handlers in `pcall`.
 - No `COMBAT_LOG_EVENT_UNFILTERED` — free icons via dead unit / nameplate removed.
+
+## Performance rules
+
+- Quest decisions are cached per guid (`QuestMarkDecision`, ≤1s, wiped on quest-log / faction / tap-option changes). Do not call `C_TooltipInfo.GetUnit` outside `ComputeDecision`.
+- Find units by guid through the nameplate map (`tokenByGuid`, kept by `NAME_PLATE_UNIT_*` and each scan); `CurrentPlates()` fetches `GetNamePlates` once per frame.
+- Context (solo/group/raid/pvp) is cached and recomputed on `PLAYER_ENTERING_WORLD`, zone, roster and option changes. The 0.4s ticker only runs while the context allows marking.
+- Quest-log / roster bursts set flags for the next tick; `UNIT_FACTION` only matters for nameplate / target / mouseover tokens.
+- Per-guid tables (`sounded`, `heard`, `suppressed`, …) are pruned after 5 minutes unseen.
+- The toast skips unchanged shell layout, secure attributes and portraits.
 
 ## Toast / combat
 

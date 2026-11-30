@@ -1,6 +1,8 @@
 -- Appends local quest status after |Hquest: links in chat.
 
 local L = PandiaQuestLinksLocale
+local Kit = PandiaKit.PandiaQuestLinks
+local LinkLogic = PandiaQuestLinksLinkLogic
 local DB
 
 local STATE_ORDER = { "failed", "ready", "onQuest", "completed", "none" }
@@ -40,16 +42,7 @@ local function Defaults()
 	return t
 end
 
-local function CopyDefaults(dst, src)
-	for k, v in pairs(src) do
-		if type(v) == "table" then
-			dst[k] = dst[k] or {}
-			CopyDefaults(dst[k], v)
-		elseif dst[k] == nil then
-			dst[k] = v
-		end
-	end
-end
+local CopyDefaults = Kit.CopyDefaults
 
 local function HexOK(hex)
 	return type(hex) == "string" and hex:match("^%x%x%x%x%x%x$") ~= nil
@@ -64,7 +57,11 @@ local function RGBToHex(r, g, b)
 	return string.format("%02x%02x%02x", r * 255 + 0.5, g * 255 + 0.5, b * 255 + 0.5)
 end
 
-local function FormatStatus(key)
+-- Formatted "(text)" per state; rebuilt lazily after any option change.
+local statusCache = {}
+local NO_STATUS = false
+
+local function FormatStatusUncached(key)
 	local s = DB[key]
 	if not s or not s.enabled then
 		return nil
@@ -75,6 +72,22 @@ local function FormatStatus(key)
 	end
 	local color = HexOK(s.color) and s.color or STATE_DEFAULT_COLOR[key]
 	return "|cff" .. color .. "(" .. text .. ")|r"
+end
+
+local function FormatStatus(key)
+	if not DB then
+		return nil
+	end
+	local cached = statusCache[key]
+	if cached == nil then
+		cached = FormatStatusUncached(key) or NO_STATUS
+		statusCache[key] = cached
+	end
+	return cached or nil
+end
+
+local function InvalidateStatus()
+	wipe(statusCache)
 end
 
 local RefreshCanvas
@@ -144,13 +157,15 @@ local function Annotate(questID)
 end
 
 local function Filter(_, _, msg, ...)
-	local newMsg = msg:gsub("(|Hquest:(%d+)[^|]*|h%b[]|h)(|r?)", function(link, questID, trailing)
-		local status = Annotate(tonumber(questID))
-		return status and (link .. trailing .. status) or (link .. trailing)
-	end)
-	if newMsg ~= msg then
+	-- Forever can hand filters secret text in instances: never touch it.
+	if not DB or Kit.IsSecret(msg) or type(msg) ~= "string" then
+		return false
+	end
+	local newMsg, n = LinkLogic.Annotate(msg, Annotate)
+	if n > 0 then
 		return false, newMsg, ...
 	end
+	return false
 end
 
 for _, event in ipairs({
@@ -171,6 +186,8 @@ local canvas
 local rows = {}
 
 function RefreshCanvas()
+	-- Every option edit ends here, so drop formatted strings first.
+	InvalidateStatus()
 	if not canvas then
 		return
 	end

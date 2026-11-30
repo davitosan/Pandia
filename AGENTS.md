@@ -65,6 +65,9 @@ Unrelated local WIP: leave it unstaged or on its own branch — do not fold it i
 ## Shared addon patterns
 
 - Locales: `Locales.lua` → `Pandia*Locale`; `enUS` fallback.
+- Shared helpers: `PandiaKit.lua` (`PandiaKit[ADDON]`: `CopyDefaults`, `IsSecret`, `HasWowDropdown`, `SafeCall`, `AddSectionHeader`). Byte-identical in all four addons, like `Launcher.lua`; CI fails if copies differ.
+- Wrap secret-prone calls in `pcall`, but use `Kit.SafeCall` around whole handlers so real bugs still reach BugSack (errors mentioning "secret" stay silent).
+- Hot paths: no per-frame API calls (throttle first, then work), no tables/closures created per tick, and remember what was applied to a frame so repeats skip `SetFont`/`SetPoint`/`SetAttribute`.
 - Options: custom canvas via `Settings.RegisterCanvasLayoutCategory` (avoids Settings control taint); register with `C_Timer.After(0, …)` off `ADDON_LOADED`.
 - Addon compartment → `Pandia*_OnAddonCompartmentClick` → open category by `GetID()`; block in combat.
 - No slash commands in these addons (options UI only).
@@ -75,7 +78,12 @@ Release packaging and author checklist: [docs/CURSEFORGE.md](docs/CURSEFORGE.md)
 
 ## Tests
 
-Offline, no WoW client. CI job **tests / toast-logic** runs both:
+Offline, no WoW client. CI job **tests / toast-logic** runs:
 
 - `lua tests/toast_logic_test.lua` — toast width, centering, sticky rows, icon reservation
 - `lua tests/quest_logic_test.lua` — tooltip work state and hostile vs friendly mark decision
+- `lua tests/quest_links_test.lua` — status text placement after quest links (with/without `|r`)
+- `lua tests/chat_history_test.lua` — history escape/serialize round trip, V1 blobs, trimming
+- `lua tests/smoke_test.lua` — loads all four addons against `tests/wow_mock.lua`, fires login/nameplate/quest/combat events and frame ticks, pokes every options checkbox/slider, and checks behaviour plus API call budgets (`-v` prints call counts). A mock, not the client: still `/reload` in game.
+
+CI job **tests / lint** runs `python tools/lint.py` (needs `pip install lupa`): compile check, accidental globals, locals read before their declaration, shared files identical, UTF-8 without BOM.

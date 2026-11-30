@@ -1,0 +1,607 @@
+-- Minimal WoW client stand-in for offline smoke tests (no rendering, no real game state).
+-- Unknown frame methods are no-ops so addon UI code runs; unknown *globals* stay nil so a
+-- typo or missing local still errors. Not a substitute for an in-game /reload.
+
+local W = {}
+local unpack = unpack or table.unpack
+
+W.time = 1000
+W.counts = {} -- api name -> calls
+local function count(name)
+	W.counts[name] = (W.counts[name] or 0) + 1
+end
+W.count = count
+
+local function noop() end
+
+-- Frames ---------------------------------------------------------------------
+local eventFrames = {} -- event -> { frame = true }
+local allFrames = {}
+local Frame = {}
+local METHOD_PREFIXES = {
+	"^Set", "^Get", "^Clear", "^Enable", "^Disable", "^Register", "^Unregister", "^Start", "^Stop",
+	"^Lock", "^Unlock", "^Setup", "^Generate", "^Update", "^Refresh", "^Raise", "^Lower", "^Is",
+	"^Has", "^Create", "^Hook",
+}
+local FrameMT = {
+	__index = function(_, k)
+		local m = Frame[k]
+		if m ~= nil then
+			return m
+		end
+		-- Unknown widget methods are no-ops; unknown fields (child frames etc.) stay nil.
+		if type(k) == "string" then
+			for i = 1, #METHOD_PREFIXES do
+				if k:find(METHOD_PREFIXES[i]) then
+					return noop
+				end
+			end
+		end
+		return nil
+	end,
+}
+
+local function NewRegion(kind, name, parent)
+	local f = setmetatable({
+		_kind = kind,
+		_name = name,
+		_parent = parent,
+		_shown = true,
+		_scripts = {},
+		_attrs = {},
+		_level = parent and parent._level and parent._level + 1 or 1,
+		_strata = "MEDIUM",
+		_w = 100,
+		_h = 20,
+	}, FrameMT)
+	allFrames[#allFrames + 1] = f
+	if name then
+		_G[name] = f
+	end
+	return f
+end
+W.NewRegion = NewRegion
+
+function Frame:SetScript(k, fn)
+	self._scripts[k] = fn
+end
+function Frame:GetScript(k)
+	return self._scripts[k]
+end
+function Frame:HookScript(k, fn)
+	local old = self._scripts[k]
+	self._scripts[k] = function(...)
+		if old then
+			old(...)
+		end
+		fn(...)
+	end
+end
+function Frame:RegisterEvent(e)
+	eventFrames[e] = eventFrames[e] or {}
+	eventFrames[e][self] = true
+end
+Frame.RegisterUnitEvent = Frame.RegisterEvent
+function Frame:UnregisterEvent(e)
+	if eventFrames[e] then
+		eventFrames[e][self] = nil
+	end
+end
+function Frame:UnregisterAllEvents()
+	for _, set in pairs(eventFrames) do
+		set[self] = nil
+	end
+end
+function Frame:Show()
+	count("Show")
+	self._shown = true
+end
+function Frame:Hide()
+	count("Hide")
+	self._shown = false
+end
+function Frame:SetShown(v)
+	if v then
+		self:Show()
+	else
+		self:Hide()
+	end
+end
+function Frame:IsShown()
+	return self._shown
+end
+function Frame:IsVisible()
+	return self._shown
+end
+function Frame:GetParent()
+	return self._parent
+end
+function Frame:SetParent(p)
+	count("SetParent")
+	self._parent = p
+end
+function Frame:GetName()
+	return self._name
+end
+function Frame:GetFrameLevel()
+	return self._level
+end
+function Frame:SetFrameLevel(l)
+	count("SetFrameLevel")
+	self._level = l
+end
+function Frame:GetFrameStrata()
+	return self._strata
+end
+function Frame:SetFrameStrata(s)
+	count("SetFrameStrata")
+	self._strata = s
+end
+function Frame:SetSize(w, h)
+	self._w, self._h = w, h
+end
+function Frame:SetWidth(w)
+	self._w = w
+end
+function Frame:SetHeight(h)
+	self._h = h
+end
+function Frame:GetWidth()
+	return self._w
+end
+function Frame:GetHeight()
+	return self._h
+end
+function Frame:GetLeft()
+	return 0
+end
+function Frame:GetTop()
+	return 0
+end
+function Frame:GetCenter()
+	return 0, 0
+end
+function Frame:GetEffectiveScale()
+	return 1
+end
+function Frame:SetPoint()
+	count("SetPoint")
+end
+function Frame:ClearAllPoints()
+	count("ClearAllPoints")
+end
+function Frame:SetFont(path, size, flags)
+	count("SetFont")
+	self._font = { path, size, flags }
+end
+function Frame:GetFont()
+	if self._font then
+		return unpack(self._font)
+	end
+	return "Fonts\\FRIZQT__.TTF", 12, ""
+end
+function Frame:SetText(t)
+	self._text = t
+end
+function Frame:GetText()
+	return self._text
+end
+function Frame:GetStringWidth()
+	return 60
+end
+function Frame:SetTexture(t)
+	self._tex = t
+end
+function Frame:GetTexture()
+	return self._tex
+end
+function Frame:SetAttribute(k, v)
+	count("SetAttribute")
+	self._attrs[k] = v
+end
+function Frame:GetAttribute(k)
+	return self._attrs[k]
+end
+function Frame:IsForbidden()
+	return false
+end
+function Frame:SetValue(v)
+	self._value = v
+end
+function Frame:GetValue()
+	return self._value
+end
+function Frame:GetChecked()
+	return self._checked
+end
+function Frame:SetChecked(v)
+	self._checked = v
+end
+function Frame:SetScale(s)
+	count("SetScale")
+	self._scale = s
+end
+function Frame:SetActiveNoAnimation()
+	count("SetActiveNoAnimation")
+end
+function Frame:CreateFontString(name)
+	return NewRegion("FontString", name, self)
+end
+function Frame:CreateTexture(name)
+	return NewRegion("Texture", name, self)
+end
+function Frame:AddMessage(text, r, g, b)
+	self._messages = self._messages or {}
+	self._messages[#self._messages + 1] = text
+end
+
+function CreateFrame(kind, name, parent, template)
+	count("CreateFrame")
+	return NewRegion(kind, name, parent)
+end
+
+UIParent = NewRegion("Frame", "UIParent")
+Minimap = NewRegion("Frame", "Minimap")
+GameTooltip = NewRegion("GameTooltip", "GameTooltip")
+ChatFontNormal = NewRegion("Font", "ChatFontNormal")
+ColorPickerFrame = NewRegion("Frame", "ColorPickerFrame")
+NUM_CHAT_WINDOWS = 10
+for i = 1, NUM_CHAT_WINDOWS do
+	NewRegion("ScrollingMessageFrame", "ChatFrame" .. i)
+	NewRegion("Frame", "ChatFrame" .. i .. "ButtonFrame")
+end
+ChatFrame2.isCombatLog = true
+ChatFrameMenuButton = NewRegion("Button", "ChatFrameMenuButton")
+STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
+ChatTypeInfo = { SAY = { sticky = 1 }, PARTY = { sticky = 1 }, RAID = { sticky = 1 }, GUILD = { sticky = 1 } }
+
+-- Script runtime -------------------------------------------------------------
+local timers = {}
+C_Timer = {
+	After = function(_, fn)
+		timers[#timers + 1] = fn
+	end,
+}
+
+function W.FlushTimers()
+	while #timers > 0 do
+		local list = timers
+		timers = {}
+		for i = 1, #list do
+			list[i]()
+		end
+	end
+end
+
+function W.Fire(event, ...)
+	local set = eventFrames[event]
+	if not set then
+		return
+	end
+	local list = {}
+	for f in pairs(set) do
+		list[#list + 1] = f
+	end
+	for i = 1, #list do
+		local fn = list[i]._scripts.OnEvent
+		if fn then
+			fn(list[i], event, ...)
+		end
+	end
+end
+
+-- Advance time; runs every frame's OnUpdate once per step (one step = one rendered frame).
+function W.Frames(n, dt)
+	dt = dt or 0.05
+	for _ = 1, n do
+		W.time = W.time + dt
+		for i = 1, #allFrames do
+			local f = allFrames[i]
+			local fn = f._scripts.OnUpdate
+			if fn then
+				fn(f, dt)
+			end
+		end
+	end
+end
+
+function GetTime()
+	return W.time
+end
+function time()
+	return 1700000000
+end
+function GetCursorPosition()
+	return W.cursorX or 0, W.cursorY or 0
+end
+function InCombatLockdown()
+	return W.inCombat or false
+end
+function hooksecurefunc(a, b, c)
+	local tbl, name, fn = a, b, c
+	if type(a) == "string" then
+		tbl, name, fn = _G, a, b
+	end
+	local orig = tbl[name]
+	tbl[name] = function(...)
+		local r = { orig(...) }
+		fn(...)
+		return unpack(r)
+	end
+end
+function geterrorhandler()
+	return function(err)
+		W.errors = W.errors or {}
+		W.errors[#W.errors + 1] = err
+	end
+end
+function wipe(t)
+	for k in pairs(t) do
+		t[k] = nil
+	end
+	return t
+end
+function issecretvalue(v)
+	return type(v) == "table" and v.__secret == true
+end
+W.SECRET = { __secret = true }
+function Mixin(o, ...)
+	return o
+end
+function GetLocale()
+	return "enUS"
+end
+function GetChatTimestampFormat()
+	return nil
+end
+function PlaySound()
+	count("PlaySound")
+end
+SOUNDKIT = {}
+
+Settings = {
+	RegisterCanvasLayoutCategory = function(frame, name)
+		local c = { id = name }
+		function c:GetID()
+			return self.id
+		end
+		return c, { AddAnchorPoint = noop }
+	end,
+	RegisterCanvasLayoutSubcategory = function(parent, frame, name)
+		return Settings.RegisterCanvasLayoutCategory(frame, name)
+	end,
+	RegisterAddOnCategory = noop,
+	OpenToCategory = noop,
+}
+AddonCompartmentFrame = { registeredAddons = {}, RegisterAddon = function(self, e)
+	self.registeredAddons[#self.registeredAddons + 1] = e
+end }
+
+local chatFilters = {}
+ChatFrameUtil = {
+	AddMessageEventFilter = function(event, fn)
+		chatFilters[event] = chatFilters[event] or {}
+		table.insert(chatFilters[event], fn)
+	end,
+}
+W.chatFilters = chatFilters
+
+-- Units ----------------------------------------------------------------------
+-- W.units[token] = { guid, name, dead, player, related, hostile, tapDenied, raid, lines, class }
+W.units = {}
+local function U(unit)
+	return type(unit) == "string" and W.units[unit] or nil
+end
+
+function UnitGUID(unit)
+	count("UnitGUID")
+	local u = U(unit)
+	return u and u.guid
+end
+function UnitExists(unit)
+	return U(unit) ~= nil
+end
+function UnitName(unit)
+	local u = U(unit)
+	return u and u.name
+end
+function UnitFullName(unit)
+	local u = U(unit)
+	return u and u.name, u and u.realm
+end
+function UnitIsPlayer(unit)
+	local u = U(unit)
+	return u and u.player or false
+end
+function UnitClass(unit)
+	if unit == "player" then
+		return "Rogue", W.playerClass or "ROGUE"
+	end
+	local u = U(unit)
+	return u and u.class, u and u.class
+end
+function UnitIsDead(unit)
+	local u = U(unit)
+	return u and u.dead or false
+end
+UnitIsDeadOrGhost = UnitIsDead
+function UnitCanAttack(_, unit)
+	local u = U(unit)
+	return u and u.hostile or false
+end
+function UnitIsTapDenied(unit)
+	local u = U(unit)
+	return u and u.tapDenied or false
+end
+function UnitIsVisible(unit)
+	return U(unit) ~= nil
+end
+function GetRaidTargetIndex(unit)
+	local u = U(unit)
+	return u and u.raid
+end
+function UnitCastingInfo()
+	return nil
+end
+function UnitChannelInfo()
+	return nil
+end
+function GetComboPoints(_, unit)
+	local u = U(unit)
+	return u and u.cp or 0
+end
+function GetShapeshiftFormID()
+	return nil
+end
+function SetPortraitTexture(tex)
+	count("SetPortraitTexture")
+	tex._tex = "portrait"
+end
+function IsInInstance()
+	count("IsInInstance")
+	return false, "none"
+end
+function IsInRaid()
+	count("IsInRaid")
+	return false
+end
+function IsInGroup()
+	count("IsInGroup")
+	return false
+end
+C_ClassColor = {
+	GetClassColor = function()
+		return { GetRGB = function()
+			return 1, 0, 0
+		end }
+	end,
+}
+
+Enum = {
+	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17 },
+	TooltipDataType = { Unit = 2, Object = 9 },
+}
+C_TooltipInfo = {
+	GetUnit = function(unit)
+		count("GetUnit")
+		local u = U(unit)
+		return u and { type = 2, lines = u.lines or {} }
+	end,
+	GetWorldCursor = function()
+		count("GetWorldCursor")
+		return nil
+	end,
+}
+TooltipDataProcessor = { AddTooltipPostCall = noop }
+C_QuestLog = {
+	UnitIsRelatedToActiveQuest = function(unit)
+		local u = U(unit)
+		return u and u.related or false
+	end,
+	IsComplete = function()
+		return false
+	end,
+	IsOnQuest = function(id)
+		return id == 1
+	end,
+	IsFailed = function()
+		return false
+	end,
+	IsQuestFlaggedCompleted = function(id)
+		return id == 2
+	end,
+}
+
+-- Nameplates: token "nameplateN" -> plate frame with a UnitFrame/healthBar.
+W.plates = {}
+function W.AddPlate(token, unit)
+	W.units[token] = unit
+	local plate = W.plates[token]
+	if not plate then
+		plate = NewRegion("Frame", nil, UIParent)
+		plate.UnitFrame = NewRegion("Button", nil, plate)
+		plate.UnitFrame.healthBar = NewRegion("StatusBar", nil, plate.UnitFrame)
+		plate.UnitFrame.RaidTargetFrame = NewRegion("Frame", nil, plate.UnitFrame)
+		plate.UnitFrame.RaidTargetFrame.RaidTargetIcon = NewRegion("Texture", nil, plate.UnitFrame.RaidTargetFrame)
+		plate.UnitFrame.RaidTargetFrame.RaidTargetIcon._shown = false
+		W.plates[token] = plate
+	end
+	plate.namePlateUnitToken = token
+	plate.unitToken = token
+	plate.UnitFrame.unit = token
+	plate._active = true
+	W.Fire("NAME_PLATE_UNIT_ADDED", token)
+	return plate
+end
+function W.RemovePlate(token)
+	W.Fire("NAME_PLATE_UNIT_REMOVED", token)
+	local plate = W.plates[token]
+	if plate then
+		plate._active = false
+	end
+	W.units[token] = nil
+end
+C_NamePlate = {
+	GetNamePlates = function()
+		count("GetNamePlates")
+		local list = {}
+		for i = 1, 40 do
+			local p = W.plates["nameplate" .. i]
+			if p and p._active then
+				list[#list + 1] = p
+			end
+		end
+		return list
+	end,
+	GetNamePlateForUnit = function(unit)
+		local p = W.plates[unit]
+		return p and p._active and p or nil
+	end,
+}
+
+-- Load an addon's .toc file list with `...` = (addonName, private namespace).
+function W.LoadAddon(root, name)
+	local ns = {}
+	local toc = io.open(root .. name .. "/" .. name .. ".toc"):read("*a")
+	for line in toc:gmatch("[^\r\n]+") do
+		if not line:match("^##") and line:match("%S") then
+			local path = root .. name .. "/" .. line:gsub("\\", "/")
+			local chunk = assert(loadfile(path))
+			chunk(name, ns)
+		end
+	end
+	W.Fire("ADDON_LOADED", name)
+	return ns
+end
+
+-- Exercise option UIs: OnShow every frame, click each checkbox twice, nudge each slider.
+function W.PokeOptions()
+	local list = {}
+	for i = 1, #allFrames do
+		list[i] = allFrames[i]
+	end
+	for i = 1, #list do
+		local f = list[i]
+		if f._scripts.OnShow then
+			f._scripts.OnShow(f)
+		end
+	end
+	for i = 1, #list do
+		local f = list[i]
+		if f._kind == "CheckButton" and f._scripts.OnClick then
+			for _ = 1, 2 do
+				f._checked = not f._checked
+				f._scripts.OnClick(f)
+			end
+		elseif f._kind == "Slider" and f._scripts.OnValueChanged then
+			f._scripts.OnValueChanged(f, 100, true)
+		end
+	end
+	W.FlushTimers()
+end
+
+function W.ResetCounts()
+	W.counts = {}
+end
+
+return W
