@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.0.4
+
+- New: quest progress (7/10) on quest mob nameplates, with a sword icon for kills and a bag for item drops; toggle and position in the options
+- Progress stacks with the target name and combo pips from Pandia Nameplates and keeps clear of Blizzard's nameplate elements
+- Options grouped into sections
+- Click-to-mark toast drops mobs when their quest is ready for turn-in, and mobs out of sight after 15 seconds each
+- Mark icons no longer jump between visible mobs when all eight are in use; extra mobs get no icon until one frees up
+- Objectives under a completed quest no longer count as work (group members' rows)
+
 ## 1.0.3
 
 - Minimap options moved to their own Minimap page under the addon in the options list
