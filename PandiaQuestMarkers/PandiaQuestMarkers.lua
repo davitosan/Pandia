@@ -829,9 +829,9 @@ end
 ns.FindUnitByGUID = FindUnitByGUID
 
 local function ForgetGUID(guid)
-	local info = marks[guid]
-	if info then
-		local unit = FindUnitByGUID(guid) or info.unit
+	if marks[guid] then
+		-- Not marks[guid].unit: a recycled token would hide or paint another mob's icon.
+		local unit = FindUnitByGUID(guid)
 		if unit then
 			HideUnitIcon(unit)
 		end
@@ -863,17 +863,19 @@ local function PruneUnseen(now)
 	end
 end
 
--- Free an icon slot without clearing sounded/heard (pack eviction thrash).
-local function ReleaseIconOnly(guid)
-	local info = marks[guid]
-	if not info then
-		return
+-- Marked guid to take an icon from: out of sight, longest first; real raid marks last.
+-- Never a visible mob: two visible mobs would take the icon from each other every scan.
+local function UnseenVictim()
+	local best, bestT, bestReal
+	for guid, info in pairs(marks) do
+		if not FindUnitByGUID(guid) then
+			local real = lastReal[guid] ~= nil
+			if not best or (bestReal and not real) or (bestReal == real and info.t < bestT) then
+				best, bestT, bestReal = guid, info.t, real
+			end
+		end
 	end
-	local unit = FindUnitByGUID(guid) or info.unit
-	if unit then
-		HideUnitIcon(unit)
-	end
-	marks[guid] = nil
+	return best
 end
 
 local function IconInUse(icon, exceptGuid)
@@ -901,17 +903,15 @@ local function AllocIcon(guid)
 			return icon, true
 		end
 	end
-	-- All busy: evict lowest priority (last in order) so higher icons free up first.
-	for i = #MARK_ORDER, 1, -1 do
-		local icon = MARK_ORDER[i]
-		local victim = IconInUse(icon)
-		if victim then
-			ReleaseIconOnly(victim)
-			marks[guid] = { icon = icon, t = GetTime() }
-			return icon, true
-		end
+	-- Its old plate was cleared on removal; its last token may belong to another mob now.
+	local victim = UnseenVictim()
+	if victim then
+		local icon = marks[victim].icon
+		marks[victim] = nil
+		marks[guid] = { icon = icon, t = GetTime() }
+		return icon, true
 	end
-	-- Unreachable while MARK_ORDER is non-empty; callers treat nil as "no icon".
+	-- Eight visible mobs hold every icon: the rest go without.
 	return nil, false
 end
 
@@ -948,7 +948,7 @@ local function SyncManualRaidTarget(unit)
 		local other = IconInUse(real, guid)
 		if other then
 			-- Free the pool slot; that unit will get a new auto icon on next scan if still related.
-			local ou = FindUnitByGUID(other) or (marks[other] and marks[other].unit)
+			local ou = FindUnitByGUID(other)
 			marks[other] = nil
 			if ou then
 				HideUnitIcon(ou)
@@ -1071,6 +1071,7 @@ local function ConsiderUnit(unit, source)
 
 	local icon, isNew = AllocIcon(guid)
 	if not icon then
+		PlayDetectSoundOnce(guid, source)
 		return
 	end
 	marks[guid].unit = unit
@@ -1154,7 +1155,7 @@ local function SyncAllRaidTargets()
 	end
 	for guid, info in pairs(marks) do
 		if not suppressed[guid] and info.icon then
-			local unit = FindUnitByGUID(guid) or info.unit
+			local unit = FindUnitByGUID(guid)
 			if unit and not RealMarkIndex(unit) then
 				ShowUnitIcon(unit, info.icon)
 			end

@@ -51,7 +51,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 ## Sound
 
 - At most **one** detect ping per GUID (`sounded`); survives icon eviction.
-- Evict with `ReleaseIconOnly` (do not full `ForgetGUID`).
+- When all eight icons are taken, evict only a mob out of sight (`UnseenVictim`; not a full `ForgetGUID`). With eight visible, extra mobs get no icon: evicting a visible mob makes the icon jump every scan.
 - Object detect keeps a short per-name cooldown (loot tooltip flicker).
 
 ## Cross-addon

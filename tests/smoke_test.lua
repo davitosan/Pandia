@@ -190,6 +190,51 @@ check("unseen row expires", not toastShows("Gone Rat"))
 check("visible row stays", toastShows("Kobold"))
 run("kobold leaves", W.RemovePlate, "nameplate1")
 
+-- Icons: marks of mobs out of sight are reused; a visible mob never loses its icon.
+local function iconOf(i)
+	local tex = W.plates["nameplate" .. i].UnitFrame.RaidTargetFrame.RaidTargetIcon
+	return tex._shown and tex.pandiaQuestIcon or nil
+end
+for i = 1, 8 do
+	questMob("nameplate" .. i, "Left behind " .. i, "Creature-L" .. i, 50)
+end
+run("tick to mark eight", W.Frames, 10, 0.05)
+for i = 1, 8 do
+	run("leave " .. i, W.RemovePlate, "nameplate" .. i)
+end
+questMob("nameplate1", "Kobold Worker", "Creature-V1", 50)
+questMob("nameplate2", "Kobold Worker", "Creature-V2", 50)
+local a, b = iconOf(1), iconOf(2)
+check("both workers marked", a and b and a ~= b, tostring(a) .. " " .. tostring(b))
+for _ = 1, 10 do
+	run("worker tick", W.Frames, 10, 0.05)
+	check("worker icons stable", iconOf(1) == a and iconOf(2) == b)
+	run("raid target update", W.Fire, "RAID_TARGET_UPDATE")
+	check("stale marks not painted on recycled plates", iconOf(1) == a and iconOf(2) == b)
+end
+for i = 3, 9 do
+	questMob("nameplate" .. i, "Kobold Worker", "Creature-V" .. i, 50)
+end
+local before = {}
+for i = 1, 9 do
+	before[i] = iconOf(i)
+end
+check("eight visible icons, ninth none", #before == 8, #before)
+for _ = 1, 5 do
+	run("nine tick", W.Frames, 10, 0.05)
+	for i = 1, 9 do
+		check("nine visible stable " .. i, iconOf(i) == before[i])
+	end
+end
+run("ninth gets a freed icon: leave", W.RemovePlate, "nameplate4")
+run("tick after leave", W.Frames, 10, 0.05)
+check("ninth takes the freed icon", iconOf(9) == before[4], iconOf(9))
+for i = 1, 9 do
+	if i ~= 4 then
+		run("cleanup " .. i, W.RemovePlate, "nameplate" .. i)
+	end
+end
+
 run("options UIs", W.PokeOptions)
 run("ticks after options", W.Frames, 20, 0.05)
 
