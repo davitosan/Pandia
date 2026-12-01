@@ -135,6 +135,28 @@ d = M.Decide(true, false, false, "quest_complete", true)
 check("tap denied friendly ok", d.ok, false)
 check("tap denied friendly reason", d.reason, "tap_denied")
 
+-- Progress text for the nameplate name.
+local PT = { QuestObjective = "obj", QuestTitle = "title", QuestPlayer = "player" }
+local function progressOf(lines, isComplete, me)
+	return (select(5, M.QuestWorkStateFromLines(lines, isComplete, false, PT, me)))
+end
+check("progress from counts", progressOf({ { type = "obj", numFulfilled = 7, numRequired = 10 } }), "7/10")
+check("progress from text", progressOf({ { type = "obj", completed = false, leftText = "7/10 Kobold Worker slain" } }), "7/10")
+check("progress skips finished row", progressOf({
+	{ type = "obj", leftText = "8/8 Meat" },
+	{ type = "obj", leftText = "2/5 Pelts" },
+}), "2/5")
+check("no progress when done", progressOf({ { type = "obj", leftText = "10/10 Kobold" } }), nil)
+check("no progress for 0/1", progressOf({ { type = "obj", leftText = "0/1 Boss slain" } }), nil)
+check("no progress when secret", progressOf({ { type = "obj", completed = false, leftText = SECRET } }), nil)
+check("progress skips group member", progressOf({
+	{ type = "title", id = 9, leftText = "Cleanup" },
+	{ type = "player", leftText = "Friend" },
+	{ type = "obj", leftText = "1/10 Kobold" },
+	{ type = "player", leftText = "Me" },
+	{ type = "obj", leftText = "7/10 Kobold" },
+}, nil, "Me"), "7/10")
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)

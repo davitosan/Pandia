@@ -25,6 +25,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - Context off (Solo / Group / Raid / PvP checkbox, or the current instance does not match): hide plate icons and the toast. Turning the context back on scans again.
 - World objects: `TooltipDataProcessor` post-call, plus `GetWorldCursor` on mouseover and the 0.4s scan. Do not poll the cursor from `OnUpdate`. Wrap handlers in `pcall`.
 - No `COMBAT_LOG_EVENT_UNFILTERED` — free icons via dead unit / nameplate removed.
+- Name progress (`Kobold Worker (7/10)`): `SetFormattedText` on Blizzard's `UnitFrame.name`, re-applied from a `CompactUnitFrame_UpdateName` post-hook. Build from `UnitName`, never read the font string back. If the text is cut, the count goes first.
 
 ## Performance rules
 

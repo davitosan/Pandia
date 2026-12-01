@@ -19,7 +19,7 @@ globals = {
 read_globals = {
 	"AddonCompartmentFrame", "BackdropTemplateMixin", "BetterDate", "C_ClassColor", "C_CVar", "C_NamePlate",
 	"C_QuestLog", "C_Timer", "C_TooltipInfo", "C_XMLUtil", "ChatFontNormal", "ChatFrame_IsCombatLog",
-	"ChatFrame2", "ChatFrameMenuButton", "ChatFrameUtil", "ChatTypeInfo", "ColorPickerFrame", "CreateFrame",
+	"ChatFrame2", "ChatFrameMenuButton", "ChatFrameUtil", "ChatTypeInfo", "ColorPickerFrame", "CompactUnitFrame_UpdateName", "CreateFrame",
 	"Enum", "FCF_SetChatWindowFontSize", "GameTooltip", "GetChatTimestampFormat", "GetComboPoints",
 	"GetCursorPosition", "GetLocale", "GetRaidTargetIndex", "GetShapeshiftFormID", "GetTime",
 	"InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "LibStub", "Minimap", "Mixin",

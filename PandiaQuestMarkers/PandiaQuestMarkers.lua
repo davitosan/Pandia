@@ -121,6 +121,7 @@ local function Defaults()
 		pvp = false,
 		clickMark = true,
 		skipTapDenied = true,
+		nameProgress = true,
 		debug = false,
 		sound = false,
 		soundKey = "friend",
@@ -226,7 +227,7 @@ end
 ns.QuestIdIsComplete = QuestIdIsComplete
 
 local function QuestWorkStateFromLines(lines)
-	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled())
+	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, SafeText(UnitName("player")))
 end
 
 local function UnitQuestWorkState(unit)
@@ -294,11 +295,12 @@ local function ComputeDecision(unit)
 	local hostile = UnitIsHostile(unit)
 	-- Option default on: ignore mobs tagged by someone outside the group.
 	local tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
-	local work, workReason, detail, questID = UnitQuestWorkState(unit)
+	local work, workReason, detail, questID, progress = UnitQuestWorkState(unit)
 	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
 	local decided = QuestLogic.Decide(true, hostile, work, workReason, tapDenied)
 	decided.detail = detail or ""
 	decided.questID = questID
+	decided.progress = progress
 	return decided
 end
 
@@ -745,7 +747,67 @@ local function CurrentPlates()
 end
 ns.CurrentPlates = CurrentPlates
 
+-- nameplate token -> "7/10" shown after the mob name.
+local nameProgress = {}
+
+-- Writes Blizzard's name text but never reads it; the base name always comes from UnitName.
+local function ApplyNameProgress(unit)
+	local plate = PlateForUnit(unit)
+	local uf = UnitFrameParts(plate)
+	local fs = uf and uf.name
+	if not fs then
+		return
+	end
+	local okName, name = pcall(UnitName, unit)
+	if not okName or name == nil then
+		return
+	end
+	local progress = nameProgress[unit]
+	if not progress then
+		pcall(fs.SetText, fs, name)
+		return
+	end
+	pcall(fs.SetFormattedText, fs, "%s (%s)", name, progress)
+	-- Blizzard cuts long names at the bar's width: keep the count readable, cut the name.
+	local okCut, cut = pcall(fs.IsTruncated, fs)
+	if okCut and SafeBool(cut) == true then
+		pcall(fs.SetFormattedText, fs, "(%s) %s", progress, name)
+	end
+end
+
+local function SetNameProgress(unit, progress)
+	if nameProgress[unit] ~= progress then
+		nameProgress[unit] = progress
+		ApplyNameProgress(unit)
+	end
+end
+
+local function ClearAllNameProgress()
+	for unit in pairs(nameProgress) do
+		SetNameProgress(unit, nil)
+	end
+end
+
+-- An unreadable tooltip keeps the last count, like marks.
+local function UpdateNameProgress(unit, decision)
+	if not unit:find("^nameplate") or (decision and decision.uncertain) then
+		return
+	end
+	SetNameProgress(unit, decision and decision.ok and DB.nameProgress and decision.progress or nil)
+end
+
+-- Blizzard rewrites the name on target, threat and tap changes: append again.
+if type(CompactUnitFrame_UpdateName) == "function" then
+	hooksecurefunc("CompactUnitFrame_UpdateName", function(frame)
+		local unit = frame and frame.unit
+		if type(unit) == "string" and not Secret(unit) and nameProgress[unit] then
+			Kit.SafeCall(ApplyNameProgress, unit)
+		end
+	end)
+end
+
 local function HideAllPlateIcons()
+	ClearAllNameProgress()
 	local plates = CurrentPlates()
 	for i = 1, #plates do
 		HidePlateIcon(plates[i])
@@ -993,6 +1055,7 @@ local function ConsiderUnit(unit, source)
 	seenAt[guid] = GetTime()
 	-- Death frees the mark then re-scans the corpse as "new" — never sound/mark dead units.
 	if UnitLooksDead(unit) then
+		UpdateNameProgress(unit, nil)
 		if marks[guid] then
 			ReleaseMarkGUID(guid)
 		end
@@ -1000,6 +1063,7 @@ local function ConsiderUnit(unit, source)
 	end
 	local decision = QuestMarkDecision(unit)
 	local real = RealMarkIndex(unit)
+	UpdateNameProgress(unit, decision)
 	DebugLogSee(unit, guid, source, decision, real)
 
 	-- Real raid marks (Blizzard) can sit on unrelated mobs; log those even when we won't overlay.
@@ -1251,6 +1315,8 @@ events:SetScript("OnEvent", function(_, event, arg1)
 		else
 			HidePlateForUnitToken(arg1)
 		end
+		-- Blizzard rewrites the name when the plate gets its next unit.
+		nameProgress[arg1] = nil
 		UnmapToken(arg1)
 		return
 	end

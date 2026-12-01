@@ -186,6 +186,13 @@ end
 function Frame:SetText(t)
 	self._text = t
 end
+function Frame:SetFormattedText(fmt, ...)
+	count("SetFormattedText")
+	self._text = fmt:format(...)
+end
+function Frame:IsTruncated()
+	return #(self._text or "") > 24
+end
 function Frame:GetText()
 	return self._text
 end
@@ -481,7 +488,7 @@ C_ClassColor = {
 }
 
 Enum = {
-	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17 },
+	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 },
 	TooltipDataType = { Unit = 2, Object = 9 },
 }
 C_TooltipInfo = {
@@ -517,12 +524,16 @@ C_QuestLog = {
 
 -- Nameplates: token "nameplateN" -> plate frame with a UnitFrame/healthBar.
 W.plates = {}
+function CompactUnitFrame_UpdateName(frame)
+	frame.name:SetText(UnitName(frame.unit))
+end
 function W.AddPlate(token, unit)
 	W.units[token] = unit
 	local plate = W.plates[token]
 	if not plate then
 		plate = NewRegion("Frame", nil, UIParent)
 		plate.UnitFrame = NewRegion("Button", nil, plate)
+		plate.UnitFrame.name = NewRegion("FontString", nil, plate.UnitFrame)
 		plate.UnitFrame.healthBar = NewRegion("StatusBar", nil, plate.UnitFrame)
 		plate.UnitFrame.RaidTargetFrame = NewRegion("Frame", nil, plate.UnitFrame)
 		plate.UnitFrame.RaidTargetFrame.RaidTargetIcon = NewRegion("Texture", nil, plate.UnitFrame.RaidTargetFrame)
@@ -533,6 +544,7 @@ function W.AddPlate(token, unit)
 	plate.unitToken = token
 	plate.UnitFrame.unit = token
 	plate._active = true
+	CompactUnitFrame_UpdateName(plate.UnitFrame)
 	W.Fire("NAME_PLATE_UNIT_ADDED", token)
 	return plate
 end

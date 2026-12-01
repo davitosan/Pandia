@@ -235,6 +235,43 @@ for i = 1, 9 do
 	end
 end
 
+-- Quest progress after the mob name.
+local function plateName(i)
+	return W.plates["nameplate" .. i].UnitFrame.name._text
+end
+questMob("nameplate1", "Kobold Worker", "Creature-P1", 50)
+run("add plain", W.AddPlate, "nameplate2", { guid = "Creature-P2", name = "Cow", hostile = true, related = false, lines = {} })
+questMob("nameplate3", "Defias Night Runner Captain", "Creature-P3", 50)
+check("progress appended", plateName(1) == "Kobold Worker (3/8)", plateName(1))
+check("plain mob untouched", plateName(2) == "Cow", plateName(2))
+check("cut name keeps the count", plateName(3) == "(3/8) Defias Night Runner Captain", plateName(3))
+W.units.nameplate3.lines = {}
+run("blizzard rewrites name", CompactUnitFrame_UpdateName, W.plates.nameplate1.UnitFrame)
+check("progress survives name update", plateName(1) == "Kobold Worker (3/8)", plateName(1))
+W.units.nameplate1.lines[2] = objectiveLines(4)[1]
+run("QUEST_LOG_UPDATE kill credit", W.Fire, "QUEST_LOG_UPDATE")
+run("tick after credit", W.Frames, 10, 0.05)
+check("progress updates", plateName(1) == "Kobold Worker (4/8)", plateName(1))
+check("unreadable tooltip holds progress", plateName(3) == "(3/8) Defias Night Runner Captain", plateName(3))
+W.ResetCounts()
+run("progress steady", W.Frames, 60, 0.05)
+check("name not rewritten when unchanged", (W.counts.SetFormattedText or 0) == 0, W.counts.SetFormattedText)
+PandiaQuestMarkersDB.nameProgress = false
+run("tick option off", W.Frames, 10, 0.05)
+check("option off restores name", plateName(1) == "Kobold Worker", plateName(1))
+PandiaQuestMarkersDB.nameProgress = true
+run("tick option on", W.Frames, 10, 0.05)
+W.units.nameplate1.lines[2] = objectiveLines(8)[1]
+run("QUEST_LOG_UPDATE finished", W.Fire, "QUEST_LOG_UPDATE")
+run("tick after finish", W.Frames, 10, 0.05)
+check("finished mob name restored", plateName(1) == "Kobold Worker", plateName(1))
+run("recycle remove", W.RemovePlate, "nameplate3")
+run("recycle add", W.AddPlate, "nameplate3", { guid = "Creature-P4", name = "Sheep", hostile = true, related = false, lines = {} })
+check("recycled plate has plain name", plateName(3) == "Sheep", plateName(3))
+for i = 1, 3 do
+	run("cleanup name " .. i, W.RemovePlate, "nameplate" .. i)
+end
+
 run("options UIs", W.PokeOptions)
 run("ticks after options", W.Frames, 20, 0.05)
 
