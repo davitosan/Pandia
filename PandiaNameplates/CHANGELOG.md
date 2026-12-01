@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Minimap options moved to their own Minimap page under the addon in the options list
 - Event-driven repaint with one overlay per nameplate: much less work per frame, no font/anchor churn
 - Errors other than Forever secret-value ones now reach BugSack instead of being swallowed
 

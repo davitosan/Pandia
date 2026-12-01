@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Minimap options moved to their own Minimap page under the addon in the options list
 - Chat history: post-hook instead of replacing `AddMessage` (less taint), no per-line list shifting, faster login restore, smaller saved history (older saves still load)
 - History-cap and other sliders no longer re-compress history or re-style every chat window on each drag step
 - Max chat lines is re-applied after reload (before history restore); side buttons are only re-shown if Pandia hid them

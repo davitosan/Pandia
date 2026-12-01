@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Minimap options moved to their own Minimap page under the addon in the options list
 - Skip Forever secret chat lines (avoids errors in instances) and lines without quest links
 - Status text no longer splits a following color code when a quest link has no closing `|r`
 

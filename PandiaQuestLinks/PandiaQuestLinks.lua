@@ -198,7 +198,6 @@ function RefreshCanvas()
 		SetSwatchColor(row.swatch, s.color or STATE_DEFAULT_COLOR[key])
 		row.preview:SetText(FormatStatus(key) or ("|cff808080(" .. STATE_LABEL[key]() .. ")|r"))
 	end
-	PandiaLauncher.PandiaQuestLinks.Refresh()
 end
 
 local function BuildCanvas()
@@ -282,9 +281,6 @@ local function BuildCanvas()
 		PandiaLauncher.PandiaQuestLinks.Setup(DB, PandiaQuestLinks_OnAddonCompartmentClick)
 		RefreshCanvas()
 	end)
-	y = y - 42
-	PandiaLauncher.PandiaQuestLinks.AddOptions(canvas, y)
-
 	return canvas
 end
 
@@ -294,6 +290,7 @@ local function RegisterOptions()
 	local frame = BuildCanvas()
 	local category = Settings.RegisterCanvasLayoutCategory(frame, L.OPTIONS_TITLE)
 	Settings.RegisterAddOnCategory(category)
+	PandiaLauncher.PandiaQuestLinks.RegisterSubcategory(category)
 	optionsCategory = category
 end
 

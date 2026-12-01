@@ -61,7 +61,7 @@ Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have *
 
 ## Options
 
-- Parent canvas + `Settings.RegisterCanvasLayoutSubcategory` pages: **Display** (font/fade/layout/side buttons), **History** (live max-lines + saved), **Sticky** (two-column type toggles). Parent holds blurb + Reset.
+- Parent canvas + `Settings.RegisterCanvasLayoutSubcategory` pages: **Display** (font/fade/layout/side buttons), **History** (live max-lines + saved), **Sticky** (two-column type toggles), **Minimap** (from `Launcher.lua`). Parent holds blurb + Reset.
 - Register with `C_Timer.After(0, …)` off `ADDON_LOADED`
 - Outline / font face / insert mode: `WowStyle1DropdownTemplate` (cycle-button fallback)
 - Shadow X/Y: sliders ±5 px; shadow alpha on the color picker only

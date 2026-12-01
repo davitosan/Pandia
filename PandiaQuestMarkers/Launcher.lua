@@ -162,7 +162,7 @@ function M.Setup(database, openFn)
 	ApplyCompartment()
 end
 
-function M.Refresh()
+local function Refresh()
 	if not db then
 		return
 	end
@@ -175,7 +175,13 @@ function M.Refresh()
 	end
 end
 
-function M.AddOptions(parent, y)
+-- Own page under the addon's entry in the AddOns options list (behind its expand button).
+function M.RegisterSubcategory(parentCategory)
+	local parent = CreateFrame("Frame")
+	parent:Hide()
+	parent:SetScript("OnShow", Refresh)
+	local y = -16
+
 	local section = parent:CreateFontString(nil, "ARTWORK", "GameFontNormal")
 	section:SetPoint("TOPLEFT", 16, y)
 	section:SetText(L.SECTION_LAUNCHER)
@@ -211,8 +217,6 @@ function M.AddOptions(parent, y)
 		MinimapDB().minimapPos = 220
 		UpdateButtonPosition()
 	end)
-	y = y - 36
 
-	M.Refresh()
-	return y
+	Settings.RegisterCanvasLayoutSubcategory(parentCategory, parent, L.SECTION_LAUNCHER)
 end
