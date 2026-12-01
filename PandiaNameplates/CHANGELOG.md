@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.3
 
 - Minimap options moved to their own Minimap page under the addon in the options list
 - Event-driven repaint with one overlay per nameplate: much less work per frame, no font/anchor churn

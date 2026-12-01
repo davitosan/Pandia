@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.3
 
 - Minimap options moved to their own Minimap page under the addon in the options list
 - Chat history: post-hook instead of replacing `AddMessage` (less taint), no per-line list shifting, faster login restore, smaller saved history (older saves still load)
