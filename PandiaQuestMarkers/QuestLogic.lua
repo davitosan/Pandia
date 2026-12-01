@@ -33,6 +33,20 @@ function M.SafeBool(v)
 	return nil
 end
 
+-- done, required from an objective row, or nil when unreadable.
+function M.ObjectiveCounts(line)
+	local a, b = M.SafeNum(line.numFulfilled), M.SafeNum(line.numRequired)
+	if a and b then
+		return a, b
+	end
+	local text = M.SafeText(line.leftText)
+	if text then
+		local x, y = text:match("(%d+)%s*/%s*(%d+)")
+		return tonumber(x), tonumber(y)
+	end
+	return nil
+end
+
 -- true = incomplete, false = finished, nil = unknown (incl. secret Forever fields)
 function M.TooltipObjectiveIncomplete(line)
 	local completed = M.SafeBool(line.completed)
@@ -42,29 +56,50 @@ function M.TooltipObjectiveIncomplete(line)
 	if completed == false then
 		return true
 	end
-	local a, b = M.SafeNum(line.numFulfilled), M.SafeNum(line.numRequired)
+	local a, b = M.ObjectiveCounts(line)
 	if a and b then
 		return a < b
-	end
-	local text = M.SafeText(line.leftText)
-	if text then
-		local x, y = text:match("(%d+)%s*/%s*(%d+)")
-		if x and y then
-			return tonumber(x) < tonumber(y)
-		end
 	end
 	return nil
 end
 
+-- "monster" (kill), "item" (collect), ... of the objective a tooltip row shows, or nil when unsure.
+-- The row has no type of its own: match its text, then its counts, then take the only type there is.
+function M.ObjectiveKind(objectives, line, done, required)
+	if type(objectives) ~= "table" then
+		return nil
+	end
+	local text = M.SafeText(line.leftText)
+	local byCount, only
+	for i = 1, #objectives do
+		local o = objectives[i]
+		local kind = M.SafeText(o.type)
+		local otext = M.SafeText(o.text)
+		if text and otext and otext ~= "" and text:find(otext, 1, true) then
+			return kind
+		end
+		if M.SafeNum(o.numFulfilled) == done and M.SafeNum(o.numRequired) == required then
+			byCount = (byCount == nil or byCount == kind) and kind or false
+		end
+		only = (only == nil or only == kind) and kind or false
+	end
+	return byCount or only or nil
+end
+
 -- work, reason, detail, questID (of the incomplete work) from tooltip lines (units or world objects).
+-- Fifth value: "7/10" of the first incomplete row that is ours (playerName tells group members' rows apart).
+-- Sixth value: kind of that row; getObjectives(questID) -> C_QuestLog.GetQuestObjectives list.
 -- isComplete(questID) -> true/false/nil. wantDetail includes debug strings.
-function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
+function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, playerName, getObjectives)
 	if not lines then
 		return nil, "no_tooltip_data", ""
 	end
 	lineTypes = lineTypes or (Enum and Enum.TooltipDataLineType)
 	local objType = lineTypes and lineTypes.QuestObjective
 	local titleType = lineTypes and lineTypes.QuestTitle
+	local playerType = lineTypes and lineTypes.QuestPlayer
+	local otherPlayer = false
+	local progress, progressKind
 	local sawObjective = false
 	local sawIncomplete = false
 	local sawKnownObjective = false
@@ -93,6 +128,16 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 				if state then
 					sawIncomplete = true
 					workID = workID or titleID
+					if not progress and not otherPlayer then
+						local done, required = M.ObjectiveCounts(line)
+						-- "0/1" (interact, boss) says nothing.
+						if done and required and required > 1 then
+							progress = string.format("%d/%d", done, required)
+							if titleID and getObjectives then
+								progressKind = M.ObjectiveKind(getObjectives(titleID), line, done, required)
+							end
+						end
+					end
 				end
 			end
 			if wantDetail then
@@ -104,7 +149,11 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 					tostring(M.SafeNum(line.numRequired) or "?")
 				)
 			end
+		elseif playerType and lineType == playerType then
+			local who = M.SafeText(line.leftText)
+			otherPlayer = not (who and playerName and who:find(playerName, 1, true))
 		elseif titleType and lineType == titleType then
+			otherPlayer = false
 			local qid = M.SafeNum(line.id)
 			local complete = nil
 			if qid and isComplete then
@@ -130,7 +179,7 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 	end
 	local detail = bits and table.concat(bits, "; ") or ""
 	if sawIncomplete then
-		return true, "incomplete_objective", detail, workID
+		return true, "incomplete_objective", detail, workID, progress, progressKind
 	end
 	if sawKnownObjective then
 		return false, "objectives_finished", detail

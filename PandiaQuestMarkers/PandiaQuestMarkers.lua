@@ -121,6 +121,8 @@ local function Defaults()
 		pvp = false,
 		clickMark = true,
 		skipTapDenied = true,
+		plateProgress = true,
+		plateProgressPos = "BOTTOM",
 		debug = false,
 		sound = false,
 		soundKey = "friend",
@@ -225,8 +227,21 @@ end
 
 ns.QuestIdIsComplete = QuestIdIsComplete
 
+-- questID -> objectives list, wiped with the decision cache (the API builds a table per call).
+local objectivesCache = {}
+
+local function QuestObjectives(questID)
+	local list = objectivesCache[questID]
+	if list == nil then
+		local ok, result = pcall(C_QuestLog.GetQuestObjectives, questID)
+		list = ok and type(result) == "table" and result or false
+		objectivesCache[questID] = list
+	end
+	return list
+end
+
 local function QuestWorkStateFromLines(lines)
-	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled())
+	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, SafeText(UnitName("player")), QuestObjectives)
 end
 
 local function UnitQuestWorkState(unit)
@@ -294,11 +309,12 @@ local function ComputeDecision(unit)
 	local hostile = UnitIsHostile(unit)
 	-- Option default on: ignore mobs tagged by someone outside the group.
 	local tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
-	local work, workReason, detail, questID = UnitQuestWorkState(unit)
+	local work, workReason, detail, questID, progress, kind = UnitQuestWorkState(unit)
 	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
 	local decided = QuestLogic.Decide(true, hostile, work, workReason, tapDenied)
 	decided.detail = detail or ""
 	decided.questID = questID
+	decided.progress, decided.progressKind = progress, kind
 	return decided
 end
 
@@ -314,6 +330,7 @@ local function InvalidateDecisions(guid)
 		decisionCache[guid] = nil
 	else
 		wipe(decisionCache)
+		wipe(objectivesCache)
 	end
 end
 ns.InvalidateDecisions = InvalidateDecisions
@@ -322,6 +339,7 @@ ns.InvalidateDecisions = InvalidateDecisions
 local function ExpireDecisions(now)
 	if now - decisionCacheAt >= DECISION_TTL then
 		wipe(decisionCache)
+		wipe(objectivesCache)
 		decisionCacheAt = now
 	end
 end
@@ -697,6 +715,119 @@ local function HideUnitIcon(unit)
 	end
 end
 
+-- Quest progress next to the health bar. Same sides as the combo pips in Pandia Nameplates.
+-- point, barPoint, x, y
+local PROGRESS_ANCHOR = {
+	TOPLEFT = { "BOTTOMLEFT", "TOPLEFT", 0, 2 },
+	TOP = { "BOTTOM", "TOP", 0, 2 },
+	TOPRIGHT = { "BOTTOMRIGHT", "TOPRIGHT", 0, 2 },
+	LEFT = { "RIGHT", "LEFT", -30, 0 }, -- left of the raid mark
+	RIGHT = { "LEFT", "RIGHT", 4, 0 },
+	BOTTOMLEFT = { "TOPLEFT", "BOTTOMLEFT", 0, -2 },
+	BOTTOM = { "TOP", "BOTTOM", 0, -2 },
+	BOTTOMRIGHT = { "TOPRIGHT", "BOTTOMRIGHT", 0, -2 },
+}
+ns.PROGRESS_POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
+local PROGRESS_ICON = 14
+
+local function SetKillIcon(tex)
+	tex:SetTexture("Interface\\Cursor\\Attack")
+	tex:SetTexCoord(0, 1, 0, 1) -- SetAtlas leaves its own coords
+end
+local function SetItemIcon(tex)
+	tex:SetAtlas("ParagonReputation_Bag")
+end
+local KIND_ICON = { monster = SetKillIcon, item = SetItemIcon }
+
+-- Region to sit against: past the name on top, past the level box on the right.
+local function ProgressRelative(uf, bar, pos)
+	if pos == "RIGHT" then
+		local level = uf.PlayerLevelDiffFrame
+		return level and level:IsShown() and level or bar
+	end
+	local name = uf.name
+	if pos:find("^TOP") and name and name:IsShown() then
+		-- A name inside the bar is anchored LEFT; then the bar is the top edge.
+		local ok, point = pcall(name.GetPoint, name, 1)
+		if ok and not Secret(point) and point ~= "LEFT" then
+			return name
+		end
+	end
+	return bar
+end
+
+local function HideProgress(plate)
+	local f = plate.PandiaQuestProgress
+	if f then
+		f:Hide()
+	end
+end
+
+-- Runs every scan for each quest mob: only touches what changed.
+local function ShowProgress(plate, text, kind)
+	local uf, bar = UnitFrameParts(plate)
+	if not bar then
+		return
+	end
+	local f = plate.PandiaQuestProgress
+	if not f then
+		f = CreateFrame("Frame", nil, plate)
+		f.icon = f:CreateTexture(nil, "OVERLAY")
+		f.icon:SetSize(PROGRESS_ICON, PROGRESS_ICON)
+		f.icon:SetPoint("LEFT")
+		f.text = f:CreateFontString(nil, "OVERLAY")
+		f.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
+		f.text:SetPoint("RIGHT")
+		f:Hide()
+		plate.PandiaQuestProgress = f
+	end
+	if f.shownText ~= text or f.shownKind ~= kind then
+		f.shownText, f.shownKind = text, kind
+		f.text:SetText(text)
+		local setIcon = KIND_ICON[kind]
+		if setIcon then
+			setIcon(f.icon)
+		end
+		f.icon:SetShown(setIcon ~= nil)
+		f:SetSize(f.text:GetStringWidth() + (setIcon and PROGRESS_ICON + 2 or 0), PROGRESS_ICON)
+	end
+	local pos = PROGRESS_ANCHOR[DB.plateProgressPos] and DB.plateProgressPos or "BOTTOM"
+	local rel = ProgressRelative(uf, bar, pos)
+	if f.shownPos ~= pos or f.shownRel ~= rel then
+		f.shownPos, f.shownRel = pos, rel
+		local a = PROGRESS_ANCHOR[pos]
+		f:ClearAllPoints()
+		f:SetPoint(a[1], rel, a[2], a[3], a[4])
+	end
+	-- Under the cast bar, so the spell name stays readable while casting.
+	local cast = uf.castBar or (uf.CastBarsContainer and uf.CastBarsContainer.castBar)
+	local level = uf:GetFrameLevel() + 20
+	if cast and not (cast.IsForbidden and cast:IsForbidden()) then
+		level = math.max(0, cast:GetFrameLevel() - 1)
+	end
+	if f.shownLevel ~= level then
+		f.shownLevel = level
+		f:SetFrameLevel(level)
+	end
+	f:Show()
+end
+
+-- An unreadable tooltip keeps the last count, like marks.
+local function UpdateProgress(unit, decision)
+	if not unit:find("^nameplate") or (decision and decision.uncertain) then
+		return
+	end
+	local plate = PlateForUnit(unit)
+	if not plate then
+		return
+	end
+	if decision and decision.ok and decision.progress and DB.plateProgress then
+		ShowProgress(plate, decision.progress, decision.progressKind)
+	else
+		HideProgress(plate)
+	end
+end
+
 local function PlateToken(plate)
 	return plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
 end
@@ -706,6 +837,7 @@ local function HidePlateIcon(plate)
 	if not plate then
 		return
 	end
+	HideProgress(plate)
 	if plate.PandiaQuestMark then
 		plate.PandiaQuestMark:Hide()
 	end
@@ -993,6 +1125,7 @@ local function ConsiderUnit(unit, source)
 	seenAt[guid] = GetTime()
 	-- Death frees the mark then re-scans the corpse as "new" — never sound/mark dead units.
 	if UnitLooksDead(unit) then
+		UpdateProgress(unit, nil)
 		if marks[guid] then
 			ReleaseMarkGUID(guid)
 		end
@@ -1000,6 +1133,7 @@ local function ConsiderUnit(unit, source)
 	end
 	local decision = QuestMarkDecision(unit)
 	local real = RealMarkIndex(unit)
+	UpdateProgress(unit, decision)
 	DebugLogSee(unit, guid, source, decision, real)
 
 	-- Real raid marks (Blizzard) can sit on unrelated mobs; log those even when we won't overlay.

@@ -164,8 +164,9 @@ end
 function Frame:GetEffectiveScale()
 	return 1
 end
-function Frame:SetPoint()
+function Frame:SetPoint(...)
 	count("SetPoint")
+	self._point = { ... }
 end
 function Frame:ClearAllPoints()
 	count("ClearAllPoints")
@@ -191,6 +192,9 @@ function Frame:GetText()
 end
 function Frame:GetStringWidth()
 	return 60
+end
+function Frame:SetAtlas(t)
+	self._tex = t
 end
 function Frame:SetTexture(t)
 	self._tex = t
@@ -481,7 +485,7 @@ C_ClassColor = {
 }
 
 Enum = {
-	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17 },
+	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 },
 	TooltipDataType = { Unit = 2, Object = 9 },
 }
 C_TooltipInfo = {
@@ -504,6 +508,10 @@ C_QuestLog = {
 	IsComplete = function()
 		return false
 	end,
+	GetQuestObjectives = function(id)
+		count("GetQuestObjectives")
+		return W.objectives and W.objectives[id]
+	end,
 	IsOnQuest = function(id)
 		return id == 1
 	end,
@@ -523,6 +531,7 @@ function W.AddPlate(token, unit)
 	if not plate then
 		plate = NewRegion("Frame", nil, UIParent)
 		plate.UnitFrame = NewRegion("Button", nil, plate)
+		plate.UnitFrame.name = NewRegion("FontString", nil, plate.UnitFrame)
 		plate.UnitFrame.healthBar = NewRegion("StatusBar", nil, plate.UnitFrame)
 		plate.UnitFrame.RaidTargetFrame = NewRegion("Frame", nil, plate.UnitFrame)
 		plate.UnitFrame.RaidTargetFrame.RaidTargetIcon = NewRegion("Texture", nil, plate.UnitFrame.RaidTargetFrame)
