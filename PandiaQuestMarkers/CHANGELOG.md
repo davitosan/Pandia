@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.0.3
 
 - Minimap options moved to their own Minimap page under the addon in the options list
+- Click-to-mark toast rows stay tied to their mob in combat, so surviving mobs are not hidden and clicks do not use a dead mob's macro
 - Large CPU and garbage reduction in quest areas: cached quest decisions, guid-to-nameplate map, cached group context, coalesced quest-log/faction events, no duplicate raid-target sync
 - Toast only rewrites secure macros, layout and portraits when something changed
 - Per-mob memory is pruned after 5 minutes out of sight
