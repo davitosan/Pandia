@@ -63,30 +63,33 @@ local function AddLabeledCheck(parent, x, y, labelText, onClick)
 	return check
 end
 
-local function AddCheckRow(parent, y, labelText, onClick, labelW, controlX)
+-- Every row is ROW_H tall with label and control centered on the same line.
+local ROW_H = 34
+local SECTION_GAP = 16
+
+local function AddRowLabel(parent, y, text, labelW)
 	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 6)
+	label:SetPoint("LEFT", parent, "TOPLEFT", 16, y - 16)
 	label:SetWidth(labelW)
 	label:SetWordWrap(false)
 	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
+	label:SetText(text)
+end
+
+local function AddCheckRow(parent, y, labelText, onClick, labelW, controlX)
+	AddRowLabel(parent, y, labelText, labelW)
 	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	check:SetPoint("TOPLEFT", controlX, y)
 	check:SetScript("OnClick", onClick)
-	return check, y - 32
+	return check, y - ROW_H
 end
 
 local function AddChoiceDropdown(parent, y, labelText, keys, getKey, setKey, labelFn, labelW, controlX)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 4)
-	label:SetWidth(labelW)
-	label:SetWordWrap(false)
-	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
+	AddRowLabel(parent, y, labelText, labelW)
 
 	if HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-		drop:SetPoint("TOPLEFT", controlX, y)
+		drop:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
 		drop:SetWidth(180)
 		drop:SetupMenu(function(_, root)
 			for i = 1, #keys do
@@ -98,12 +101,12 @@ local function AddChoiceDropdown(parent, y, labelText, keys, getKey, setKey, lab
 				end)
 			end
 		end)
-		return drop, y - 32
+		return drop, y - ROW_H
 	end
 
 	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	btn:SetSize(180, 22)
-	btn:SetPoint("TOPLEFT", controlX, y)
+	btn:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
 	function btn:Refresh()
 		self:SetText(labelFn(getKey()))
 	end
@@ -120,7 +123,7 @@ local function AddChoiceDropdown(parent, y, labelText, keys, getKey, setKey, lab
 		self:Refresh()
 	end)
 	btn:Refresh()
-	return btn, y - 32
+	return btn, y - ROW_H
 end
 
 local function SoundWhenSummary()
@@ -148,16 +151,11 @@ local function SoundWhenSummary()
 end
 
 local function AddMultiCheckboxDropdown(parent, y, labelText, keys, labelFn, isOn, setOn, summaryFn, labelW, controlX)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 4)
-	label:SetWidth(labelW)
-	label:SetWordWrap(false)
-	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
+	AddRowLabel(parent, y, labelText, labelW)
 
 	if HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-		drop:SetPoint("TOPLEFT", controlX, y)
+		drop:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
 		drop:SetWidth(280)
 		drop:SetupMenu(function(_, root)
 			for i = 1, #keys do
@@ -184,12 +182,12 @@ local function AddMultiCheckboxDropdown(parent, y, labelText, keys, labelFn, isO
 				self:GenerateMenu()
 			end
 		end
-		return drop, y - 32
+		return drop, y - ROW_H
 	end
 
 	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	btn:SetSize(280, 22)
-	btn:SetPoint("TOPLEFT", controlX, y)
+	btn:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
 	function btn:Refresh()
 		self:SetText(summaryFn())
 	end
@@ -207,7 +205,7 @@ local function AddMultiCheckboxDropdown(parent, y, labelText, keys, labelFn, isO
 		self:Refresh()
 	end)
 	btn:Refresh()
-	return btn, y - 32
+	return btn, y - ROW_H
 end
 
 local function BuildCanvas()
@@ -250,7 +248,7 @@ local function BuildCanvas()
 	widgets.pvp = AddLabeledCheck(canvas, 388, y, L.CTX_PVP, function(self)
 		SetContextFlag("pvp", self:GetChecked())
 	end)
-	y = y - 36
+	y = y - ROW_H
 	widgets.clickMark, y = AddCheckRow(canvas, y, L.CLICK_MARK, function(self)
 		DB.clickMark = self:GetChecked() and true or false
 		if not DB.clickMark then
@@ -264,6 +262,8 @@ local function BuildCanvas()
 			ScanVisible()
 		end
 	end, labelW, controlX)
+
+	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_PROGRESS)
 	widgets.plateProgress, y = AddCheckRow(canvas, y, L.PLATE_PROGRESS, function(self)
 		DB.plateProgress = self:GetChecked() and true or false
 		if ApplyContextGate() then
@@ -281,7 +281,7 @@ local function BuildCanvas()
 		return L["POS_" .. pos]
 	end, labelW, controlX)
 
-	y = AddSectionHeader(canvas, y, L.SECTION_SOUND)
+	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_SOUND)
 	widgets.sound, y = AddCheckRow(canvas, y, L.SOUND_ENABLE, function(self)
 		DB.sound = self:GetChecked() and true or false
 	end, labelW, controlX)
@@ -305,7 +305,7 @@ local function BuildCanvas()
 	end, labelW, controlX)
 	local preview = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
 	preview:SetSize(90, 22)
-	preview:SetPoint("TOPLEFT", controlX + 188, soundY)
+	preview:SetPoint("LEFT", canvas, "TOPLEFT", controlX + 188, soundY - 16)
 	preview:SetText(L.SOUND_PREVIEW)
 	preview:SetScript("OnClick", PlayConfiguredSound)
 	widgets.soundPreview = preview
@@ -318,7 +318,7 @@ local function BuildCanvas()
 		return CHANNEL_LABEL[key]()
 	end, labelW, controlX)
 
-	y = y - 8
+	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_ADVANCED)
 	widgets.debug, y = AddCheckRow(canvas, y, L.DEBUG, function(self)
 		DB.debug = self:GetChecked() and true or false
 		if DB.debug then
