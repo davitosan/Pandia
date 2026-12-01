@@ -40,8 +40,9 @@ end
 
 -- Every position combination, with and without Blizzard's elements, short and long names.
 local ENVS = {
-	{ barW = 133, top = 2, bottom = 2, left = 4, right = 4 },
-	{ barW = 133, top = 43, bottom = 20, left = 46, right = 75 },
+	{ barW = 133, top = 2, bottom = 2, left = 4, right = 4, debuffW = 0, debuffH = 0 },
+	{ barW = 133, top = 18, bottom = 20, left = 46, right = 75, debuffW = 25, debuffH = 25 },
+	{ barW = 133, top = 18, bottom = 20, left = 46, right = 75, debuffW = 250, debuffH = 25 },
 }
 local combos, clashes, short = 0, 0, 0
 for _, env in ipairs(ENVS) do
@@ -68,6 +69,10 @@ for _, env in ipairs(ENVS) do
 						local l, b, r, t = rect(s, env)
 						local clear = (s.side == "TOP" and b >= BAR_H + env.top) or (s.side == "BOTTOM" and t <= -env.bottom)
 							or (s.side == "LEFT" and r <= -env.left) or (s.side == "RIGHT" and l >= env.barW + env.right)
+						-- Debuffs: over them, or beside them.
+						if s.side == "TOP" and l < env.debuffW and r > 0 and b < BAR_H + env.top + env.debuffH then
+							clear = false
+						end
 						if not clear then
 							short = short + 1
 						end
@@ -77,7 +82,7 @@ for _, env in ipairs(ENVS) do
 		end
 	end
 end
-check("combinations covered", combos, 2 * 3 * 512)
+check("combinations covered", combos, 3 * 3 * 512)
 check("no element overlaps another on its side", clashes, 0)
 check("every element clears Blizzard's", short, 0)
 
@@ -94,6 +99,15 @@ check("opposite corners that fit share a row", place("BOTTOMLEFT", "BOTTOMRIGHT"
 check("same corner stacks", place("BOTTOM", "BOTTOM").progress.y, -17)
 check("target name stays closest", place("BOTTOM", "BOTTOM").target.y, -2)
 check("left stacks outward", place("LEFT", "LEFT").progress.x, -67)
+
+-- One debuff at the left edge: only elements above it move up.
+env = ENVS[2]
+check("centered beside one debuff stays down", place("BOTTOM", "TOP").progress.y, 18)
+check("left above one debuff moves up", place("BOTTOM", "TOPLEFT").progress.y, 43)
+check("right beside one debuff stays down", place("BOTTOM", "TOPRIGHT").progress.y, 18)
+env = ENVS[3]
+check("full debuff row lifts everything", place("BOTTOM", "TOPRIGHT").progress.y, 43)
+env = ENVS[1]
 
 -- A slot that is off takes no room.
 local slots = place("BOTTOM", "BOTTOM")
