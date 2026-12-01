@@ -319,6 +319,8 @@ do
 		return icons
 	end
 	local noDebuffs = at("TOP")
+	icons = 1
+	check("top stays down beside one debuff", at("TOP") == noDebuffs, at("TOP"))
 	icons = 2
 	check("top clears debuffs", at("TOP") == noDebuffs + 25, at("TOP"))
 	uf.AurasFrame, uf.PlayerLevelDiffFrame, uf.castBar = nil, nil, nil

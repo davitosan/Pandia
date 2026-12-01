@@ -89,7 +89,8 @@ local SLOT_ORDER = { "target", "pips", "progress" } -- closest to the bar first
 local SLOT_GAP = 3
 
 -- Place slots in order. Sets point, rel, x, y on each slot that is on. env: barW, and how far
--- Blizzard's elements reach on each side (top, bottom, left, right).
+-- Blizzard's elements reach on each side (top, bottom, left, right). Debuffs fill only part of
+-- the row above top, from the bar's left edge: debuffW wide, debuffH high.
 function K.StackSlots(slots, env)
 	local left, right = env.left, env.right
 	for i = 1, #SLOT_ORDER do
@@ -102,6 +103,9 @@ function K.StackSlots(slots, env)
 			if side then
 				local x0 = (align == "LEFT" and 0) or (align == "RIGHT" and env.barW - s.w) or (env.barW - s.w) / 2
 				local d = side == "TOP" and env.top or env.bottom
+				if side == "TOP" and x0 < env.debuffW + SLOT_GAP and x0 + s.w + SLOT_GAP > 0 then
+					d = d + env.debuffH
+				end
 				-- Move outward until clear of every slot already placed on this side.
 				local moved = true
 				while moved do
@@ -189,10 +193,10 @@ local function MeasurePlate(plate, uf, bar)
 			env.top = env.top + (opt.healthBarFontHeight or 14) + (opt.healthBarToNameAboveSpacing or 2)
 		end
 	end
-	if AuraCount(auras and auras.DebuffListFrame) > 0 then
-		-- shortcut: one row of debuffs; a second row (over 10) can still touch the stack.
-		env.top = env.top + auraSize + (tonumber(C_CVar and C_CVar.GetCVar("nameplateDebuffPadding")) or 0)
-	end
+	-- shortcut: one row of debuffs; a second row (over 10) can still touch the stack.
+	local debuffs = math.min(AuraCount(auras and auras.DebuffListFrame), 10)
+	env.debuffW = debuffs * auraSize
+	env.debuffH = debuffs > 0 and auraSize + (tonumber(C_CVar and C_CVar.GetCVar("nameplateDebuffPadding")) or 0) or 0
 
 	env.bottom = 2
 	if CastShowing(uf) then
