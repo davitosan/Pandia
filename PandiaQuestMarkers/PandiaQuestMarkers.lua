@@ -739,21 +739,22 @@ local function SetItemIcon(tex)
 end
 local KIND_ICON = { monster = SetKillIcon, item = SetItemIcon }
 
--- Region to sit against: past the name on top, past the level box on the right.
+-- Region to sit against, and extra height to clear the name on top.
 local function ProgressRelative(uf, bar, pos)
 	if pos == "RIGHT" then
 		local level = uf.PlayerLevelDiffFrame
-		return level and level:IsShown() and level or bar
+		return level and level:IsShown() and level or bar, 0
 	end
-	local name = uf.name
-	if pos:find("^TOP") and name and name:IsShown() then
-		-- A name inside the bar is anchored LEFT; then the bar is the top edge.
-		local ok, point = pcall(name.GetPoint, name, 1)
-		if ok and not Secret(point) and point ~= "LEFT" then
-			return name
+	local name, opt = uf.name, NamePlateSetupOptions
+	if pos:find("^TOP") and name and name:IsShown() and opt then
+		local styles = NamePlateConstants and NamePlateConstants.NAME_ANCHOR_STYLES
+		if not styles or opt.unitNameAnchorStyle ~= styles.InsideHealthBar then
+			-- Not the name region itself: Blizzard pins its BOTTOMLEFT and RIGHT to different
+			-- frames, so its top edge is not where the text ends.
+			return bar, (opt.healthBarFontHeight or 16) + (opt.healthBarToNameAboveSpacing or 2)
 		end
 	end
-	return bar
+	return bar, 0
 end
 
 local function HideProgress(plate)
@@ -792,17 +793,17 @@ local function ShowProgress(plate, text, kind)
 		f:SetSize(f.text:GetStringWidth() + (setIcon and PROGRESS_ICON + 2 or 0), PROGRESS_ICON)
 	end
 	local pos = PROGRESS_ANCHOR[DB.plateProgressPos] and DB.plateProgressPos or "BOTTOM"
-	local rel = ProgressRelative(uf, bar, pos)
-	if f.shownPos ~= pos or f.shownRel ~= rel then
-		f.shownPos, f.shownRel = pos, rel
+	local rel, lift = ProgressRelative(uf, bar, pos)
+	if f.shownPos ~= pos or f.shownRel ~= rel or f.shownLift ~= lift then
+		f.shownPos, f.shownRel, f.shownLift = pos, rel, lift
 		local a = PROGRESS_ANCHOR[pos]
 		f:ClearAllPoints()
-		f:SetPoint(a[1], rel, a[2], a[3], a[4])
+		f:SetPoint(a[1], rel, a[2], a[3], a[4] + lift)
 	end
-	-- Under the cast bar, so the spell name stays readable while casting.
+	-- On the bottom, under the cast bar so the spell name stays readable. Elsewhere, on top of the plate.
 	local cast = uf.castBar or (uf.CastBarsContainer and uf.CastBarsContainer.castBar)
 	local level = uf:GetFrameLevel() + 20
-	if cast and not (cast.IsForbidden and cast:IsForbidden()) then
+	if pos:find("^BOTTOM") and cast and not (cast.IsForbidden and cast:IsForbidden()) then
 		level = math.max(0, cast:GetFrameLevel() - 1)
 	end
 	if f.shownLevel ~= level then

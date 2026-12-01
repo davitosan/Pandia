@@ -263,6 +263,18 @@ for _, pos in ipairs({ "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEF
 	run("tick at " .. pos, W.Frames, 10, 0.05)
 	check("anchored at " .. pos, progressFrame(1)._point[3] == (pos == "bogus" and "BOTTOM" or pos), progressFrame(1)._point[3])
 end
+NamePlateConstants = { NAME_ANCHOR_STYLES = { InsideHealthBar = 1, AboveHealthBar = 2 } }
+NamePlateSetupOptions = { unitNameAnchorStyle = 2, healthBarFontHeight = 20, healthBarToNameAboveSpacing = 3 }
+PandiaQuestMarkersDB.plateProgressPos = "TOP"
+run("tick top above name", W.Frames, 10, 0.05)
+local barTop = W.plates.nameplate1.UnitFrame.healthBar
+check("top clears the name", progressFrame(1)._point[2] == barTop and progressFrame(1)._point[5] == 25, progressFrame(1)._point[5])
+check("top draws over the plate", progressFrame(1)._level > W.plates.nameplate1.UnitFrame._level)
+NamePlateSetupOptions.unitNameAnchorStyle = 1
+run("tick top name inside", W.Frames, 10, 0.05)
+check("top sits on the bar when the name is inside", progressFrame(1)._point[5] == 2, progressFrame(1)._point[5])
+PandiaQuestMarkersDB.plateProgressPos = "BOTTOM"
+run("tick bottom again", W.Frames, 10, 0.05)
 W.units.nameplate3.lines = {}
 W.units.nameplate1.lines[2] = objectiveLines(4)[1]
 run("QUEST_LOG_UPDATE kill credit", W.Fire, "QUEST_LOG_UPDATE")
