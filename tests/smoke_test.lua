@@ -268,6 +268,17 @@ check("finished mob name restored", plateName(1) == "Kobold Worker", plateName(1
 run("recycle remove", W.RemovePlate, "nameplate3")
 run("recycle add", W.AddPlate, "nameplate3", { guid = "Creature-P4", name = "Sheep", hostile = true, related = false, lines = {} })
 check("recycled plate has plain name", plateName(3) == "Sheep", plateName(3))
+W.objectives = {
+	[60] = { { text = "Boars slain: 3/8", type = "monster", numFulfilled = 3, numRequired = 8 } },
+	[61] = { { text = "Boars slain: 3/8", type = "item", numFulfilled = 3, numRequired = 8 } },
+}
+run("kill plate out", W.RemovePlate, "nameplate1")
+run("drop plate out", W.RemovePlate, "nameplate2")
+questMob("nameplate1", "Vermin", "Creature-P5", 60)
+questMob("nameplate2", "Wolf", "Creature-P6", 61)
+run("tick kinds", W.Frames, 10, 0.05)
+check("kill icon", plateName(1) and plateName(1):find("INV_Sword_04", 1, true) and plateName(1):find("3/8)", 1, true), plateName(1))
+check("collect icon", plateName(2) and plateName(2):find("INV_Misc_Bag_08", 1, true) and plateName(2):find("3/8)", 1, true), plateName(2))
 for i = 1, 3 do
 	run("cleanup name " .. i, W.RemovePlate, "nameplate" .. i)
 end

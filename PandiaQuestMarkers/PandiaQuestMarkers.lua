@@ -226,8 +226,27 @@ end
 
 ns.QuestIdIsComplete = QuestIdIsComplete
 
+-- questID -> objectives list, wiped with the decision cache (the API builds a table per call).
+local objectivesCache = {}
+
+local function QuestObjectives(questID)
+	local list = objectivesCache[questID]
+	if list == nil then
+		local ok, result = pcall(C_QuestLog.GetQuestObjectives, questID)
+		list = ok and type(result) == "table" and result or false
+		objectivesCache[questID] = list
+	end
+	return list
+end
+
+-- Inline icons that tell kill progress from drop progress on the nameplate.
+local KIND_ICON = {
+	monster = "|TInterface\\Icons\\INV_Sword_04:0:0:0:0:64:64:5:59:5:59|t ",
+	item = "|TInterface\\Icons\\INV_Misc_Bag_08:0:0:0:0:64:64:5:59:5:59|t ",
+}
+
 local function QuestWorkStateFromLines(lines)
-	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, SafeText(UnitName("player")))
+	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, SafeText(UnitName("player")), QuestObjectives)
 end
 
 local function UnitQuestWorkState(unit)
@@ -295,12 +314,12 @@ local function ComputeDecision(unit)
 	local hostile = UnitIsHostile(unit)
 	-- Option default on: ignore mobs tagged by someone outside the group.
 	local tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
-	local work, workReason, detail, questID, progress = UnitQuestWorkState(unit)
+	local work, workReason, detail, questID, progress, kind = UnitQuestWorkState(unit)
 	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
 	local decided = QuestLogic.Decide(true, hostile, work, workReason, tapDenied)
 	decided.detail = detail or ""
 	decided.questID = questID
-	decided.progress = progress
+	decided.progress = progress and (KIND_ICON[kind] or "") .. progress
 	return decided
 end
 
@@ -316,6 +335,7 @@ local function InvalidateDecisions(guid)
 		decisionCache[guid] = nil
 	else
 		wipe(decisionCache)
+		wipe(objectivesCache)
 	end
 end
 ns.InvalidateDecisions = InvalidateDecisions
@@ -324,6 +344,7 @@ ns.InvalidateDecisions = InvalidateDecisions
 local function ExpireDecisions(now)
 	if now - decisionCacheAt >= DECISION_TTL then
 		wipe(decisionCache)
+		wipe(objectivesCache)
 		decisionCacheAt = now
 	end
 end
@@ -747,7 +768,7 @@ local function CurrentPlates()
 end
 ns.CurrentPlates = CurrentPlates
 
--- nameplate token -> "7/10" shown after the mob name.
+-- nameplate token -> "7/10" (with its kind icon) shown after the mob name.
 local nameProgress = {}
 
 -- Writes Blizzard's name text but never reads it; the base name always comes from UnitName.

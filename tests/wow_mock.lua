@@ -191,7 +191,7 @@ function Frame:SetFormattedText(fmt, ...)
 	self._text = fmt:format(...)
 end
 function Frame:IsTruncated()
-	return #(self._text or "") > 24
+	return #(self._text or ""):gsub("|T.-|t", "#") > 24
 end
 function Frame:GetText()
 	return self._text
@@ -510,6 +510,10 @@ C_QuestLog = {
 	end,
 	IsComplete = function()
 		return false
+	end,
+	GetQuestObjectives = function(id)
+		count("GetQuestObjectives")
+		return W.objectives and W.objectives[id]
 	end,
 	IsOnQuest = function(id)
 		return id == 1

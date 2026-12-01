@@ -157,6 +157,27 @@ check("progress skips group member", progressOf({
 	{ type = "obj", leftText = "7/10 Kobold" },
 }, nil, "Me"), "7/10")
 
+-- Kill or collect.
+local objs = {
+	{ text = "3/8 Wolf Meat", type = "item", numFulfilled = 3, numRequired = 8 },
+	{ text = "3/10 Wolf slain", type = "monster", numFulfilled = 3, numRequired = 10 },
+}
+check("kind by text", M.ObjectiveKind(objs, { leftText = "- 3/10 Wolf slain" }, 3, 10), "monster")
+check("kind by counts", M.ObjectiveKind(objs, { leftText = "Wolf Meat: 3/8" }, 3, 8), "item")
+check("kind unsure", M.ObjectiveKind(objs, { leftText = "Other: 1/4" }, 1, 4), nil)
+check("kind only type", M.ObjectiveKind({ objs[1] }, { leftText = "Meat: 2/8" }, 2, 8), "item")
+check("kind ambiguous counts", M.ObjectiveKind({
+	{ text = "a", type = "item", numFulfilled = 1, numRequired = 5 },
+	{ text = "b", type = "monster", numFulfilled = 1, numRequired = 5 },
+}, { leftText = SECRET }, 1, 5), nil)
+check("kind no list", M.ObjectiveKind(false, { leftText = "x" }, 1, 5), nil)
+check("kind from lines", (select(6, M.QuestWorkStateFromLines({
+	{ type = "title", id = 9, leftText = "Wolves" },
+	{ type = "obj", completed = false, leftText = "3/8 Wolf Meat" },
+}, nil, false, PT, nil, function(id)
+	return id == 9 and objs
+end))), "item")
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)
