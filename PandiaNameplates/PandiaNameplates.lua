@@ -28,21 +28,7 @@ local POS_LABEL = {
 	BOTTOMRIGHT = function() return L.POS_BOTTOMRIGHT end,
 }
 
--- childPoint, barPoint, x, y, justifyH
-local POS_ANCHOR = {
-	TOPLEFT = { "BOTTOMLEFT", "TOPLEFT", 0, 2, "LEFT" },
-	TOP = { "BOTTOM", "TOP", 0, 2, "CENTER" },
-	TOPRIGHT = { "BOTTOMRIGHT", "TOPRIGHT", 0, 2, "RIGHT" },
-	LEFT = { "RIGHT", "LEFT", -18, 0, "RIGHT" },
-	RIGHT = { "LEFT", "RIGHT", 4, 0, "LEFT" },
-	BOTTOMLEFT = { "TOPLEFT", "BOTTOMLEFT", 0, -1, "LEFT" },
-	BOTTOM = { "TOP", "BOTTOM", 0, -1, "CENTER" },
-	BOTTOMRIGHT = { "TOPRIGHT", "BOTTOMRIGHT", 0, -1, "RIGHT" },
-}
-
 local PIP_STEP = 24
--- Extra left shift for LEFT pips while a raid/quest mark sits left of the bar.
-local MARK_NUDGE = 24
 
 -- "nameplate3" -> "nameplate3target", built once per token.
 local TOT_TOKEN = setmetatable({}, {
@@ -87,7 +73,7 @@ local CopyDefaults = Kit.CopyDefaults
 local Secret = Kit.IsSecret
 
 local function ValidPos(pos)
-	return POS_ANCHOR[pos] and pos or nil
+	return POS_LABEL[pos] and pos or nil
 end
 
 -- ToT names never use LEFT/RIGHT.
@@ -96,57 +82,6 @@ local function ValidNamePos(pos)
 		return nil
 	end
 	return ValidPos(pos)
-end
-
-local function CastBar(uf)
-	if not uf then
-		return nil
-	end
-	local cast = uf.castBar or uf.CastBar
-	if cast then
-		return cast
-	end
-	local box = uf.CastBarsContainer
-	if box and box.castBar then
-		return box.castBar
-	end
-	if uf.CastBarFrame then
-		return uf.CastBarFrame.castBar or uf.CastBarFrame
-	end
-	return nil
-end
-
--- Cheap check first: a readable cast bar answers directly. Only a forbidden bar needs the API.
-local function UnitHasCastBar(unit, cast)
-	if not cast then
-		return false
-	end
-	if not (cast.IsForbidden and cast:IsForbidden()) then
-		return cast.IsShown and cast:IsShown() or false
-	end
-	local ok, name = pcall(UnitCastingInfo, unit)
-	if ok and name ~= nil then
-		return true
-	end
-	ok, name = pcall(UnitChannelInfo, unit)
-	return ok and name ~= nil or false
-end
-
--- Raid/quest mark sits left of the bar; nudge LEFT pips further left when it's shown.
-local function MarkShowingOnPlate(plate, uf, unit)
-	if plate and plate.PandiaQuestMark and plate.PandiaQuestMark:IsShown() then
-		return true
-	end
-	local rtf = uf and uf.RaidTargetFrame
-	local icon = rtf and (rtf.RaidTargetIcon or rtf.icon)
-	if icon and icon.IsShown and icon:IsShown() then
-		return true
-	end
-	local ok, idx = pcall(GetRaidTargetIndex, unit)
-	if ok and not Secret(idx) and type(idx) == "number" and idx > 0 then
-		return true
-	end
-	return false
 end
 
 local function LayoutCps(f, vertical)
@@ -231,15 +166,14 @@ local function Overlay(plate)
 		end
 	end
 	overlays[plate] = f
-	plate.PandiaNameplates = f -- read by Quest Markers to keep its progress count clear
 	return f
 end
 
 -- Forget what an overlay applied (options changed): the next paint re-applies everything.
 local function ResetOverlayState(f)
 	f._strata, f._level = nil, nil
-	f._nameScale, f._namePos, f._nameBar, f._nameShown = nil, nil, nil, nil
-	f._cpVertical, f._cpPos, f._cpBar, f._cpX, f._cpScale, f._cp, f._cpShown = nil, nil, nil, nil, nil, nil, nil
+	f._nameScale, f._nameShown = nil, nil
+	f._cpVertical, f._cpScale, f._cp, f._cpShown = nil, nil, nil, nil
 	f._shown = nil
 end
 
@@ -268,24 +202,18 @@ local function BeginPass()
 	pass.catForm = pass.cpsOn and not pass.hideAtZero and InCatForm() or false
 end
 
-local function SetOverlayLevel(f, plate, unit, uf)
-	local cast = CastBar(uf)
-	local base = (uf and uf:GetFrameLevel()) or plate:GetFrameLevel() or 0
-	local level
-	-- While casting, sit under the cast bar so spell name stays readable.
-	if cast and UnitHasCastBar(unit, cast) then
-		level = math.max(0, (cast:GetFrameLevel() or base) - 1)
-	else
-		level = base + 20
-	end
+-- The slot layout keeps the overlay clear of the cast bar, so one level always works.
+local function SetOverlayLevel(f, plate, uf)
+	local level = ((uf and uf:GetFrameLevel()) or plate:GetFrameLevel() or 0) + 20
 	if f._level ~= level then
 		f._level = level
 		f:SetFrameLevel(level)
 	end
 end
 
-local function PaintName(f, unit, bar)
+local function PaintName(f, unit, plate)
 	if not pass.nameOn then
+		Kit.ClearSlot(plate, "target")
 		SetShownCached(f.name, "_nameShown", f, false)
 		return false
 	end
@@ -293,6 +221,7 @@ local function PaintName(f, unit, bar)
 	-- Avoid comparing unit names (can be secret on Forever); SetText accepts them.
 	local okName, name, second = pcall(UnitFullName, tot)
 	if not okName or name == nil then
+		Kit.ClearSlot(plate, "target")
 		SetShownCached(f.name, "_nameShown", f, false)
 		return false
 	end
@@ -302,19 +231,17 @@ local function PaintName(f, unit, bar)
 			name = joined
 		end
 	end
-	local pos = pass.namePos
-	if f._namePos ~= pos or f._nameBar ~= bar then
-		local a = POS_ANCHOR[pos]
-		f.name:ClearAllPoints()
-		f.name:SetPoint(a[1], bar, a[2], a[3], a[4])
-		f.name:SetJustifyH(a[5])
-		f._namePos, f._nameBar = pos, bar
-	end
 	if f._nameScale ~= pass.nameScale then
 		f._nameScale = pass.nameScale
 		f.name:SetFont(STANDARD_TEXT_FONT, 12 * pass.nameScale, "OUTLINE")
 	end
 	pcall(f.name.SetText, f.name, name)
+	-- A secret name has no readable width: count it as wide as the bar.
+	local okWidth, width = pcall(f.name.GetStringWidth, f.name)
+	if not okWidth or Secret(width) or type(width) ~= "number" then
+		width = 133
+	end
+	Kit.SetSlot(plate, "target", f.name, pass.namePos, width, 12 * pass.nameScale)
 	-- Class color only for player ToTs. Pets / NPCs / unknown class stay white.
 	local c
 	local okPlayer, isPlayer = pcall(UnitIsPlayer, tot)
@@ -333,7 +260,7 @@ local function PaintName(f, unit, bar)
 	return true
 end
 
-local function PaintCps(f, unit, plate, uf, bar)
+local function PaintCps(f, unit, plate)
 	if not f.cps then
 		return false
 	end
@@ -341,6 +268,7 @@ local function PaintCps(f, unit, plate, uf, bar)
 	-- Points > 0 always; empty pips only in cat form when hideAtZero is off.
 	local showCps = cp ~= nil and (cp > 0 or pass.catForm)
 	if not showCps then
+		Kit.ClearSlot(plate, "pips")
 		SetShownCached(f.cps, "_cpShown", f, false)
 		return false
 	end
@@ -350,16 +278,8 @@ local function PaintCps(f, unit, plate, uf, bar)
 		f._cpVertical = vertical
 		LayoutCps(f, vertical)
 	end
-	local a = POS_ANCHOR[pos]
-	local x = a[3]
-	if pos == "LEFT" and MarkShowingOnPlate(plate, uf, unit) then
-		x = x - MARK_NUDGE
-	end
-	if f._cpPos ~= pos or f._cpBar ~= bar or f._cpX ~= x then
-		f.cps:ClearAllPoints()
-		f.cps:SetPoint(a[1], bar, a[2], x, a[4])
-		f._cpPos, f._cpBar, f._cpX = pos, bar, x
-	end
+	local long, short = (MAX_CP * PIP_STEP - 4) * pass.cpsScale, 20 * pass.cpsScale
+	Kit.SetSlot(plate, "pips", f.cps, pos, vertical and short or long, vertical and long or short, pass.cpsScale)
 	if f._cpScale ~= pass.cpsScale then
 		f._cpScale = pass.cpsScale
 		f.cps:SetScale(pass.cpsScale)
@@ -377,16 +297,16 @@ end
 local function Paint(unit, plate)
 	local f = Overlay(plate)
 	local uf = plate.UnitFrame
-	local bar = uf and (uf.healthBar or (uf.HealthBarsContainer and uf.HealthBarsContainer.healthBar)) or plate
 	-- Stay on the nameplate's strata so pips sort/hide with it (not over World Map / UI).
 	local strata = plate:GetFrameStrata()
 	if f._strata ~= strata then
 		f._strata = strata
 		f:SetFrameStrata(strata)
 	end
-	SetOverlayLevel(f, plate, unit, uf)
-	local nameShown = PaintName(f, unit, bar)
-	local cpsShown = PaintCps(f, unit, plate, uf, bar)
+	SetOverlayLevel(f, plate, uf)
+	local nameShown = PaintName(f, unit, plate)
+	local cpsShown = PaintCps(f, unit, plate)
+	Kit.LayoutSlots(plate)
 	SetShownCached(f, "_shown", f, nameShown or cpsShown)
 end
 
@@ -405,6 +325,8 @@ end
 local function HideOverlay(plate)
 	local f = plate and overlays[plate]
 	if f then
+		Kit.ClearSlot(plate, "target")
+		Kit.ClearSlot(plate, "pips")
 		SetShownCached(f, "_shown", f, false)
 	end
 end
@@ -474,7 +396,7 @@ local function OnEvent(_, event, unit, powerType)
 			PaintAll()
 		end
 	elseif type(unit) == "string" and unit:find("^nameplate") then
-		-- UNIT_TARGET (ToT changed) and cast start/stop (overlay level).
+		-- UNIT_TARGET (ToT changed) and cast start/stop (bottom slots move past the cast bar).
 		PaintUnit(unit)
 	elseif event ~= "UNIT_TARGET" and event:sub(1, 15) ~= "UNIT_SPELLCAST_" then
 		PaintAll()

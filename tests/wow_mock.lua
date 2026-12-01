@@ -533,6 +533,7 @@ function W.AddPlate(token, unit)
 		plate.UnitFrame = NewRegion("Button", nil, plate)
 		plate.UnitFrame.name = NewRegion("FontString", nil, plate.UnitFrame)
 		plate.UnitFrame.healthBar = NewRegion("StatusBar", nil, plate.UnitFrame)
+		plate.UnitFrame.healthBar._w = 160
 		plate.UnitFrame.RaidTargetFrame = NewRegion("Frame", nil, plate.UnitFrame)
 		plate.UnitFrame.RaidTargetFrame.RaidTargetIcon = NewRegion("Texture", nil, plate.UnitFrame.RaidTargetFrame)
 		plate.UnitFrame.RaidTargetFrame.RaidTargetIcon._shown = false
