@@ -223,6 +223,8 @@ local function QuestIdIsComplete(questID)
 	return SafeBool(complete)
 end
 
+ns.QuestIdIsComplete = QuestIdIsComplete
+
 local function QuestWorkStateFromLines(lines)
 	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled())
 end
@@ -292,10 +294,11 @@ local function ComputeDecision(unit)
 	local hostile = UnitIsHostile(unit)
 	-- Option default on: ignore mobs tagged by someone outside the group.
 	local tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
-	local work, workReason, detail = UnitQuestWorkState(unit)
+	local work, workReason, detail, questID = UnitQuestWorkState(unit)
 	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
 	local decided = QuestLogic.Decide(true, hostile, work, workReason, tapDenied)
 	decided.detail = detail or ""
+	decided.questID = questID
 	return decided
 end
 

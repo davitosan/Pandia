@@ -74,6 +74,26 @@ end)
 check("title complete", state, false)
 check("title complete reason", reason, "quest_complete")
 
+-- Ready for turn-in: an unfinished row under it (group member) is not our work.
+local wolf = {
+	{ type = "title", id = 7, leftText = "Wolves" },
+	{ type = "obj", completed = true, leftText = "Wolf Meat: 8/8" },
+	{ type = "obj", completed = false, leftText = "Wolf Meat: 3/8" },
+}
+local function sevenDone(id)
+	return id == 7
+end
+check("complete quest ignores rows", (work(wolf, sevenDone)), false)
+check("incomplete quest keeps rows", (work(wolf, function()
+	return false
+end)), true)
+-- The same mob can still be needed by a second quest.
+wolf[#wolf + 1] = { type = "title", id = 8, leftText = "Pelts" }
+wolf[#wolf + 1] = { type = "obj", completed = false, leftText = "Pelts: 0/5" }
+local w8, _, _, id8 = M.QuestWorkStateFromLines(wolf, sevenDone, false, TYPES)
+check("second quest still work", w8, true)
+check("second quest id", id8, 8)
+
 state, reason = work({
 	{ type = "other", leftText = "Hello" },
 }, nil)

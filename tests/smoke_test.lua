@@ -150,6 +150,46 @@ for i = 1, 10 do
 end
 run("ticks with no plates", W.Frames, 20, 0.05)
 
+-- Toast rows of mobs out of sight: gone when their quest completes, or after 15s, even while
+-- another quest mob stays visible.
+local function toastShows(name)
+	for _, row in ipairs(PandiaQuestMarkersToast.rows) do
+		if row._alpha == 1 and row.nameFS._text == name then
+			return true
+		end
+	end
+	return false
+end
+run("ticks to expire old rows", W.Frames, 340, 0.05)
+local questDone = {}
+C_QuestLog.IsComplete = function(id)
+	return questDone[id] or false
+end
+local function questMob(token, name, guid, id)
+	run("add " .. name, W.AddPlate, token, {
+		guid = guid, name = name, hostile = true, related = true,
+		lines = { { type = 17, id = id, leftText = "Quest" }, objectiveLines(3)[1] },
+	})
+end
+questMob("nameplate1", "Kobold", "Creature-K", 50)
+questMob("nameplate2", "Young Wolf", "Creature-W1", 51)
+questMob("nameplate3", "Gone Rat", "Creature-R", 52)
+run("tick with all", W.Frames, 10, 0.05)
+check("toast lists all", toastShows("Kobold") and toastShows("Young Wolf") and toastShows("Gone Rat"))
+run("wolf leaves", W.RemovePlate, "nameplate2")
+run("rat leaves", W.RemovePlate, "nameplate3")
+run("tick after leaving", W.Frames, 10, 0.05)
+check("toast holds unseen rows", toastShows("Young Wolf") and toastShows("Gone Rat"))
+questDone[51] = true
+run("QUEST_LOG_UPDATE wolf done", W.Fire, "QUEST_LOG_UPDATE")
+run("tick after wolf done", W.Frames, 10, 0.05)
+check("completed quest row dropped", not toastShows("Young Wolf"))
+check("other unseen row still held", toastShows("Gone Rat"))
+run("16s with kobold visible", W.Frames, 320, 0.05)
+check("unseen row expires", not toastShows("Gone Rat"))
+check("visible row stays", toastShows("Kobold"))
+run("kobold leaves", W.RemovePlate, "nameplate1")
+
 run("options UIs", W.PokeOptions)
 run("ticks after options", W.Frames, 20, 0.05)
 

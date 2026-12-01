@@ -180,6 +180,9 @@ function Frame:GetFont()
 	end
 	return "Fonts\\FRIZQT__.TTF", 12, ""
 end
+function Frame:SetAlpha(a)
+	self._alpha = a
+end
 function Frame:SetText(t)
 	self._text = t
 end
