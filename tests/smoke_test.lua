@@ -275,6 +275,24 @@ run("tick top name inside", W.Frames, 10, 0.05)
 check("top sits on the bar when the name is inside", progressFrame(1)._point[5] == 2, progressFrame(1)._point[5])
 PandiaQuestMarkersDB.plateProgressPos = "BOTTOM"
 run("tick bottom again", W.Frames, 10, 0.05)
+-- The target name from Pandia Nameplates shares the bottom row: drop below it while it shows.
+local function progressY()
+	return progressFrame(1)._point[5]
+end
+W.units.nameplate1target = nil
+run("no target name", W.Frames, 20, 0.05)
+check("bottom on the bar without a target name", progressY() == -2, progressY())
+PandiaNameplatesDB.name.enabled, PandiaNameplatesDB.name.position, PandiaNameplatesDB.name.scale = true, "BOTTOMRIGHT", 1
+W.units.nameplate1target = { guid = "Player-1-9", name = "Hero", player = true, class = "MAGE" }
+run("target name appears", W.Frames, 20, 0.05)
+check("bottom drops below target name", progressY() == -17, progressY())
+PandiaQuestMarkersDB.plateProgressPos = "BOTTOMLEFT"
+run("tick opposite corner", W.Frames, 20, 0.05)
+check("opposite corner stays on the row", progressY() == -2, progressY())
+PandiaQuestMarkersDB.plateProgressPos = "BOTTOM"
+W.units.nameplate1target = nil
+run("target name gone", W.Frames, 20, 0.05)
+check("bottom returns to the bar", progressY() == -2, progressY())
 W.units.nameplate3.lines = {}
 W.units.nameplate1.lines[2] = objectiveLines(4)[1]
 run("QUEST_LOG_UPDATE kill credit", W.Fire, "QUEST_LOG_UPDATE")

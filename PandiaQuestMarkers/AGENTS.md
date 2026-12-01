@@ -58,6 +58,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 ## Cross-addon
 
 - Overlay `plate.PandiaQuestMark`; Nameplates may nudge combo pips when it is shown.
+- Bottom progress drops below the Nameplates target name / pips when they share the row (`plate.PandiaNameplates`).
 
 ## Do not
 

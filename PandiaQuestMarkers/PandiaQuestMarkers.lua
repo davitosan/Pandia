@@ -757,6 +757,29 @@ local function ProgressRelative(uf, bar, pos)
 	return bar, 0
 end
 
+-- Same row under the bar; opposite corners leave room for each other.
+local function SharesBottomRow(pos, other)
+	return other and other:find("^BOTTOM")
+		and not (pos == "BOTTOMLEFT" and other == "BOTTOMRIGHT")
+		and not (pos == "BOTTOMRIGHT" and other == "BOTTOMLEFT")
+end
+
+-- How far to drop below Pandia Nameplates' target name (12px) and combo pips (20px).
+local function BottomDrop(plate, pos)
+	local o = plate.PandiaNameplates
+	if not o or not o._shown or not pos:find("^BOTTOM") then
+		return 0
+	end
+	local drop = 0
+	if o._nameShown and SharesBottomRow(pos, o._namePos) then
+		drop = 12 * (o._nameScale or 1) + 3
+	end
+	if o._cpShown and SharesBottomRow(pos, o._cpPos) then
+		drop = math.max(drop, 20 * (o._cpScale or 1) + 3)
+	end
+	return drop
+end
+
 local function HideProgress(plate)
 	local f = plate.PandiaQuestProgress
 	if f then
@@ -794,6 +817,7 @@ local function ShowProgress(plate, text, kind)
 	end
 	local pos = PROGRESS_ANCHOR[DB.plateProgressPos] and DB.plateProgressPos or "BOTTOM"
 	local rel, lift = ProgressRelative(uf, bar, pos)
+	lift = lift - BottomDrop(plate, pos)
 	if f.shownPos ~= pos or f.shownRel ~= rel or f.shownLift ~= lift then
 		f.shownPos, f.shownRel, f.shownLift = pos, rel, lift
 		local a = PROGRESS_ANCHOR[pos]
