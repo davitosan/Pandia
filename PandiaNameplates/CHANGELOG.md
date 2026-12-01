@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- No changes in this addon; version matches the other Pandia addons
+
 ## 1.0.4
 
 - Target name and combo pips no longer overlap each other: elements on the same side stack, including quest progress from Pandia Quest Markers

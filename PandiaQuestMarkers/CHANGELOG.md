@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.5
+
+- Nameplate progress shows every open objective on a mob side by side, kills and drops each with their own icon
+- New "Show objectives" option: All, Kills only, Drops only, or Lowest progress only
+
 ## 1.0.4
 
 - New: quest progress (7/10) on quest mob nameplates, with a sword icon for kills and a bag for item drops; toggle and position in the options
