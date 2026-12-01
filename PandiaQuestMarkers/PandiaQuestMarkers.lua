@@ -1,11 +1,20 @@
 -- Quest-related nameplate icons (raid-target art). Forever protects SetRaidTarget for addons.
+-- This file: marking state, quest decisions, plate icons, scanning and events.
+-- Toast.lua holds the click-to-mark toast, Options.lua the settings canvas. They share `ns`.
 
+local ADDON, ns = ...
 local L = PandiaQuestMarkersLocale
+local Kit = PandiaKit[ADDON]
 local QuestLogic = PandiaQuestMarkersQuestLogic
 local DB
 
+-- Tokens checked besides nameplates, in priority order.
+local SPECIAL_UNITS = { "mouseover", "target", "softenemy", "softfriend", "softinteract" }
+ns.SPECIAL_UNITS = SPECIAL_UNITS
+
 -- Skull → Cross → Square → Moon → Triangle → Diamond → Circle → Star
 local MARK_ORDER = { 8, 7, 6, 5, 4, 3, 2, 1 }
+ns.MARK_ORDER = MARK_ORDER
 
 local function SK(name, fallback)
 	local id = SOUNDKIT and SOUNDKIT[name]
@@ -96,6 +105,13 @@ local suppressed = {}
 local debugLogged = {}
 -- guid -> last SEE probe signature (target/mouseover)
 local debugProbe = {}
+-- guid -> GetTime() we last saw it; drives pruning of the per-guid tables above
+local seenAt = {}
+-- How long an unseen guid keeps its sound / suppression state.
+local FORGET_UNSEEN_SEC = 300
+local PRUNE_EVERY_SEC = 60
+ns.marks = marks
+ns.suppressed = suppressed
 
 local function Defaults()
 	return {
@@ -126,6 +142,11 @@ local function DebugEnabled()
 	return DB and DB.debug and true or false
 end
 
+ns.Defaults = Defaults
+ns.SOUND_KEYS, ns.SOUND_ID, ns.SOUND_LABEL = SOUND_KEYS, SOUND_ID, SOUND_LABEL
+ns.SOUND_WHEN_KEYS, ns.SOUND_WHEN_LABEL = SOUND_WHEN_KEYS, SOUND_WHEN_LABEL
+ns.CHANNELS, ns.CHANNEL_LABEL = CHANNELS, CHANNEL_LABEL
+
 local function DebugPrint(...)
 	if not DebugEnabled() then
 		return
@@ -137,21 +158,13 @@ local function DebugPrint(...)
 	end
 	print("|cff99ff99[PandiaQM]|r " .. table.concat(parts, " "))
 end
+ns.DebugPrint = DebugPrint
 
-local function CopyDefaults(dst, src)
-	for k, v in pairs(src) do
-		if type(v) == "table" then
-			dst[k] = dst[k] or {}
-			CopyDefaults(dst[k], v)
-		elseif dst[k] == nil then
-			dst[k] = v
-		end
-	end
-end
+local CopyDefaults = Kit.CopyDefaults
 
 local Secret = QuestLogic.Secret
 
-local function ContextAllowed()
+local function ComputeContext()
 	if not DB then
 		return false
 	end
@@ -166,6 +179,21 @@ local function ContextAllowed()
 		return DB.group and true or false
 	end
 	return DB.solo and true or false
+end
+
+-- Cached: recomputed only after PLAYER_ENTERING_WORLD, zone, roster, or option changes
+-- (it was three API calls on every rendered frame).
+local contextCache
+
+local function ContextAllowed()
+	if contextCache == nil then
+		contextCache = ComputeContext()
+	end
+	return contextCache
+end
+
+local function InvalidateContext()
+	contextCache = nil
 end
 
 local function UnitGUIDSafe(unit)
@@ -225,7 +253,7 @@ end
 
 local function UnitIsHostile(unit)
 	local ok, canAttack = pcall(UnitCanAttack, "player", unit)
-	return ok and canAttack and not Secret(canAttack) and canAttack and true or false
+	return ok and QuestLogic.SafeBool(canAttack) == true
 end
 
 -- Tagged by someone outside the group (grey / no credit). False when free or ours.
@@ -240,63 +268,86 @@ local function UnitTapDenied(unit)
 	return SafeBool(denied) == true
 end
 
--- ok, meta: whether to mark, plus debug fields
-local function QuestMarkDecision(unit)
-	local meta = {
-		ok = false,
-		related = false,
-		hostile = false,
-		tapDenied = false,
-		work = nil,
-		reason = "invalid",
-		detail = "",
-	}
-	if type(unit) ~= "string" or unit == "" then
-		meta.reason = "bad_unit"
-		return meta
-	end
-	local okExists, exists = pcall(UnitExists, unit)
-	if not okExists or not exists then
-		meta.reason = "missing"
-		return meta
-	end
-	local okPlayer, isPlayer = pcall(UnitIsPlayer, unit)
-	if okPlayer and isPlayer and not Secret(isPlayer) and isPlayer then
-		meta.reason = "player"
-		return meta
-	end
-	if not C_QuestLog or not C_QuestLog.UnitIsRelatedToActiveQuest then
-		meta.reason = "no_related_api"
-		return meta
-	end
-	local ok, related = pcall(C_QuestLog.UnitIsRelatedToActiveQuest, unit)
-	meta.related = ok and related ~= nil and not Secret(related) and related and true or false
-	if not meta.related then
-		meta.reason = "not_related"
-		return meta
-	end
-	meta.hostile = UnitIsHostile(unit)
-	-- Option default on: ignore mobs tagged by someone outside the group.
-	meta.tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit)
-	local work, workReason, detail = UnitQuestWorkState(unit)
-	meta.work = work
-	meta.detail = detail or ""
-	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
-	local decided = QuestLogic.Decide(true, meta.hostile, work, workReason, meta.tapDenied)
-	meta.ok = decided.ok
-	meta.reason = decided.reason
-	meta.uncertain = decided.uncertain
-	return meta
+local function EarlyDecision(reason)
+	return { ok = false, related = false, hostile = false, tapDenied = false, reason = reason, detail = "" }
 end
 
-local function IsQuestRelated(unit)
-	return QuestMarkDecision(unit).ok
+-- Decision table: ok, related, hostile, tapDenied, work, reason, uncertain, detail.
+local function ComputeDecision(unit)
+	local okExists, exists = pcall(UnitExists, unit)
+	if not okExists or QuestLogic.SafeBool(exists) ~= true then
+		return EarlyDecision("missing")
+	end
+	local okPlayer, isPlayer = pcall(UnitIsPlayer, unit)
+	if okPlayer and QuestLogic.SafeBool(isPlayer) == true then
+		return EarlyDecision("player")
+	end
+	if not C_QuestLog or not C_QuestLog.UnitIsRelatedToActiveQuest then
+		return EarlyDecision("no_related_api")
+	end
+	local ok, related = pcall(C_QuestLog.UnitIsRelatedToActiveQuest, unit)
+	if not ok or QuestLogic.SafeBool(related) ~= true then
+		return EarlyDecision("not_related")
+	end
+	local hostile = UnitIsHostile(unit)
+	-- Option default on: ignore mobs tagged by someone outside the group.
+	local tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
+	local work, workReason, detail = UnitQuestWorkState(unit)
+	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
+	local decided = QuestLogic.Decide(true, hostile, work, workReason, tapDenied)
+	decided.detail = detail or ""
+	return decided
 end
+
+-- Tooltip scans are the expensive part of a pass, and one mob is reached through several
+-- paths (special tokens, nameplate, toast rows). Decisions are cached per guid for up to
+-- DECISION_TTL and dropped on quest-log, faction and option changes.
+local DECISION_TTL = 1
+local decisionCache = {}
+local decisionCacheAt = 0
+
+local function InvalidateDecisions(guid)
+	if guid then
+		decisionCache[guid] = nil
+	else
+		wipe(decisionCache)
+	end
+end
+ns.InvalidateDecisions = InvalidateDecisions
+
+-- Called once per tick: entries live at most DECISION_TTL seconds.
+local function ExpireDecisions(now)
+	if now - decisionCacheAt >= DECISION_TTL then
+		wipe(decisionCache)
+		decisionCacheAt = now
+	end
+end
+
+local function QuestMarkDecision(unit)
+	if type(unit) ~= "string" or unit == "" then
+		return EarlyDecision("bad_unit")
+	end
+	local guid = UnitGUIDSafe(unit)
+	if guid then
+		local cached = decisionCache[guid]
+		if cached then
+			return cached
+		end
+	end
+	local decision = ComputeDecision(unit)
+	if guid then
+		decisionCache[guid] = decision
+	end
+	return decision
+end
+ns.QuestMarkDecision = QuestMarkDecision
 
 local function ShouldKeepMark(unit)
 	local d = QuestMarkDecision(unit)
 	return d.ok or d.uncertain
 end
+
+ns.UnitGUIDSafe = UnitGUIDSafe
 
 local function UnitNameSafe(unit)
 	local ok, name = pcall(UnitName, unit)
@@ -305,6 +356,7 @@ local function UnitNameSafe(unit)
 	end
 	return "?"
 end
+ns.UnitNameSafe = UnitNameSafe
 
 local function DebugLogMark(unit, guid, source, icon, kind, meta)
 	if not DebugEnabled() then
@@ -364,6 +416,7 @@ local function PlayConfiguredSound()
 	local channel = DB.soundChannel or "SFX"
 	pcall(PlaySound, id, channel)
 end
+ns.PlayConfiguredSound = PlayConfiguredSound
 
 local function SoundWhenEnabled(source)
 	if not DB or not DB.sound then
@@ -407,16 +460,8 @@ local function ClearHoverObject()
 	hoverObjectName = nil
 end
 
-local function OnQuestObjectTooltipData(data)
-	if not ContextAllowed() or not DB or not data or not data.lines then
-		return
-	end
-	local objectType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object
-	local dataType = data.type
-	if objectType and dataType ~= nil and not Secret(dataType) and dataType ~= objectType then
-		return
-	end
-	local work, reason, detail = QuestWorkStateFromLines(data.lines)
+-- work/reason/detail already computed from data.lines.
+local function OnQuestObjectWork(data, work, reason, detail)
 	if work ~= true then
 		return
 	end
@@ -443,7 +488,22 @@ local function OnQuestObjectTooltipData(data)
 	end
 end
 
-local function ConsiderWorldCursor()
+local function OnQuestObjectTooltipData(data)
+	if not ContextAllowed() or not DB or not data or not data.lines then
+		return
+	end
+	local objectType = Enum and Enum.TooltipDataType and Enum.TooltipDataType.Object
+	local dataType = data.type
+	if objectType and not Secret(dataType) and dataType ~= nil and dataType ~= objectType then
+		return
+	end
+	OnQuestObjectWork(data, QuestWorkStateFromLines(data.lines))
+end
+
+-- The world-cursor probe builds a tooltip table; skip it while the cursor has not moved.
+local lastCursorX, lastCursorY
+
+local function ConsiderWorldCursor(force)
 	if not ContextAllowed() or not DB then
 		ClearHoverObject()
 		return
@@ -451,6 +511,11 @@ local function ConsiderWorldCursor()
 	if not C_TooltipInfo or not C_TooltipInfo.GetWorldCursor then
 		return
 	end
+	local x, y = GetCursorPosition()
+	if not force and x == lastCursorX and y == lastCursorY then
+		return
+	end
+	lastCursorX, lastCursorY = x, y
 	local okExists, exists = pcall(UnitExists, "mouseover")
 	if okExists and exists then
 		ClearHoverObject()
@@ -467,12 +532,12 @@ local function ConsiderWorldCursor()
 		ClearHoverObject()
 		return
 	end
-	local work = QuestWorkStateFromLines(data.lines)
+	local work, reason, detail = QuestWorkStateFromLines(data.lines)
 	if work ~= true then
 		ClearHoverObject()
 		return
 	end
-	pcall(OnQuestObjectTooltipData, data)
+	Kit.SafeCall(OnQuestObjectWork, data, work, reason, detail)
 end
 
 do
@@ -483,7 +548,7 @@ do
 				return
 			end
 			-- Forever secrets object tooltip fields; never throw out of the secure tooltip path.
-			pcall(OnQuestObjectTooltipData, data)
+			Kit.SafeCall(OnQuestObjectTooltipData, data)
 		end)
 	end
 end
@@ -491,6 +556,7 @@ end
 local function RaidIconPath(icon)
 	return "Interface\\TargetingFrame\\UI-RaidTargetingIcon_" .. tostring(icon)
 end
+ns.RaidIconPath = RaidIconPath
 
 local function PlateForUnit(unit)
 	if not unit or not C_NamePlate or not C_NamePlate.GetNamePlateForUnit then
@@ -514,9 +580,18 @@ local function UnitFrameParts(plate)
 	return uf, bar, rtf, icon
 end
 
-local function HasRealRaidTarget(unit)
+-- Real (Blizzard) raid mark index on this unit, or nil.
+local function RealMarkIndex(unit)
 	local ok, idx = pcall(GetRaidTargetIndex, unit)
-	return ok and idx ~= nil and not Secret(idx) and idx > 0
+	if ok and not Secret(idx) and type(idx) == "number" and idx > 0 then
+		return idx
+	end
+	return nil
+end
+ns.RealMarkIndex = RealMarkIndex
+
+local function HasRealRaidTarget(unit)
+	return RealMarkIndex(unit) ~= nil
 end
 
 -- Match Blizzard: RIGHT of icon to LEFT of health bar, -5.
@@ -548,21 +623,33 @@ local function RaiseMarkLevel(frame, uf)
 	end
 	local base = (uf and uf.GetFrameLevel and uf:GetFrameLevel()) or 0
 	-- Sit above combo pips / other plate overlays so X and pips can share the left slot.
-	frame:SetFrameLevel(base + 40)
+	if frame:GetFrameLevel() ~= base + 40 then
+		frame:SetFrameLevel(base + 40)
+	end
 end
 
 local function ShowBlizzRaidIcon(uf, rtf, iconTex, icon)
 	if not iconTex then
 		return false
 	end
-	if type(SetRaidTargetIconTexture) == "function" then
-		pcall(SetRaidTargetIconTexture, iconTex, icon)
-	else
-		iconTex:SetTexture(RaidIconPath(icon))
+	-- Runs every scan for each marked mob: only touch the texture when the icon changed
+	-- or something (Blizzard, plate recycling) hid it.
+	local shown = iconTex:IsShown()
+	if not shown or iconTex.pandiaQuestIcon ~= icon then
+		if type(SetRaidTargetIconTexture) == "function" then
+			pcall(SetRaidTargetIconTexture, iconTex, icon)
+		else
+			iconTex:SetTexture(RaidIconPath(icon))
+		end
+		iconTex.pandiaQuestIcon = icon
 	end
-	iconTex:Show()
+	if not shown then
+		iconTex:Show()
+	end
 	if rtf then
-		rtf:Show()
+		if not rtf:IsShown() then
+			rtf:Show()
+		end
 		RaiseMarkLevel(rtf, uf)
 	end
 	return true
@@ -597,17 +684,20 @@ local function HideUnitIcon(unit)
 		plate.PandiaQuestMark:Hide()
 	end
 	-- Don't clear Blizzard's icon if the unit has a real raid mark.
-	if unit and HasRealRaidTarget(unit) then
+	if HasRealRaidTarget(unit) then
 		return
 	end
-	local _, _, rtf, blizzIcon = UnitFrameParts(plate)
+	-- Leave the raid-target frame itself; hiding the icon is enough.
+	local _, _, _, blizzIcon = UnitFrameParts(plate)
 	if blizzIcon then
 		blizzIcon:Hide()
 	end
-	if rtf and not HasRealRaidTarget(unit) then
-		-- leave frame; icon hidden is enough
-	end
 end
+
+local function PlateToken(plate)
+	return plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
+end
+ns.PlateToken = PlateToken
 
 local function HidePlateIcon(plate)
 	if not plate then
@@ -616,7 +706,7 @@ local function HidePlateIcon(plate)
 	if plate.PandiaQuestMark then
 		plate.PandiaQuestMark:Hide()
 	end
-	local token = plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+	local token = PlateToken(plate)
 	if token and HasRealRaidTarget(token) then
 		return
 	end
@@ -636,32 +726,104 @@ local function HidePlateForUnitToken(token)
 	end
 end
 
-local function FindUnitByGUID(guid)
-	if not guid then
-		return nil
+-- Nameplate list for the current frame. GetNamePlates builds a new table on every call, and
+-- one pass (scan, toast, raid sync) used to ask several times.
+local EMPTY = {}
+local platesAt = -1
+local platesCache = EMPTY
+
+local function CurrentPlates()
+	local now = GetTime()
+	if platesAt ~= now then
+		platesAt = now
+		platesCache = (C_NamePlate and C_NamePlate.GetNamePlates and C_NamePlate.GetNamePlates()) or EMPTY
 	end
-	local function match(unit)
-		return UnitGUIDSafe(unit) == guid and unit or nil
+	return platesCache
+end
+ns.CurrentPlates = CurrentPlates
+
+local function HideAllPlateIcons()
+	local plates = CurrentPlates()
+	for i = 1, #plates do
+		HidePlateIcon(plates[i])
 	end
-	local u = match("mouseover") or match("target") or match("softenemy") or match("softfriend") or match("softinteract")
-	if u then
-		return u
+	ns.HideClickMarkToast()
+end
+
+-- Tracks the last applied context so turning marking off hides icons already on plates.
+local contextOpen = false
+
+local function ApplyContextGate()
+	local allowed = ContextAllowed()
+	if allowed then
+		contextOpen = true
+		return true
 	end
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		local plates = C_NamePlate.GetNamePlates()
-		if plates then
-			for i = 1, #plates do
-				local plate = plates[i]
-				local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
-				u = match(token)
-				if u then
-					return u
-				end
-			end
+	if contextOpen then
+		contextOpen = false
+		HideAllPlateIcons()
+	end
+	return false
+end
+ns.ApplyContextGate = ApplyContextGate
+ns.ContextAllowed = ContextAllowed
+
+-- guid <-> nameplate token, kept by NAME_PLATE_UNIT_ADDED/REMOVED and refreshed by each scan.
+-- Replaces a pcall(UnitGUID) over every plate for each lookup.
+local guidByToken = {}
+local tokenByGuid = {}
+
+local function MapToken(token)
+	local guid = UnitGUIDSafe(token)
+	local old = guidByToken[token]
+	if old == guid then
+		return guid
+	end
+	if old and tokenByGuid[old] == token then
+		tokenByGuid[old] = nil
+	end
+	guidByToken[token] = guid
+	if guid then
+		tokenByGuid[guid] = token
+	end
+	return guid
+end
+
+local function UnmapToken(token)
+	local guid = guidByToken[token]
+	guidByToken[token] = nil
+	if guid and tokenByGuid[guid] == token then
+		tokenByGuid[guid] = nil
+	end
+end
+
+-- Nameplate token currently showing this guid (verified), or nil.
+local function PlateTokenForGUID(guid)
+	local token = guid and tokenByGuid[guid]
+	if token and UnitGUIDSafe(token) == guid then
+		return token
+	end
+	return nil
+end
+ns.PlateTokenForGUID = PlateTokenForGUID
+
+local function SpecialTokenForGUID(guid)
+	for i = 1, #SPECIAL_UNITS do
+		local unit = SPECIAL_UNITS[i]
+		if UnitGUIDSafe(unit) == guid then
+			return unit
 		end
 	end
 	return nil
 end
+
+local function FindUnitByGUID(guid)
+	if not guid then
+		return nil
+	end
+	return PlateTokenForGUID(guid) or SpecialTokenForGUID(guid)
+end
+ns.FindUnitByGUID = FindUnitByGUID
 
 local function ForgetGUID(guid)
 	local info = marks[guid]
@@ -678,6 +840,24 @@ local function ForgetGUID(guid)
 	suppressed[guid] = nil
 	debugLogged[guid] = nil
 	debugProbe[guid] = nil
+	seenAt[guid] = nil
+	decisionCache[guid] = nil
+end
+
+-- Drop state for guids not seen for FORGET_UNSEEN_SEC (left behind, never killed).
+-- Marked guids are kept; there are at most 8 and they free on death or eviction.
+local function PruneUnseen(now)
+	for guid, at in pairs(seenAt) do
+		if now - at > FORGET_UNSEEN_SEC and not marks[guid] then
+			heard[guid] = nil
+			sounded[guid] = nil
+			lastReal[guid] = nil
+			suppressed[guid] = nil
+			debugLogged[guid] = nil
+			debugProbe[guid] = nil
+			seenAt[guid] = nil
+		end
+	end
 end
 
 -- Free an icon slot without clearing sounded/heard (pack eviction thrash).
@@ -701,481 +881,7 @@ local function IconInUse(icon, exceptGuid)
 	end
 	return nil
 end
-
-local ToastLogic = PandiaQuestMarkersToastLogic
-
-local function PeekIcon(guid, reserved)
-	local existing = marks[guid]
-	if existing then
-		return existing.icon
-	end
-	local blocked = {}
-	for i = 1, #MARK_ORDER do
-		local icon = MARK_ORDER[i]
-		if IconInUse(icon) or (reserved and reserved[icon]) then
-			blocked[icon] = true
-		end
-	end
-	return ToastLogic.ReservePeek(MARK_ORDER, blocked)
-end
-
-local function AssignToastIcons(list)
-	local reserved = {}
-	local n = 0
-	for i = 1, #list do
-		local kind = list[i]
-		local icon = kind.guid and PeekIcon(kind.guid, reserved) or nil
-		if icon then
-			reserved[icon] = true
-			kind.icon = icon
-			n = n + 1
-			list[n] = kind
-		end
-	end
-	for i = n + 1, #list do
-		list[i] = nil
-	end
-end
-
-local function ClickableUnitToken(guid)
-	local order = { "target", "softenemy", "softfriend", "softinteract", "mouseover" }
-	for i = 1, #order do
-		local unit = order[i]
-		if UnitGUIDSafe(unit) == guid then
-			return unit
-		end
-	end
-	return nil
-end
-
--- Horizontal click-to-mark toast: one slot per NPC name; stays while unmarked quest mobs exist.
--- Pre-sized visual shells (never SetSize after create) + separate secure button host.
--- Host is NOT anchored to the shell (that made shell SetSize/Show protected in combat).
-local toast -- secure click host
-local toastShell -- active visual chrome
-local toastShells = {} -- [slotCount] = pre-sized shell
-local toastWantShown = false
-local toastPaused = false -- X until no eligible mobs remain
-local toastStickyKinds = nil -- last shown rows; kept briefly after mouseover leaves
-local toastStickyUntil = 0
-local TOAST_STICKY_SEC = 15
-local toastFitCount = 1
-local toastShownCount = 1 -- shell actually on screen; combat cannot swap it
-local toastPosX, toastPosY = 0, -120
-local TOAST_MAX_SLOTS = 4
-local TOAST_SLOT_W = 90
-local TOAST_BODY_H = 50
-local TOAST_HDR_H = 28 -- room under overhanging header plaque / close
-local TOAST_PAD = 14
-local TOAST_H = TOAST_HDR_H + TOAST_BODY_H + TOAST_PAD
-local TOAST_CLOSE_W = 32 -- UIPanelCloseButton hit size
-local TOAST_TITLE_PAD = 48 -- space around title text inside the plaque / before the X
--- Floor from locale title + padding + close; raised when the first shell measures the real string.
-local TOAST_W_MIN = 200
-local TOAST_W_MAX = 32 + TOAST_MAX_SLOTS * TOAST_SLOT_W
-
-local function ToastWidthForCount(n)
-	return ToastLogic.ToastWidthForCount(n, TOAST_W_MIN, TOAST_SLOT_W, TOAST_MAX_SLOTS)
-end
-
-local function CaptureShellPos(shell)
-	if not shell then
-		return
-	end
-	local parent = UIParent
-	local scale = shell:GetEffectiveScale() / parent:GetEffectiveScale()
-	local left = shell:GetLeft() or 0
-	local top = shell:GetTop() or 0
-	local pW = parent:GetWidth() or 1
-	local pH = parent:GetHeight() or 1
-	toastPosX = left * scale + (shell:GetWidth() * scale) / 2 - pW / 2
-	toastPosY = top * scale - pH
-	if DB then
-		DB.toastX = toastPosX
-		DB.toastY = toastPosY
-	end
-end
-
-local function PlaceToastFrames()
-	if InCombatLockdown() then
-		return
-	end
-	local shell = toastShells[toastFitCount] or toastShell
-	if not shell then
-		return
-	end
-	shell:ClearAllPoints()
-	shell:SetPoint("TOP", UIParent, "TOP", toastPosX, toastPosY)
-	if toast then
-		local w = ToastWidthForCount(toastFitCount)
-		toast:ClearAllPoints()
-		toast:SetPoint("TOP", UIParent, "TOP", toastPosX - w / 2 + TOAST_W_MAX / 2, toastPosY)
-	end
-end
-
-local function LayoutToastButtons(count)
-	if InCombatLockdown() or not toast or not toast.rows then
-		return
-	end
-	local n = ToastLogic.ClampSlotCount(count or toastFitCount, TOAST_MAX_SLOTS)
-	local shell = toastShells[n] or toastShell
-	if not shell then
-		return
-	end
-	-- Anchor to the visible shell so portraits stay centered in the title-min body
-	-- even after the toast host was left-aligned at create time.
-	local shellW = shell:GetWidth() or ToastWidthForCount(n)
-	local left = ToastLogic.SlotLeft(shellW, n, TOAST_SLOT_W)
-	local level = (shell:GetFrameLevel() or 1) + 20
-	for i = 1, TOAST_MAX_SLOTS do
-		local btn = toast.rows[i]
-		btn:SetFrameLevel(level)
-		btn:ClearAllPoints()
-		btn:SetPoint("TOPLEFT", shell, "TOPLEFT", left + (i - 1) * TOAST_SLOT_W, -(TOAST_HDR_H + 2))
-	end
-end
-
-local function FitToastShell(count)
-	if count then
-		toastFitCount = ToastLogic.ClampSlotCount(count, TOAST_MAX_SLOTS)
-	end
-	local active = toastShells[toastFitCount]
-	if not active then
-		return
-	end
-	toastShell = active
-	-- Secure click buttons are anchored to the shell, so Show/Hide is combat-protected.
-	if InCombatLockdown() then
-		return
-	end
-	toastShownCount = toastFitCount
-	for n, shell in pairs(toastShells) do
-		if toastWantShown and n == toastFitCount then
-			shell:Show()
-		else
-			shell:Hide()
-		end
-	end
-	LayoutToastButtons(toastFitCount)
-	PlaceToastFrames()
-end
-
--- Extra slots stay hidden until the frame can grow. Showing them in combat draws past the shell.
-local function ShellSlotsOnScreen()
-	if not InCombatLockdown() then
-		return toastFitCount
-	end
-	local n = toastShownCount or 1
-	if n < 1 then
-		return 1
-	elseif n > TOAST_MAX_SLOTS then
-		return TOAST_MAX_SLOTS
-	end
-	return n
-end
-
-local function ApplyToastVisibility()
-	if InCombatLockdown() then
-		return
-	end
-	if toastWantShown then
-		FitToastShell(toastFitCount)
-		if toast then
-			toast:Show()
-		end
-	else
-		for _, shell in pairs(toastShells) do
-			shell:Hide()
-		end
-		if toast then
-			toast:Hide()
-		end
-	end
-end
-
-local function HideClickMarkToast()
-	toastWantShown = false
-	toastStickyKinds = nil
-	toastStickyUntil = 0
-	ApplyToastVisibility()
-end
-
-local function HideAllPlateIcons()
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		local plates = C_NamePlate.GetNamePlates()
-		if plates then
-			for i = 1, #plates do
-				HidePlateIcon(plates[i])
-			end
-		end
-	end
-	HideClickMarkToast()
-end
-
--- Tracks the last applied context so turning marking off hides icons already on plates.
-local contextOpen = false
-
-local function ApplyContextGate()
-	local allowed = ContextAllowed()
-	if allowed then
-		contextOpen = true
-		return true
-	end
-	if contextOpen then
-		contextOpen = false
-		HideAllPlateIcons()
-	end
-	return false
-end
-
-local function MacroUnitToken(unit)
-	if type(unit) ~= "string" or not unit:match("^[%a][%w]*$") then
-		return nil
-	end
-	return unit
-end
-
-local function ConfigureToastRowClick(btn, name, icon, unit, guid)
-	if InCombatLockdown() or not btn or type(name) ~= "string" or name == "" then
-		return false
-	end
-	icon = tonumber(icon)
-	if not icon then
-		return false
-	end
-	-- A newline or pipe in a name would break or extend the macro.
-	name = name:gsub("[\r\n|]", "")
-	if name == "" then
-		return false
-	end
-	btn:SetAttribute("type", "macro")
-	btn:SetAttribute("type1", "macro")
-	btn:SetAttribute("*type1", "macro")
-	-- /tm !N sets that icon and does not clear it when the unit already has it.
-	-- Prefer a live token (same-name safe). If that unit is gone mid-combat, fall through
-	-- to /targetexact — attributes cannot be rewritten under lockdown.
-	local token = MacroUnitToken(unit)
-	local macro
-	if token then
-		macro = string.format(
-			"/target [@%s,exists]\n/tm [@%s,exists] !%d\n/stopmacro [@%s,exists]\n/targetexact %s\n/tm !%d",
-			token,
-			token,
-			icon,
-			token,
-			name,
-			icon
-		)
-	end
-	-- Secure macrotext max is 255; long names fall back to targetexact only.
-	if not macro or #macro > 255 then
-		while #name > 0 and #string.format("/targetexact %s\n/tm !%d", name, icon) > 255 do
-			name = name:sub(1, #name - 1)
-		end
-		if name == "" then
-			return false
-		end
-		macro = string.format("/targetexact %s\n/tm !%d", name, icon)
-	end
-	btn:SetAttribute("macrotext", macro)
-	btn:SetAttribute("macrotext1", macro)
-	btn._macroGuid = guid
-	btn._macroIcon = icon
-	return true
-end
-
-local function ToastRowMacroMatches(btn, kind)
-	return btn and kind and btn._macroGuid == kind.guid and btn._macroIcon == kind.icon
-end
-
-local function MakeToastShell(n)
-	local name = (n == 1) and "PandiaQuestMarkersToastShell" or ("PandiaQuestMarkersToastShell" .. n)
-	local okShell, shellOrErr = pcall(CreateFrame, "Frame", name, UIParent, "BackdropTemplate")
-	local shell = (okShell and shellOrErr) or CreateFrame("Frame", name, UIParent)
-	if not shell.SetBackdrop and BackdropTemplateMixin then
-		Mixin(shell, BackdropTemplateMixin)
-		if shell.OnBackdropLoaded then
-			shell:OnBackdropLoaded()
-		end
-	end
-	shell:SetPoint("TOP", UIParent, "TOP", toastPosX, toastPosY)
-	shell:SetFrameStrata("DIALOG")
-	shell:SetMovable(true)
-	-- The body must not eat clicks. Portraits are secure buttons anchored on top of this frame.
-	shell:EnableMouse(false)
-	if shell.SetBackdrop then
-		shell:SetBackdrop({
-			bgFile = "Interface\\DialogFrame\\UI-DialogBox-Background",
-			edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
-			tile = true,
-			tileSize = 32,
-			edgeSize = 32,
-			insets = { left = 11, right = 12, top = 12, bottom = 11 },
-		})
-		shell:SetBackdropColor(1, 1, 1, 1)
-		shell:SetBackdropBorderColor(1, 1, 1, 1)
-	else
-		local bg = shell:CreateTexture(nil, "BACKGROUND")
-		bg:SetPoint("TOPLEFT", 8, -8)
-		bg:SetPoint("BOTTOMRIGHT", -8, 8)
-		bg:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background")
-	end
-
-	-- Classic DialogBox header plaque (hangs on the top edge).
-	local header = shell:CreateTexture(nil, "ARTWORK")
-	header:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
-	header:SetSize(256, 64)
-	header:SetPoint("TOP", 0, 12)
-	shell.header = header
-
-	local title = shell:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-	title:SetJustifyH("CENTER")
-	title:SetText(L.CLICK_MARK_TITLE)
-	local tw = title:GetStringWidth() or 80
-	-- Body min = title + padding + close (+24 edge inset) so X never overlaps the label.
-	local minW = ToastLogic.TitleMinWidth(tw, TOAST_TITLE_PAD + 24, TOAST_CLOSE_W, TOAST_W_MIN)
-	if minW > TOAST_W_MIN then
-		TOAST_W_MIN = minW
-		TOAST_W_MAX = math.max(TOAST_W_MAX, TOAST_W_MIN)
-	end
-	header:SetWidth(math.max(180, math.min(TOAST_W_MIN - 8, tw + TOAST_TITLE_PAD)))
-	title:SetPoint("TOP", header, "TOP", 0, -14)
-	shell.title = title
-
-	shell:SetSize(ToastWidthForCount(n), TOAST_H)
-
-	-- Drag from the plaque (easy grab; click host stays synced while moving).
-	local drag = CreateFrame("Frame", nil, shell)
-	drag:SetFrameLevel((shell:GetFrameLevel() or 1) + 5)
-	drag:SetPoint("TOPLEFT", header, "TOPLEFT", 24, -10)
-	drag:SetPoint("BOTTOMRIGHT", header, "BOTTOMRIGHT", -24, 18)
-	drag:EnableMouse(true)
-	drag:RegisterForDrag("LeftButton")
-	drag:SetScript("OnDragStart", function()
-		-- Secure click host cannot SetPoint in combat; moving only the shell desyncs chrome from buttons.
-		if InCombatLockdown() then
-			return
-		end
-		shell._dragging = true
-		shell:StartMoving()
-	end)
-	drag:SetScript("OnDragStop", function()
-		local wasDragging = shell._dragging
-		shell._dragging = false
-		shell:StopMovingOrSizing()
-		if not wasDragging then
-			return
-		end
-		if InCombatLockdown() then
-			-- Snap chrome back to last saved spot; toast could not follow.
-			PlaceToastFrames()
-			return
-		end
-		CaptureShellPos(shell)
-		for _, other in pairs(toastShells) do
-			if other ~= shell then
-				other:ClearAllPoints()
-				other:SetPoint("TOP", UIParent, "TOP", toastPosX, toastPosY)
-			end
-		end
-		PlaceToastFrames()
-	end)
-	shell:SetScript("OnUpdate", function(self)
-		if not self._dragging or InCombatLockdown() or not toast then
-			return
-		end
-		CaptureShellPos(self)
-		local sw = ToastWidthForCount(toastFitCount)
-		toast:ClearAllPoints()
-		toast:SetPoint("TOP", UIParent, "TOP", toastPosX - sw / 2 + TOAST_W_MAX / 2, toastPosY)
-	end)
-
-	local close = CreateFrame("Button", nil, shell, "UIPanelCloseButton")
-	close:SetPoint("TOPRIGHT", -2, -2)
-	close:SetScript("OnClick", function()
-		toastPaused = true
-		HideClickMarkToast()
-	end)
-	shell.close = close
-	shell:Hide()
-	return shell
-end
-
-local function EnsureClickMarkToast()
-	if toast and toastShells[1] then
-		return toast
-	end
-	if InCombatLockdown() then
-		return nil
-	end
-
-	for n = 1, TOAST_MAX_SLOTS do
-		toastShells[n] = MakeToastShell(n)
-	end
-	toastShell = toastShells[1]
-
-	-- Secure host: fixed max size; positioned independently of the shell.
-	toast = CreateFrame("Frame", "PandiaQuestMarkersToast", UIParent)
-	toast:SetSize(TOAST_W_MAX, TOAST_H)
-	toast:SetFrameStrata("DIALOG")
-	toast:SetFrameLevel((toastShell:GetFrameLevel() or 1) + 2)
-	toast:EnableMouse(false)
-	toast:Hide()
-	PlaceToastFrames()
-
-	toast.rows = {}
-	for i = 1, TOAST_MAX_SLOTS do
-		local btn = CreateFrame("Button", nil, toast, "SecureActionButtonTemplate")
-		btn:SetSize(TOAST_SLOT_W - 4, TOAST_BODY_H)
-		btn:SetPoint("TOPLEFT", 14 + (i - 1) * TOAST_SLOT_W, -(TOAST_HDR_H + 2))
-		btn:SetFrameLevel((toast:GetFrameLevel() or 1) + 20)
-		btn:EnableMouse(true)
-		btn:RegisterForClicks("AnyUp", "AnyDown")
-		btn:SetAttribute("useOnKeyDown", false)
-		btn:SetAttribute("type", "macro")
-		btn:SetAttribute("checkselfcast", false)
-		btn:SetAttribute("checkfocuscast", false)
-
-		local hl = btn:CreateTexture(nil, "HIGHLIGHT")
-		hl:SetAllPoints()
-		hl:SetTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-		hl:SetBlendMode("ADD")
-		hl:SetAlpha(0.4)
-
-		local portrait = btn:CreateTexture(nil, "ARTWORK")
-		portrait:SetSize(26, 26)
-		portrait:SetPoint("TOP", 0, -2)
-		btn.portrait = portrait
-
-		local ring = btn:CreateTexture(nil, "OVERLAY")
-		ring:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-		ring:SetSize(58, 58)
-		ring:SetPoint("CENTER", portrait, "CENTER", 12, -12)
-
-		-- Corner badge on a face, or the full slot when the face is missing.
-		-- Never paint a raid icon onto portrait: SetPortraitTexture leaves a circular mask.
-		local mark = btn:CreateTexture(nil, "OVERLAY", nil, 7)
-		mark:SetSize(14, 14)
-		mark:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 4, -4)
-		btn.icon = mark
-
-		local nameFS = btn:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-		nameFS:SetPoint("TOP", portrait, "BOTTOM", 0, -2)
-		nameFS:SetPoint("LEFT", 2, 0)
-		nameFS:SetPoint("RIGHT", -2, 0)
-		nameFS:SetJustifyH("CENTER")
-		nameFS:SetWordWrap(false)
-		btn.nameFS = nameFS
-
-		-- Keep shown always; combat blocks Show/Hide on secure buttons. Alpha toggles slots.
-		btn:SetAlpha(0)
-		btn:Show()
-		toast.rows[i] = btn
-	end
-
-	LayoutToastButtons(1)
-	return toast
-end
+ns.IconInUse = IconInUse
 
 -- Priority queue: always take the first free icon in MARK_ORDER (skull → … → star).
 -- Freed icons (mob killed) go back to the front of the line.
@@ -1202,7 +908,8 @@ local function AllocIcon(guid)
 			return icon, true
 		end
 	end
-	return MARK_ORDER[1], true
+	-- Unreachable while MARK_ORDER is non-empty; callers treat nil as "no icon".
+	return nil, false
 end
 
 local function ReleaseMarkGUID(guid)
@@ -1216,321 +923,13 @@ local function UnitLooksDead(unit)
 		return false
 	end
 	local ok, dead = pcall(UnitIsDead, unit)
-	if ok and dead then
+	if ok and QuestLogic.SafeBool(dead) == true then
 		return true
 	end
 	ok, dead = pcall(UnitIsDeadOrGhost, unit)
-	return ok and dead and true or false
+	return ok and QuestLogic.SafeBool(dead) == true
 end
-
-local function RealMarkIndex(unit)
-	if HasRealRaidTarget(unit) then
-		local ok, idx = pcall(GetRaidTargetIndex, unit)
-		if ok and type(idx) == "number" and idx > 0 then
-			return idx
-		end
-	end
-	return nil
-end
-
-local function ToastUnitStillNeeded(token)
-	if not token then
-		return false
-	end
-	if RealMarkIndex(token) or UnitLooksDead(token) then
-		return false
-	end
-	return QuestMarkDecision(token).ok and true or false
-end
-
--- anyState: return the unit even when dead, marked, or no longer a quest target.
-local function ResolveToastUnit(kind, anyState)
-	if not kind or type(kind.name) ~= "string" then
-		return nil
-	end
-	-- Same display name is a different mob. Never substitute it when this guid is gone.
-	if type(kind.guid) == "string" and kind.guid ~= "" then
-		local byGuid = FindUnitByGUID(kind.guid)
-		if byGuid and (anyState or ToastUnitStillNeeded(byGuid)) then
-			return byGuid
-		end
-		return nil
-	end
-	local function match(unit)
-		if UnitNameSafe(unit) ~= kind.name then
-			return nil
-		end
-		if not anyState and not ToastUnitStillNeeded(unit) then
-			return nil
-		end
-		return unit
-	end
-	local order = { "target", "softenemy", "softfriend", "softinteract", "mouseover" }
-	for i = 1, #order do
-		local u = match(order[i])
-		if u then
-			return u
-		end
-	end
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		local plates = C_NamePlate.GetNamePlates()
-		if plates then
-			for i = 1, #plates do
-				local plate = plates[i]
-				local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
-				local u = match(token)
-				if u then
-					return u
-				end
-			end
-		end
-	end
-	return nil
-end
-
-local function ToastUnitSnapshot(unit)
-	if type(unit) ~= "string" then
-		return nil
-	end
-	local guid = UnitGUIDSafe(unit)
-	if not guid then
-		return nil
-	end
-	local name = UnitNameSafe(unit)
-	return {
-		name = name,
-		guid = guid,
-		unit = unit,
-		dead = UnitLooksDead(unit),
-		marked = RealMarkIndex(unit) and true or false,
-		questOk = QuestMarkDecision(unit).ok and true or false,
-		suppressed = suppressed[guid] and true or false,
-	}
-end
-
--- One row per unmarked, alive, quest-needed unit in range. Same name is still two rows.
-local function CollectToastKinds()
-	local units = {}
-	local function consider(unit)
-		local snap = ToastUnitSnapshot(unit)
-		if snap then
-			units[#units + 1] = snap
-		end
-	end
-	local order = { "target", "softenemy", "softfriend", "softinteract", "mouseover" }
-	for i = 1, #order do
-		consider(order[i])
-	end
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		local plates = C_NamePlate.GetNamePlates()
-		if plates then
-			for i = 1, #plates do
-				local plate = plates[i]
-				local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
-				consider(token)
-			end
-		end
-	end
-	local list = ToastLogic.CollectKinds(units)
-	AssignToastIcons(list)
-	return list
-end
-
--- Sticky keeps a guid we can no longer see. A seen guid that is dead, marked, done, or suppressed is dropped.
-local function RefreshStickyKinds(kinds)
-	local liveByGuid = {}
-	for i = 1, #kinds do
-		local kind = kinds[i]
-		local unit = ResolveToastUnit(kind, true)
-		if unit and type(kind.guid) == "string" then
-			local snap = ToastUnitSnapshot(unit)
-			if snap then
-				liveByGuid[kind.guid] = snap
-			end
-		end
-	end
-	return ToastLogic.RefreshSticky(kinds, liveByGuid)
-end
-
-local function UnitMatchesKind(token, kind)
-	return type(token) == "string" and kind and UnitGUIDSafe(token) == kind.guid
-end
-
--- Token whose current guid is this mob. A stale nameplate index now belongs to someone else, so do not use it.
-local function LiveUnitForKind(kind)
-	if not kind or type(kind.guid) ~= "string" or kind.guid == "" then
-		return nil
-	end
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		local plates = C_NamePlate.GetNamePlates()
-		if plates then
-			for i = 1, #plates do
-				local plate = plates[i]
-				local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
-				if UnitMatchesKind(token, kind) then
-					return token
-				end
-			end
-		end
-	end
-	if UnitMatchesKind(kind.unit, kind) then
-		return kind.unit
-	end
-	local order = { "target", "softenemy", "softfriend", "softinteract", "mouseover" }
-	for i = 1, #order do
-		if UnitMatchesKind(order[i], kind) then
-			return order[i]
-		end
-	end
-	return nil
-end
-
-local function ApplyRaidIconTexture(texture, icon)
-	icon = tonumber(icon)
-	if not texture or not icon then
-		return
-	end
-	-- Direct file path: SetRaidTargetIconTexture can fail here and leave the slot empty.
-	texture:SetVertexColor(1, 1, 1, 1)
-	texture:SetTexCoord(0, 1, 0, 1)
-	texture:SetTexture(RaidIconPath(icon))
-end
-
-local function UnitPortraitReady(unit)
-	if type(unit) ~= "string" or unit == "" then
-		return false
-	end
-	local ok, exists = pcall(UnitExists, unit)
-	if not ok or not exists then
-		return false
-	end
-	-- Far / no model: SetPortraitTexture still "succeeds" with a black circle.
-	if type(UnitIsVisible) == "function" then
-		local okVis, visible = pcall(UnitIsVisible, unit)
-		if not okVis or not visible or Secret(visible) then
-			return false
-		end
-	end
-	return true
-end
-
--- Face when the model is in range. Otherwise the raid icon this click would set.
--- The mark texture owns the raid art: portrait keeps the circular mask from SetPortraitTexture.
-local function ApplyToastPortrait(btn, kind, unit)
-	local portrait = btn.portrait
-	local mark = btn.icon
-	local drew = false
-	if UnitPortraitReady(unit) and type(SetPortraitTexture) == "function" then
-		local ok, ret = pcall(SetPortraitTexture, portrait, unit)
-		drew = ok and ret ~= false and portrait:GetTexture() ~= nil
-	end
-	ApplyRaidIconTexture(mark, kind.icon)
-	if drew then
-		portrait:Show()
-		mark:ClearAllPoints()
-		mark:SetSize(14, 14)
-		mark:SetPoint("BOTTOMRIGHT", portrait, "BOTTOMRIGHT", 4, -4)
-		mark:Show()
-		return
-	end
-	portrait:SetTexture(nil)
-	portrait:Hide()
-	mark:ClearAllPoints()
-	mark:SetSize(26, 26)
-	mark:SetPoint("TOP", btn, "TOP", 0, -2)
-	mark:Show()
-end
-
-local function UpdateActiveTargetToast()
-	if not DB or not DB.clickMark or not ContextAllowed() then
-		toastPaused = false
-		HideClickMarkToast()
-		return
-	end
-	local live = CollectToastKinds()
-	local kinds = live
-	-- Hold names that left sight until the timer. Drop names we can still see if they are done.
-	if toastStickyKinds and GetTime() < toastStickyUntil then
-		kinds = ToastLogic.MergeKinds(RefreshStickyKinds(toastStickyKinds), live)
-	end
-	if #live > 0 then
-		toastStickyUntil = GetTime() + TOAST_STICKY_SEC
-	end
-	AssignToastIcons(kinds)
-	if #kinds == 0 then
-		toastPaused = false
-		toastStickyKinds = nil
-		toastStickyUntil = 0
-		HideClickMarkToast()
-		return
-	end
-	toastStickyKinds = kinds
-	if toastPaused then
-		HideClickMarkToast()
-		return
-	end
-	local frame = EnsureClickMarkToast()
-	if not frame then
-		toastWantShown = true
-		return
-	end
-	local n = #kinds
-	if n > TOAST_MAX_SLOTS then
-		n = TOAST_MAX_SLOTS
-	end
-	FitToastShell(n)
-	local slots = ShellSlotsOnScreen()
-	local inCombat = InCombatLockdown()
-	local clickable = 0
-	for i = 1, TOAST_MAX_SLOTS do
-		local btn = frame.rows[i]
-		local kind = (i <= slots) and kinds[i] or nil
-		if inCombat then
-			-- Macros are frozen until combat ends, so a row stays bound to the guid it was given.
-			-- Re-indexing by position would leave row i pointing at a dead mob's macro and hide survivors.
-			kind = nil
-			if i <= slots and btn._macroGuid then
-				for j = 1, #kinds do
-					if kinds[j].guid == btn._macroGuid then
-						kind = kinds[j]
-						break
-					end
-				end
-			end
-		end
-		if kind then
-			-- Only a unit whose guid is still this mob. A recycled nameplate must not be shared by two rows.
-			local unit = LiveUnitForKind(kind)
-			if not inCombat then
-				ConfigureToastRowClick(btn, kind.name, kind.icon, unit, kind.guid)
-			end
-			-- SetAttribute is combat-protected. A row with no matching macro would look clickable
-			-- but do nothing (common when the toast first appears after a group pull).
-			if ToastRowMacroMatches(btn, kind) then
-				btn.nameFS:SetText(kind.name)
-				ApplyToastPortrait(btn, kind, unit)
-				btn:SetAlpha(1)
-				clickable = clickable + 1
-			else
-				btn:SetAlpha(0)
-			end
-		else
-			if not inCombat then
-				btn._macroGuid = nil
-				btn._macroIcon = nil
-			end
-			btn:SetAlpha(0)
-		end
-	end
-	if clickable == 0 then
-		-- Keep sticky state; show as soon as macros can be written (leaving combat).
-		toastWantShown = false
-		ApplyToastVisibility()
-		return
-	end
-	toastWantShown = true
-	ApplyToastVisibility()
-end
+ns.UnitLooksDead = UnitLooksDead
 
 -- Adopt manual SetRaidTarget / clear. lastReal distinguishes "never marked" from "user cleared".
 local function SyncManualRaidTarget(unit)
@@ -1588,6 +987,7 @@ local function ConsiderUnit(unit, source)
 	if not guid then
 		return
 	end
+	seenAt[guid] = GetTime()
 	-- Death frees the mark then re-scans the corpse as "new" — never sound/mark dead units.
 	if UnitLooksDead(unit) then
 		if marks[guid] then
@@ -1603,9 +1003,6 @@ local function ConsiderUnit(unit, source)
 	if real then
 		SyncManualRaidTarget(unit)
 		DebugLogMark(unit, guid, source, real, decision.ok and "real" or "real_unrelated", decision)
-		if not decision.ok or suppressed[guid] then
-			return
-		end
 		return
 	end
 
@@ -1670,6 +1067,9 @@ local function ConsiderUnit(unit, source)
 	end
 
 	local icon, isNew = AllocIcon(guid)
+	if not icon then
+		return
+	end
 	marks[guid].unit = unit
 	if isNew then
 		heard[guid] = nil
@@ -1691,38 +1091,34 @@ local function ScanVisible()
 	ConsiderUnit("softfriend", "soft")
 	ConsiderUnit("softinteract", "soft")
 	ConsiderWorldCursor()
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		local plates = C_NamePlate.GetNamePlates()
-		if plates then
-			for i = 1, #plates do
-				local plate = plates[i]
-				local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
-				if token then
-					ConsiderUnit(token, "nameplate")
-				end
-			end
+	local plates = CurrentPlates()
+	for i = 1, #plates do
+		local token = PlateToken(plates[i])
+		if token then
+			MapToken(token)
+			ConsiderUnit(token, "nameplate")
 		end
 	end
-	UpdateActiveTargetToast()
+	ns.UpdateActiveTargetToast()
 end
+ns.ScanVisible = ScanVisible
 
 local function SetContextFlag(key, checked)
 	DB[key] = checked and true or false
+	InvalidateContext()
 	if ApplyContextGate() then
 		ScanVisible()
 	end
 end
+ns.SetContextFlag = SetContextFlag
 
+-- Clearing fields of the table being traversed (t[k] = nil) is safe with pairs().
 local function ReapStale()
-	local drop = {}
 	for guid, info in pairs(marks) do
 		local unit = FindUnitByGUID(guid) or info.unit
 		if unit and UnitGUIDSafe(unit) == guid and not ShouldKeepMark(unit) then
-			drop[#drop + 1] = guid
+			ForgetGUID(guid)
 		end
-	end
-	for i = 1, #drop do
-		ForgetGUID(drop[i])
 	end
 	for guid in pairs(heard) do
 		local unit = FindUnitByGUID(guid)
@@ -1730,33 +1126,27 @@ local function ReapStale()
 			heard[guid] = nil
 		end
 	end
+	-- Suppression stays until we see the unit unrelated (not merely unreadable).
 	for guid in pairs(suppressed) do
 		local unit = FindUnitByGUID(guid)
-		if unit and not IsQuestRelated(unit) and not QuestMarkDecision(unit).uncertain then
-			ForgetGUID(guid)
-		elseif not unit then
-			-- keep suppression until we see them unrelated or related again post-forget
+		if unit then
+			local d = QuestMarkDecision(unit)
+			if not d.ok and not d.uncertain then
+				ForgetGUID(guid)
+			end
 		end
 	end
 end
 
 -- After Blizzard raid-target UI updates: adopt manual icons/clears, then re-paint remaining fakes.
 local function SyncAllRaidTargets()
-	local function touch(unit)
-		if type(unit) == "string" then
-			SyncManualRaidTarget(unit)
-		end
-	end
-	touch("mouseover")
-	touch("target")
-	if C_NamePlate and C_NamePlate.GetNamePlates then
-		local plates = C_NamePlate.GetNamePlates()
-		if plates then
-			for i = 1, #plates do
-				local plate = plates[i]
-				local token = plate and (plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit))
-				touch(token)
-			end
+	SyncManualRaidTarget("mouseover")
+	SyncManualRaidTarget("target")
+	local plates = CurrentPlates()
+	for i = 1, #plates do
+		local token = PlateToken(plates[i])
+		if token then
+			SyncManualRaidTarget(token)
 		end
 	end
 	for guid, info in pairs(marks) do
@@ -1769,27 +1159,67 @@ local function SyncAllRaidTargets()
 	end
 end
 
-if NamePlateDriverFrame and NamePlateDriverFrame.OnRaidTargetUpdate then
-	hooksecurefunc(NamePlateDriverFrame, "OnRaidTargetUpdate", SyncAllRaidTargets)
-end
+-- RAID_TARGET_UPDATE (below) drives SyncAllRaidTargets. It used to also hook
+-- NamePlateDriverFrame.OnRaidTargetUpdate, which runs on the same event: double work.
 
 -- Forever forbids addons registering COMBAT_LOG_EVENT_UNFILTERED; free icons on
 -- dead nameplates / dead units instead.
 
 local function ReleaseDeadMarks()
-	local drop = {}
 	for guid, info in pairs(marks) do
 		local unit = FindUnitByGUID(guid) or info.unit
 		if unit and UnitGUIDSafe(unit) == guid and UnitLooksDead(unit) then
-			drop[#drop + 1] = guid
+			ReleaseMarkGUID(guid)
 		end
-	end
-	for i = 1, #drop do
-		ReleaseMarkGUID(drop[i])
 	end
 end
 
 local events = CreateFrame("Frame")
+local SCAN_EVERY = 0.4
+local accum = 0
+local needReap = false
+local lastPrune = 0
+
+local function OnTick(_, dt)
+	accum = accum + dt
+	if accum < SCAN_EVERY then
+		return
+	end
+	accum = 0
+	if not ApplyContextGate() then
+		return
+	end
+	local now = GetTime()
+	ExpireDecisions(now)
+	if now - lastPrune >= PRUNE_EVERY_SEC then
+		lastPrune = now
+		PruneUnseen(now)
+	end
+	ReleaseDeadMarks()
+	if needReap then
+		needReap = false
+		ReapStale()
+	end
+	-- World-cursor object checks ride this scan (and mouseover), not every frame.
+	ScanVisible()
+end
+
+-- The 0.4s scan only runs while the context allows marking.
+local function UpdateTicker(allowed)
+	if allowed then
+		if not events:GetScript("OnUpdate") then
+			accum = SCAN_EVERY
+			events:SetScript("OnUpdate", OnTick)
+		end
+	else
+		events:SetScript("OnUpdate", nil)
+	end
+end
+
+local function IsWatchedUnit(unit)
+	return type(unit) == "string" and (unit:find("^nameplate") or unit == "target" or unit == "mouseover")
+end
+
 events:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 events:RegisterEvent("NAME_PLATE_UNIT_REMOVED")
 events:RegisterEvent("UPDATE_MOUSEOVER_UNIT")
@@ -1798,451 +1228,94 @@ events:RegisterEvent("QUEST_LOG_UPDATE")
 events:RegisterEvent("QUEST_WATCH_UPDATE")
 events:RegisterEvent("UNIT_QUEST_LOG_CHANGED")
 events:RegisterEvent("PLAYER_ENTERING_WORLD")
+events:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 events:RegisterEvent("RAID_TARGET_UPDATE")
 events:RegisterEvent("PLAYER_REGEN_ENABLED")
 events:RegisterEvent("GROUP_ROSTER_UPDATE")
 events:RegisterEvent("UNIT_FACTION")
 events:SetScript("OnEvent", function(_, event, arg1)
-	local allowed = ApplyContextGate()
-	if event == "PLAYER_REGEN_ENABLED" then
-		LayoutToastButtons(toastFitCount)
-		PlaceToastFrames()
-		ApplyToastVisibility()
-		if allowed then
-			UpdateActiveTargetToast()
-		end
-		return
+	if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" or event == "GROUP_ROSTER_UPDATE" then
+		InvalidateContext()
 	end
-	if event == "GROUP_ROSTER_UPDATE" then
-		if allowed then
-			ScanVisible()
-		end
-		return
-	end
-	if event == "UNIT_FACTION" then
-		-- Tap denied / restored (grey nameplate). Drop marks and toast rows when stolen.
-		if allowed and type(arg1) == "string" and arg1 ~= "" then
-			ConsiderUnit(arg1, "faction")
-			UpdateActiveTargetToast()
-		end
-		return
-	end
-	if not allowed then
-		if event == "NAME_PLATE_UNIT_REMOVED" then
-			local guid = arg1 and UnitGUIDSafe(arg1)
-			if guid and UnitLooksDead(arg1) then
-				ReleaseMarkGUID(guid)
-			else
-				HidePlateForUnitToken(arg1)
-			end
-		elseif event == "NAME_PLATE_UNIT_ADDED" then
-			HidePlateForUnitToken(arg1)
-		end
-		return
-	end
-	if event == "RAID_TARGET_UPDATE" then
-		SyncAllRaidTargets()
-		UpdateActiveTargetToast()
-		return
-	end
-	if event == "NAME_PLATE_UNIT_REMOVED" then
-		-- Return icon to the priority pool when the mob dies; keep sticky if only out of range.
+	if event == "NAME_PLATE_UNIT_ADDED" then
+		MapToken(arg1)
+	elseif event == "NAME_PLATE_UNIT_REMOVED" then
+		-- Release before unmapping: FindUnitByGUID still resolves this token.
 		local guid = arg1 and UnitGUIDSafe(arg1)
 		if guid and UnitLooksDead(arg1) then
 			ReleaseMarkGUID(guid)
 		else
 			HidePlateForUnitToken(arg1)
 		end
+		UnmapToken(arg1)
 		return
 	end
-	if event == "NAME_PLATE_UNIT_ADDED" then
+	local allowed = ApplyContextGate()
+	UpdateTicker(allowed)
+	if event == "PLAYER_REGEN_ENABLED" then
+		ns.OnCombatEnded(allowed)
+		return
+	end
+	if event == "GROUP_ROSTER_UPDATE" or event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
+		-- The next tick scans; roster updates come in bursts.
+		return
+	end
+	if event == "QUEST_LOG_UPDATE" or event == "QUEST_WATCH_UPDATE" or event == "UNIT_QUEST_LOG_CHANGED" then
+		if event == "UNIT_QUEST_LOG_CHANGED" and arg1 ~= "player" then
+			return
+		end
+		-- Bursty (loot, kill credit, several per frame): fold into the next tick.
+		InvalidateDecisions()
+		needReap = true
+		return
+	end
+	if event == "UNIT_FACTION" then
+		-- Fires for every unit; only plates and target/mouseover matter (tap denied / restored).
+		if allowed and IsWatchedUnit(arg1) then
+			InvalidateDecisions(UnitGUIDSafe(arg1))
+			ConsiderUnit(arg1, "faction")
+		end
+		return
+	end
+	if not allowed then
+		if event == "NAME_PLATE_UNIT_ADDED" then
+			HidePlateForUnitToken(arg1)
+		end
+		return
+	end
+	if event == "RAID_TARGET_UPDATE" then
+		SyncAllRaidTargets()
+		ns.UpdateActiveTargetToast()
+	elseif event == "NAME_PLATE_UNIT_ADDED" then
 		-- Drop recycled plate art before deciding whether this unit should be marked.
 		HidePlateForUnitToken(arg1)
 		ConsiderUnit(arg1, "nameplate")
 	elseif event == "UPDATE_MOUSEOVER_UNIT" then
 		ConsiderUnit("mouseover", "mouseover")
-		ConsiderWorldCursor()
+		ConsiderWorldCursor(true)
 	elseif event == "PLAYER_TARGET_CHANGED" then
 		ConsiderUnit("target", "target")
-	elseif event == "UNIT_QUEST_LOG_CHANGED" and arg1 ~= "player" then
-		return
-	else
-		ReapStale()
-		ScanVisible()
 	end
 end)
-
-local accum = 0
-events:SetScript("OnUpdate", function(_, dt)
-	-- World-cursor object checks ride the 0.4s scan (and mouseover), not every frame.
-	if not ApplyContextGate() then
-		return
-	end
-	accum = accum + dt
-	if accum < 0.4 then
-		return
-	end
-	accum = 0
-	ReleaseDeadMarks()
-	ScanVisible()
-end)
-
--- Options -------------------------------------------------------------------
-
-local canvas
-local widgets = {}
-
-local hasWowDropdown = false
-do
-	local ok, frame = pcall(CreateFrame, "DropdownButton", nil, UIParent, "WowStyle1DropdownTemplate")
-	if ok and frame then
-		frame:Hide()
-		hasWowDropdown = true
-	end
-end
-
-local function HasWowDropdown()
-	return hasWowDropdown
-end
-
-local function RefreshDropdown(drop)
-	if not drop then
-		return
-	end
-	if drop.GenerateMenu then
-		drop:GenerateMenu()
-	elseif drop.Refresh then
-		drop:Refresh()
-	end
-end
-
-local function RefreshCanvas()
-	if not canvas or not DB then
-		return
-	end
-	widgets.solo:SetChecked(DB.solo)
-	widgets.group:SetChecked(DB.group)
-	widgets.raid:SetChecked(DB.raid)
-	widgets.pvp:SetChecked(DB.pvp)
-	widgets.clickMark:SetChecked(DB.clickMark)
-	widgets.skipTapDenied:SetChecked(DB.skipTapDenied ~= false)
-	widgets.debug:SetChecked(DB.debug)
-	widgets.sound:SetChecked(DB.sound)
-	RefreshDropdown(widgets.soundKey)
-	RefreshDropdown(widgets.soundChannel)
-	RefreshDropdown(widgets.soundWhen)
-	PandiaLauncher.PandiaQuestMarkers.Refresh()
-end
-
-local function AddSectionHeader(parent, y, text)
-	local hdr = parent:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-	hdr:SetPoint("TOPLEFT", 16, y)
-	hdr:SetText(text)
-	return y - 28
-end
-
-local function AddLabeledCheck(parent, x, y, labelText, onClick)
-	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	check:SetPoint("TOPLEFT", x, y)
-	check:SetScript("OnClick", onClick)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("LEFT", check, "RIGHT", 4, 0)
-	label:SetText(labelText)
-	return check
-end
-
-local function AddCheckRow(parent, y, labelText, onClick, labelW, controlX)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 6)
-	label:SetWidth(labelW)
-	label:SetWordWrap(false)
-	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
-	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	check:SetPoint("TOPLEFT", controlX, y)
-	check:SetScript("OnClick", onClick)
-	return check, y - 32
-end
-
-local function AddChoiceDropdown(parent, y, labelText, keys, getKey, setKey, labelFn, labelW, controlX)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 4)
-	label:SetWidth(labelW)
-	label:SetWordWrap(false)
-	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
-
-	if HasWowDropdown() then
-		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-		drop:SetPoint("TOPLEFT", controlX, y)
-		drop:SetWidth(180)
-		drop:SetupMenu(function(_, root)
-			for i = 1, #keys do
-				local key = keys[i]
-				root:CreateRadio(labelFn(key), function()
-					return getKey() == key
-				end, function()
-					setKey(key)
-				end)
-			end
-		end)
-		return drop, y - 32
-	end
-
-	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	btn:SetSize(180, 22)
-	btn:SetPoint("TOPLEFT", controlX, y)
-	function btn:Refresh()
-		self:SetText(labelFn(getKey()))
-	end
-	btn:SetScript("OnClick", function(self)
-		local cur = getKey()
-		local nextKey = keys[1]
-		for i = 1, #keys do
-			if keys[i] == cur then
-				nextKey = keys[i % #keys + 1]
-				break
-			end
-		end
-		setKey(nextKey)
-		self:Refresh()
-	end)
-	btn:Refresh()
-	return btn, y - 32
-end
-
-local function SoundWhenSummary()
-	DB.soundWhen = DB.soundWhen or Defaults().soundWhen
-	local n = 0
-	for i = 1, #SOUND_WHEN_KEYS do
-		if DB.soundWhen[SOUND_WHEN_KEYS[i]] then
-			n = n + 1
-		end
-	end
-	if n == 0 then
-		return L.SOUND_WHEN_NONE
-	end
-	if n == #SOUND_WHEN_KEYS then
-		return L.SOUND_WHEN_ALL
-	end
-	local parts = {}
-	for i = 1, #SOUND_WHEN_KEYS do
-		local key = SOUND_WHEN_KEYS[i]
-		if DB.soundWhen[key] then
-			parts[#parts + 1] = SOUND_WHEN_LABEL[key]()
-		end
-	end
-	return table.concat(parts, ", ")
-end
-
-local function AddMultiCheckboxDropdown(parent, y, labelText, keys, labelFn, isOn, setOn, summaryFn, labelW, controlX)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 4)
-	label:SetWidth(labelW)
-	label:SetWordWrap(false)
-	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
-
-	if HasWowDropdown() then
-		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-		drop:SetPoint("TOPLEFT", controlX, y)
-		drop:SetWidth(280)
-		drop:SetupMenu(function(_, root)
-			for i = 1, #keys do
-				local key = keys[i]
-				root:CreateCheckbox(labelFn(key), function()
-					return isOn(key)
-				end, function()
-					setOn(key, not isOn(key))
-					if drop.GenerateMenu then
-						drop:GenerateMenu()
-					end
-				end)
-			end
-		end)
-		-- Show summary on the closed control when possible.
-		if drop.SetDefaultText then
-			drop:SetDefaultText(summaryFn())
-		end
-		function drop:Refresh()
-			if self.SetDefaultText then
-				self:SetDefaultText(summaryFn())
-			end
-			if self.GenerateMenu then
-				self:GenerateMenu()
-			end
-		end
-		return drop, y - 32
-	end
-
-	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	btn:SetSize(280, 22)
-	btn:SetPoint("TOPLEFT", controlX, y)
-	function btn:Refresh()
-		self:SetText(summaryFn())
-	end
-	btn:SetScript("OnClick", function(self)
-		local key = keys[1]
-		for i = 1, #keys do
-			if isOn(keys[i]) then
-				key = keys[i % #keys + 1]
-				break
-			end
-		end
-		for i = 1, #keys do
-			setOn(keys[i], keys[i] == key)
-		end
-		self:Refresh()
-	end)
-	btn:Refresh()
-	return btn, y - 32
-end
-
-local function BuildCanvas()
-	canvas = CreateFrame("Frame")
-	canvas:Hide()
-	canvas.OnCommit = function() end
-	canvas.OnDefault = function() end
-	canvas.OnRefresh = RefreshCanvas
-	canvas:SetScript("OnShow", RefreshCanvas)
-
-	local y = -16
-	local labelW = 240
-	do
-		local probe = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		local widest = 0
-		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.DEBUG }
-		for i = 1, #texts do
-			probe:SetText(texts[i])
-			local sw = probe:GetStringWidth() or 0
-			if sw > widest then
-				widest = sw
-			end
-		end
-		probe:Hide()
-		if widest > 1 then
-			labelW = math.ceil(widest + 8)
-		end
-	end
-	local controlX = 16 + labelW + 12
-	y = AddSectionHeader(canvas, y, L.SECTION_CONTEXT)
-	widgets.solo = AddLabeledCheck(canvas, 16, y, L.CTX_SOLO, function(self)
-		SetContextFlag("solo", self:GetChecked())
-	end)
-	widgets.group = AddLabeledCheck(canvas, 140, y, L.CTX_GROUP, function(self)
-		SetContextFlag("group", self:GetChecked())
-	end)
-	widgets.raid = AddLabeledCheck(canvas, 264, y, L.CTX_RAID, function(self)
-		SetContextFlag("raid", self:GetChecked())
-	end)
-	widgets.pvp = AddLabeledCheck(canvas, 388, y, L.CTX_PVP, function(self)
-		SetContextFlag("pvp", self:GetChecked())
-	end)
-	y = y - 36
-	widgets.clickMark, y = AddCheckRow(canvas, y, L.CLICK_MARK, function(self)
-		DB.clickMark = self:GetChecked() and true or false
-		if not DB.clickMark then
-			HideClickMarkToast()
-		end
-	end, labelW, controlX)
-	widgets.skipTapDenied, y = AddCheckRow(canvas, y, L.SKIP_TAP_DENIED, function(self)
-		DB.skipTapDenied = self:GetChecked() and true or false
-		if ApplyContextGate() then
-			ScanVisible()
-		end
-	end, labelW, controlX)
-
-	y = AddSectionHeader(canvas, y, L.SECTION_SOUND)
-	widgets.sound, y = AddCheckRow(canvas, y, L.SOUND_ENABLE, function(self)
-		DB.sound = self:GetChecked() and true or false
-	end, labelW, controlX)
-	widgets.soundWhen, y = AddMultiCheckboxDropdown(canvas, y, L.SOUND_WHEN, SOUND_WHEN_KEYS, function(key)
-		return SOUND_WHEN_LABEL[key]()
-	end, function(key)
-		DB.soundWhen = DB.soundWhen or Defaults().soundWhen
-		return DB.soundWhen[key] and true or false
-	end, function(key, on)
-		DB.soundWhen = DB.soundWhen or Defaults().soundWhen
-		DB.soundWhen[key] = on and true or false
-	end, SoundWhenSummary, labelW, controlX)
-
-	local soundY = y
-	widgets.soundKey, y = AddChoiceDropdown(canvas, y, L.SOUND, SOUND_KEYS, function()
-		return SOUND_ID[DB.soundKey] and DB.soundKey or "friend"
-	end, function(key)
-		DB.soundKey = key
-	end, function(key)
-		return SOUND_LABEL[key]()
-	end, labelW, controlX)
-	local preview = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
-	preview:SetSize(90, 22)
-	preview:SetPoint("TOPLEFT", controlX + 188, soundY)
-	preview:SetText(L.SOUND_PREVIEW)
-	preview:SetScript("OnClick", PlayConfiguredSound)
-	widgets.soundPreview = preview
-
-	widgets.soundChannel, y = AddChoiceDropdown(canvas, y, L.SOUND_CHANNEL, CHANNELS, function()
-		return CHANNEL_LABEL[DB.soundChannel] and DB.soundChannel or "SFX"
-	end, function(key)
-		DB.soundChannel = key
-	end, function(key)
-		return CHANNEL_LABEL[key]()
-	end, labelW, controlX)
-
-	y = y - 8
-	widgets.debug, y = AddCheckRow(canvas, y, L.DEBUG, function(self)
-		DB.debug = self:GetChecked() and true or false
-		if DB.debug then
-			DebugPrint("debug logging enabled")
-		end
-	end, labelW, controlX)
-
-	y = y - 8
-	PandiaLauncher.PandiaQuestMarkers.AddOptions(canvas, y)
-
-	return canvas
-end
-
-local optionsCategory
-
-local function RegisterOptions()
-	local frame = BuildCanvas()
-	local category, layout = Settings.RegisterCanvasLayoutCategory(frame, L.OPTIONS_TITLE)
-	if layout and layout.AddAnchorPoint then
-		layout:AddAnchorPoint("TOPLEFT", 10, -10)
-		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
-	end
-	Settings.RegisterAddOnCategory(category)
-	optionsCategory = category
-end
-
-function PandiaQuestMarkers_OnAddonCompartmentClick()
-	if InCombatLockdown() or not optionsCategory then
-		return
-	end
-	Settings.OpenToCategory(optionsCategory:GetID())
-end
 
 local loader = CreateFrame("Frame")
 loader:RegisterEvent("ADDON_LOADED")
 loader:SetScript("OnEvent", function(_, _, name)
-	if name ~= "PandiaQuestMarkers" then
+	if name ~= ADDON then
 		return
 	end
 	PandiaQuestMarkersDB = PandiaQuestMarkersDB or {}
 	CopyDefaults(PandiaQuestMarkersDB, Defaults())
 	DB = PandiaQuestMarkersDB
-	if type(DB.toastX) == "number" then
-		toastPosX = DB.toastX
-	end
-	if type(DB.toastY) == "number" then
-		toastPosY = DB.toastY
-	end
+	ns.DB = DB
+	InvalidateContext()
+	ns.ToastOnDBReady(DB)
+	ns.OptionsOnDBReady(DB)
 	-- Build secure toast out of combat so later Show/Hide only toggles visibility.
-	EnsureClickMarkToast()
+	ns.EnsureClickMarkToast()
 	C_Timer.After(0, function()
 		PandiaLauncher.PandiaQuestMarkers.Setup(DB, PandiaQuestMarkers_OnAddonCompartmentClick)
-		RegisterOptions()
+		ns.RegisterOptions()
 	end)
 	loader:UnregisterEvent("ADDON_LOADED")
 end)

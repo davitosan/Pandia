@@ -1,0 +1,190 @@
+-- Offline smoke test: loads all four Pandia addons against tests/wow_mock.lua, fires the
+-- events and frame ticks a play session would, and checks for errors plus basic behaviour.
+-- Run from repo root:  lua tests/smoke_test.lua   (add "-v" to print API call counts)
+
+local here = arg and arg[0] or "./smoke_test.lua"
+local dir = here:match("^(.*[/\\])") or "./"
+local verbose = arg and arg[1] == "-v"
+local W = dofile(dir .. "wow_mock.lua")
+local root = dir .. "../"
+
+local fails = 0
+local function check(name, cond, detail)
+	if cond then
+		return
+	end
+	fails = fails + 1
+	print("FAIL " .. name .. (detail and (": " .. tostring(detail)) or ""))
+end
+
+local function run(name, fn, ...)
+	local ok, err = pcall(fn, ...)
+	check(name .. " runs", ok, err)
+end
+
+local function objectiveLines(done)
+	return {
+		{ type = 8, leftText = "Boars slain: " .. done .. "/8", completed = done >= 8, numFulfilled = done, numRequired = 8 },
+	}
+end
+
+-- Load -----------------------------------------------------------------------
+for _, addon in ipairs({ "PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers" }) do
+	run("load " .. addon, W.LoadAddon, root, addon)
+end
+run("timers after load", W.FlushTimers)
+run("PLAYER_LOGIN", W.Fire, "PLAYER_LOGIN")
+run("PLAYER_ENTERING_WORLD", W.Fire, "PLAYER_ENTERING_WORLD")
+run("UPDATE_CHAT_WINDOWS", W.Fire, "UPDATE_CHAT_WINDOWS")
+run("timers after login", W.FlushTimers)
+check("SV tables created", PandiaChatDB and PandiaNameplatesDB and PandiaQuestLinksDB and PandiaQuestMarkersDB)
+
+-- Quest area: 6 quest mobs (hostile, incomplete), 4 unrelated mobs. -----------
+for i = 1, 10 do
+	local quest = i <= 6
+	run("add plate " .. i, W.AddPlate, "nameplate" .. i, {
+		guid = "Creature-0-0-0-0-100-" .. i,
+		name = quest and ("Boar " .. i) or ("Wolf " .. i),
+		hostile = true,
+		related = quest,
+		lines = quest and objectiveLines(3) or {},
+	})
+end
+W.units.target = W.units.nameplate1
+-- Three mobs target players (class-colored ToT names), one targets a pet.
+for i = 1, 3 do
+	W.units["nameplate" .. i .. "target"] = { guid = "Player-1-" .. i, name = "Hero" .. i, player = true, class = "MAGE" }
+end
+W.units.nameplate4target = { guid = "Pet-1", name = "Wolfie" }
+W.units.nameplate1.cp = 3
+W.ResetCounts()
+run("10s of frames at 20 fps", W.Frames, 200, 0.05)
+local c = W.counts
+if verbose then
+	local keys = {}
+	for k in pairs(c) do
+		keys[#keys + 1] = k
+	end
+	table.sort(keys)
+	for _, k in ipairs(keys) do
+		print(string.format("  %-22s %d", k, c[k]))
+	end
+end
+-- 6 quest mobs over 10s. Uncached this was ~6 scans per mob per 0.4s tick (~900).
+check("tooltip scans bounded", (c.GetUnit or 0) <= 6 * 12, c.GetUnit)
+-- The context gate must not run per frame (200 frames here).
+check("context checks not per frame", (c.IsInInstance or 0) < 20, c.IsInInstance)
+-- ToT font set once per plate, not every repaint.
+check("SetFont not per repaint", (c.SetFont or 0) <= 12, c.SetFont)
+check("no re-parenting", (c.SetParent or 0) == 0, c.SetParent)
+
+-- Marks: 6 quest mobs get distinct icons.
+local blizzShown = 0
+for i = 1, 6 do
+	local icon = W.plates["nameplate" .. i].UnitFrame.RaidTargetFrame.RaidTargetIcon
+	if icon._shown then
+		blizzShown = blizzShown + 1
+	end
+end
+check("quest mobs marked", blizzShown == 6, blizzShown)
+local wolfIcon = W.plates.nameplate8.UnitFrame.RaidTargetFrame.RaidTargetIcon
+check("unrelated mob not marked", not wolfIcon._shown)
+
+-- Toast secure attributes are not rewritten every tick once set.
+W.ResetCounts()
+run("2s more", W.Frames, 40, 0.05)
+check("toast attributes stable", (W.counts.SetAttribute or 0) == 0, W.counts.SetAttribute)
+check("portraits not redrawn", (W.counts.SetPortraitTexture or 0) == 0, W.counts.SetPortraitTexture)
+
+-- Event bursts fold into the next tick.
+W.ResetCounts()
+for _ = 1, 25 do
+	run("QUEST_LOG_UPDATE burst", W.Fire, "QUEST_LOG_UPDATE")
+	run("UNIT_FACTION raid member", W.Fire, "UNIT_FACTION", "raid7")
+end
+check("burst does no tooltip work inline", (W.counts.GetUnit or 0) == 0, W.counts.GetUnit)
+run("tick after burst", W.Frames, 10, 0.05)
+
+-- Kill a quest mob: icon released, plate removed.
+W.units.nameplate2.dead = true
+run("tick after death", W.Frames, 10, 0.05)
+run("remove dead plate", W.RemovePlate, "nameplate2")
+run("tick after removal", W.Frames, 10, 0.05)
+-- Objectives finished: marks drop after the quest log update.
+for i = 1, 6 do
+	if W.units["nameplate" .. i] then
+		W.units["nameplate" .. i].lines = objectiveLines(8)
+	end
+end
+run("QUEST_LOG_UPDATE done", W.Fire, "QUEST_LOG_UPDATE")
+run("tick after completion", W.Frames, 20, 0.05)
+local still = 0
+for i = 1, 6 do
+	local p = W.plates["nameplate" .. i]
+	if p._active and p.UnitFrame.RaidTargetFrame.RaidTargetIcon._shown then
+		still = still + 1
+	end
+end
+check("finished quest mobs unmarked", still == 0, still)
+
+run("RAID_TARGET_UPDATE", W.Fire, "RAID_TARGET_UPDATE")
+run("GROUP_ROSTER_UPDATE", W.Fire, "GROUP_ROSTER_UPDATE")
+W.inCombat = true
+run("combat ticks", W.Frames, 20, 0.05)
+W.inCombat = false
+run("PLAYER_REGEN_ENABLED", W.Fire, "PLAYER_REGEN_ENABLED")
+for i = 1, 10 do
+	if W.plates["nameplate" .. i]._active then
+		run("remove plate " .. i, W.RemovePlate, "nameplate" .. i)
+	end
+end
+run("ticks with no plates", W.Frames, 20, 0.05)
+
+run("options UIs", W.PokeOptions)
+run("ticks after options", W.Frames, 20, 0.05)
+
+-- Quest Links ------------------------------------------------------------------
+local filter = W.chatFilters.CHAT_MSG_SAY and W.chatFilters.CHAT_MSG_SAY[1]
+check("quest link filter registered", filter)
+if filter then
+	local link = "|cffffff00|Hquest:1:10|h[Boar Hunt]|h|r"
+	local ok, skip, newMsg = pcall(filter, nil, "CHAT_MSG_SAY", "do " .. link, "Someone")
+	check("filter runs", ok, skip)
+	check("filter annotates", ok and type(newMsg) == "string" and newMsg:find(link .. "|cff", 1, true), newMsg)
+	local ok2, _, plain = pcall(filter, nil, "CHAT_MSG_SAY", "no links here", "Someone")
+	check("filter leaves plain text", ok2 and plain == nil, plain)
+	local ok3 = pcall(filter, nil, "CHAT_MSG_SAY", W.SECRET, "Someone")
+	check("filter ignores secret text", ok3)
+end
+
+-- Chat history -------------------------------------------------------------------
+for i = 1, 1500 do
+	ChatFrame1:AddMessage("line " .. i, 1, 1, 0)
+end
+ChatFrame1:AddMessage(W.SECRET, 1, 1, 1)
+ChatFrame2:AddMessage("combat log line", 1, 1, 1)
+run("PLAYER_LOGOUT", W.Fire, "PLAYER_LOGOUT")
+local store = PandiaChatHistoryDB
+check("history saved", store and type(store.blob) == "string" and #store.blob > 0)
+check("history version 2", store and store.version == 2, store and store.version)
+-- Reload: restore into a fresh frame and check the newest lines come back.
+ChatFrame1._messages = {}
+run("reload history", PandiaChatHistory.OnAddonLoaded)
+run("restore history", PandiaChatHistory.OnLogin)
+run("timers after restore", W.FlushTimers)
+local msgs = ChatFrame1._messages or {}
+check("restored cap lines + break", #msgs == PandiaChatDB.historyCap + 1, #msgs)
+check("restored newest line", msgs[#msgs - 1] == "line 1500", msgs[#msgs - 1])
+
+-- Errors reported through SafeCall
+if W.errors then
+	for _, e in ipairs(W.errors) do
+		check("no reported errors", false, e)
+	end
+end
+
+if fails > 0 then
+	print(fails .. " failed")
+	os.exit(1)
+end
+print("ok")

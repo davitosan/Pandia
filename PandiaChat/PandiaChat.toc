@@ -36,6 +36,8 @@
 Libs\LibStub\LibStub.lua
 Libs\LibDeflate\LibDeflate.lua
 Locales.lua
+PandiaKit.lua
 Launcher.lua
+HistoryCodec.lua
 PandiaChatHistory.lua
 PandiaChat.lua

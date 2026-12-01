@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Large CPU and garbage reduction in quest areas: cached quest decisions, guid-to-nameplate map, cached group context, coalesced quest-log/faction events, no duplicate raid-target sync
+- Toast only rewrites secure macros, layout and portraits when something changed
+- Per-mob memory is pruned after 5 minutes out of sight
+- Code split into core, Toast.lua and Options.lua
+
 ## 1.0.2
 
 Minimap button and Addon Compartment toggles (plus reset position).

@@ -16,3 +16,21 @@ jobs:
         run: lua5.4 tests/toast_logic_test.lua
       - name: Run quest logic tests
         run: lua5.4 tests/quest_logic_test.lua
+      - name: Run quest link tests
+        run: lua5.4 tests/quest_links_test.lua
+      - name: Run chat history codec tests
+        run: lua5.4 tests/chat_history_test.lua
+      - name: Run smoke test (all addons against a mocked client)
+        run: lua5.4 tests/smoke_test.lua -v
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install lupa (embedded LuaJIT for bytecode checks)
+        run: pip install lupa
+      - name: Lint (compile, accidental globals, use-before-declare, shared files identical, encoding)
+        run: python tools/lint.py

@@ -2,6 +2,7 @@
 -- Skips stock-covered settings: font size, background color/opacity.
 
 local L = PandiaChatLocale
+local Kit = PandiaKit.PandiaChat
 local DB
 
 local OUTLINE_ORDER = { "", "THINOUTLINE", "OUTLINE", "THICKOUTLINE" }
@@ -56,8 +57,11 @@ local FONT_LABEL = {
 	custom = function() return L.FONT_CUSTOM end,
 }
 
--- Session: avoid SetMaxLines on login when the saved value was already applied last session.
-local lastAppliedMaxLines
+-- SetMaxLines clears a window, so track what each frame already has and only call it on change.
+-- Frames reset to the client default on reload; login applies before history is restored.
+local appliedMaxLines = {} -- [frame] = n
+-- Side-button frames Pandia hid; only these are shown again (Blizzard hides some itself).
+local hiddenByPandia = {}
 
 local function Defaults()
 	return {
@@ -89,16 +93,7 @@ local function Defaults()
 	}
 end
 
-local function CopyDefaults(dst, src)
-	for k, v in pairs(src) do
-		if type(v) == "table" then
-			dst[k] = dst[k] or {}
-			CopyDefaults(dst[k], v)
-		elseif dst[k] == nil then
-			dst[k] = v
-		end
-	end
-end
+local CopyDefaults = Kit.CopyDefaults
 
 local function Clamp(n, lo, hi)
 	n = tonumber(n)
@@ -177,6 +172,41 @@ local function EachChatFrame(fn)
 	end
 end
 
+local function SetHiddenByPandia(frame, hide)
+	if not frame then
+		return
+	end
+	if hide then
+		frame:Hide()
+		hiddenByPandia[frame] = true
+	elseif hiddenByPandia[frame] then
+		hiddenByPandia[frame] = nil
+		frame:Show()
+	end
+end
+
+local function MaxLinesValue()
+	return math.floor(Clamp(DB.maxLines, MAX_LINES_MIN, MAX_LINES_MAX) + 0.5)
+end
+
+local function ApplyMaxLines(frame, maxLines)
+	if DB.maxLinesEnabled and frame.SetMaxLines and appliedMaxLines[frame] ~= maxLines then
+		frame:SetMaxLines(maxLines)
+		appliedMaxLines[frame] = maxLines
+	end
+end
+
+-- Login: set max lines before saved history is restored, so the clear hits an empty window.
+local function ApplyAllMaxLines()
+	if not DB or not DB.maxLinesEnabled then
+		return
+	end
+	local maxLines = MaxLinesValue()
+	EachChatFrame(function(frame)
+		ApplyMaxLines(frame, maxLines)
+	end)
+end
+
 local function ApplySticky()
 	if not DB or not DB.sticky or not ChatTypeInfo then
 		return
@@ -214,7 +244,7 @@ local function ApplyAll()
 	local timeVisible = Clamp(DB.timeVisible, TIME_VISIBLE_MIN, TIME_VISIBLE_MAX)
 	local fadeDuration = Clamp(DB.fadeDuration, FADE_DURATION_MIN, FADE_DURATION_MAX)
 	local insertMode = DB.insertMode == "TOP" and "TOP" or "BOTTOM"
-	local maxLines = math.floor(Clamp(DB.maxLines, MAX_LINES_MIN, MAX_LINES_MAX) + 0.5)
+	local maxLines = MaxLinesValue()
 	DB.maxLines = maxLines
 
 	EachChatFrame(function(frame, i)
@@ -242,31 +272,12 @@ local function ApplyAll()
 			end
 		end
 
-		if DB.maxLinesEnabled and frame.SetMaxLines and lastAppliedMaxLines ~= maxLines then
-			frame:SetMaxLines(maxLines)
-		end
+		ApplyMaxLines(frame, maxLines)
 
-		local buttons = _G["ChatFrame" .. i .. "ButtonFrame"]
-		if buttons then
-			if DB.hideButtons then
-				buttons:Hide()
-			else
-				buttons:Show()
-			end
-		end
+		SetHiddenByPandia(_G["ChatFrame" .. i .. "ButtonFrame"], DB.hideButtons)
 	end)
 
-	if DB.maxLinesEnabled then
-		lastAppliedMaxLines = maxLines
-	end
-
-	if ChatFrameMenuButton then
-		if DB.hideButtons then
-			ChatFrameMenuButton:Hide()
-		else
-			ChatFrameMenuButton:Show()
-		end
-	end
+	SetHiddenByPandia(ChatFrameMenuButton, DB.hideButtons)
 
 	if DB.enabled and DB.editBox then
 		StyleFontObject(ChatFontNormal, fontPath, flags, ox, oy, r, g, b, a)
@@ -278,15 +289,6 @@ local function ApplyAll()
 end
 
 local RefreshCanvas
-
-local hasWowDropdown = false
-do
-	local ok, frame = pcall(CreateFrame, "DropdownButton", nil, UIParent, "WowStyle1DropdownTemplate")
-	if ok and frame then
-		frame:Hide()
-		hasWowDropdown = true
-	end
-end
 
 local function SetSwatchColor(swatch, r, g, b)
 	if swatch.SetColorRGB then
@@ -358,11 +360,31 @@ local function OpenShadowColorPicker(swatch)
 	ColorPickerFrame:Show()
 end
 
+-- Set by the history-cap slider; trimming waits until the drag settles.
+local historyCapDirty = false
+
 local function AfterChange()
+	if historyCapDirty then
+		historyCapDirty = false
+		PandiaChatHistory.TrimToCap()
+	end
 	ApplyAll()
 	if RefreshCanvas then
 		RefreshCanvas()
 	end
+end
+
+-- Sliders fire on every drag step; re-styling all chat frames each step is wasted work.
+local afterChangePending = false
+local function QueueAfterChange()
+	if afterChangePending then
+		return
+	end
+	afterChangePending = true
+	C_Timer.After(0.15, function()
+		afterChangePending = false
+		AfterChange()
+	end)
 end
 
 local function SetTip(frame, tip)
@@ -380,12 +402,7 @@ local function SetTip(frame, tip)
 	end)
 end
 
-local function AddSectionHeader(parent, y, text)
-	local hdr = parent:CreateFontString(nil, "ARTWORK", "GameFontNormalLarge")
-	hdr:SetPoint("TOPLEFT", 16, y)
-	hdr:SetText(text)
-	return y - 28
-end
+local AddSectionHeader = Kit.AddSectionHeader
 
 local function MakeCheck(parent, label, x, y, set, tip, textWidth)
 	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
@@ -428,7 +445,7 @@ local function MakeSlider(parent, y, labelText, minV, maxV, step, get, set, tip,
 		valueFS:SetText(formatFn and formatFn(value) or tostring(value))
 		if user then
 			set(value)
-			AfterChange()
+			QueueAfterChange()
 		end
 	end)
 	slider._valueFS = valueFS
@@ -463,7 +480,7 @@ local function MakeChoiceDropdown(parent, y, labelText, order, labels, get, set,
 		return fn and fn() or tostring(id)
 	end
 
-	if hasWowDropdown then
+	if Kit.HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 		drop:SetPoint("TOPLEFT", 170, y)
 		drop:SetWidth(180)
@@ -516,7 +533,6 @@ local function ResetToDefaults()
 	CopyDefaults(PandiaChatDB, Defaults())
 	DB = PandiaChatDB
 	SeedSticky(DB)
-	lastAppliedMaxLines = DB.maxLinesEnabled and DB.maxLines or nil
 	PandiaChatHistory.Clear()
 	PandiaLauncher.PandiaChat.Setup(DB, PandiaChat_OnAddonCompartmentClick)
 	AfterChange()
@@ -762,7 +778,7 @@ local function BuildHistoryCanvas()
 		DB.maxLinesEnabled = v
 		if v then
 			-- Force apply so opting in actually sets max lines.
-			lastAppliedMaxLines = nil
+			wipe(appliedMaxLines)
 		end
 	end, L.TIP_MAX_LINES_ENABLE)
 	y = y - 36
@@ -770,7 +786,7 @@ local function BuildHistoryCanvas()
 		return DB.maxLines
 	end, function(v)
 		DB.maxLines = v
-		lastAppliedMaxLines = nil
+		wipe(appliedMaxLines)
 	end, L.TIP_MAX_LINES)
 	local warn = content:CreateFontString(nil, "ARTWORK", "GameFontHighlightSmall")
 	warn:SetPoint("TOPLEFT", 20, y)
@@ -793,9 +809,11 @@ local function BuildHistoryCanvas()
 		return DB.historyCap
 	end, function(v)
 		DB.historyCap = v
-		PandiaChatHistory.TrimToCap()
+		historyCapDirty = true
 	end, L.TIP_HISTORY_CAP)
 	widgets.historyShared = MakeCheck(content, L.HISTORY_SHARED, 16, y, function(v)
+		-- Save this session into the old store, then load the other store. Lines from this
+		-- session stay in the old store; they are not merged into the new one.
 		PandiaChatHistory.Flush()
 		DB.historyShared = v
 		PandiaChatHistory.OnAddonLoaded()
@@ -858,8 +876,19 @@ function PandiaChat_OnAddonCompartmentClick()
 	Settings.OpenToCategory(displayCategory:GetID())
 end
 
+-- Login, UPDATE_CHAT_WINDOWS bursts and font-size changes all land here: run ApplyAll once.
+local applyPending = false
+local function RunScheduledApply()
+	applyPending = false
+	ApplyAll()
+end
+
 local function ScheduleApply()
-	C_Timer.After(0, ApplyAll)
+	if applyPending then
+		return
+	end
+	applyPending = true
+	C_Timer.After(0, RunScheduledApply)
 end
 
 PandiaChatHistory.Init(function()
@@ -886,10 +915,6 @@ loader:SetScript("OnEvent", function(_, event, name)
 		DB.maxLines = math.floor(Clamp(DB.maxLines, MAX_LINES_MIN, MAX_LINES_MAX) + 0.5)
 		DB.historyCap = Clamp(DB.historyCap, HISTORY_CAP_MIN, HISTORY_CAP_MAX)
 		SeedSticky(DB)
-		-- Do not wipe chat history on every login when override is already on.
-		if DB.maxLinesEnabled then
-			lastAppliedMaxLines = DB.maxLines
-		end
 		PandiaChatHistory.OnAddonLoaded()
 		C_Timer.After(0, function()
 			PandiaLauncher.PandiaChat.Setup(DB, PandiaChat_OnAddonCompartmentClick)
@@ -909,6 +934,7 @@ loader:SetScript("OnEvent", function(_, event, name)
 		return
 	end
 	if event == "PLAYER_LOGIN" then
+		ApplyAllMaxLines()
 		ScheduleApply()
 		PandiaChatHistory.OnLogin()
 		return

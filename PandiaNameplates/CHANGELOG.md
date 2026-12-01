@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Event-driven repaint with one overlay per nameplate: much less work per frame, no font/anchor churn
+- Errors other than Forever secret-value ones now reach BugSack instead of being swallowed
+
 ## 1.0.2
 
 Minimap button and Addon Compartment toggles (plus reset position).

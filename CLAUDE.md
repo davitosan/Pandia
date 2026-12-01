@@ -15,18 +15,22 @@ Offline tests (plain Lua; CI uses `lua5.4`), run from the repo root:
 ```bash
 lua tests/toast_logic_test.lua   # PandiaQuestMarkers/ToastLogic.lua
 lua tests/quest_logic_test.lua   # PandiaQuestMarkers/QuestLogic.lua
+lua tests/quest_links_test.lua   # PandiaQuestLinks/LinkLogic.lua
+lua tests/chat_history_test.lua  # PandiaChat/HistoryCodec.lua
+lua tests/smoke_test.lua -v      # all addons against tests/wow_mock.lua
+python3 tools/lint.py            # needs: pip install lupa
 ```
 
 Each test file is a standalone script with a `check(name, got, want)` helper. It prints `ok` or `N failed` and exits 1 on failure. There is no runner and no per-test selection: run the file. Tests `dofile` the module relative to the script path and stub WoW globals such as `issecretvalue` themselves.
 
-There is no linter configured.
+`tools/lint.py` is the CI linter (compile, accidental globals, use-before-declare locals, shared files identical, encoding). `.luacheckrc` is there for editors; CI does not run luacheck.
 
 ## Repo layout that is easy to miss
 
 - **The repo root is the WoW `Interface\AddOns` folder.** `.gitignore` ignores everything (`/*`) and whitelists only Pandia paths. A new top-level file or folder must get a `!/...` line in `.gitignore` or it will silently stay untracked. Other folders in the working tree are third-party addons (see Scope in `AGENTS.md`).
-- **`Launcher.lua` is byte-identical in all four addons** (minimap button + Addon Compartment, keyed by `...` addon name into `PandiaLauncher[ADDON]`). Change all four copies together.
-- **Load order is the `.toc` file list.** `Locales.lua` must load before `Launcher.lua` (the launcher reads `_G[ADDON .. "Locale"]`). In Quest Markers, `ToastLogic.lua` and `QuestLogic.lua` load before the main file.
-- **Pure logic goes in WoW-API-free modules** (`PandiaQuestMarkers/ToastLogic.lua`, `QuestLogic.lua`) exposed as globals (`PandiaQuestMarkersToastLogic`, `PandiaQuestMarkersQuestLogic`) so the offline tests can `dofile` them. New testable logic should follow that split.
+- **`Launcher.lua` and `PandiaKit.lua` are byte-identical in all four addons** (keyed by `...` addon name into `PandiaLauncher[ADDON]` / `PandiaKit[ADDON]`). Change all four copies together; `tools/lint.py` fails otherwise.
+- **Load order is the `.toc` file list.** `Locales.lua` must load before `Launcher.lua` (the launcher reads `_G[ADDON .. "Locale"]`), and `PandiaKit.lua` before the addon's own files. In Quest Markers, `ToastLogic.lua` and `QuestLogic.lua` load before `PandiaQuestMarkers.lua`, then `Toast.lua`, then `Options.lua` (they share the addon namespace `ns` from `...`).
+- **Pure logic goes in WoW-API-free modules** (`PandiaQuestMarkers/ToastLogic.lua`, `QuestLogic.lua`, `PandiaQuestLinks/LinkLogic.lua`, `PandiaChat/HistoryCodec.lua`) exposed as globals so the offline tests can `dofile` them. New testable logic should follow that split.
 - **Cross-addon coupling:** Quest Markers sets `plate.PandiaQuestMark` on nameplates; Nameplates reads it to nudge combo pips.
 - SavedVariables are declared in each `.toc` (`Pandia*DB`; Chat also has per-character `PandiaChatHistoryDB`).
 

@@ -14,6 +14,9 @@
 !/.cursor/rules/**
 !/tests/
 !/tests/**
+!/tools/
+!/tools/**
+!/.luacheckrc
 !/PandiaNameplates/
 !/PandiaNameplates/**
 !/PandiaQuestLinks/

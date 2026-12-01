@@ -70,7 +70,8 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 	local sawKnownObjective = false
 	local sawCompleteQuest = false
 	local sawIncompleteQuest = false
-	local bits = {}
+	-- Debug detail only: no table or string building on the normal path.
+	local bits = wantDetail and {} or nil
 	for i = 1, #lines do
 		local line = lines[i]
 		local lineType = line.type
@@ -117,7 +118,7 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 			end
 		end
 	end
-	local detail = table.concat(bits, "; ")
+	local detail = bits and table.concat(bits, "; ") or ""
 	if sawIncomplete then
 		return true, "incomplete_objective", detail
 	end

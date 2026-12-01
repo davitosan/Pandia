@@ -12,6 +12,12 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 - `PandiaNameplates.lua` — paint loop, options canvas, defaults
 - `Locales.lua` → `PandiaNameplatesLocale`
 
+## Paint model
+
+- One overlay per nameplate frame (`overlays[plate]`), never re-parented. Blizzard recycles plate frames, so this stays bounded.
+- Event-driven: `NAME_PLATE_UNIT_ADDED/REMOVED`, `UNIT_TARGET` (ToT), `UNIT_POWER_UPDATE` (`COMBO_POINTS`), target/raid-target/shapeshift changes and nameplate cast start/stop, plus a 0.5s safety repaint. Nothing runs when both features are off.
+- Each overlay caches what it applied (`_nameScale`, `_namePos`, `_cpVertical`, `_cp`, …); options call `Reconfigure()` to reset those caches.
+
 ## Forever / API notes
 
 - Nameplates: `C_NamePlate.GetNamePlates()`; only tokens matching `^nameplate`.

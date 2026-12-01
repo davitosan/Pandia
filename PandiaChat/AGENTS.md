@@ -20,7 +20,7 @@ Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have *
 | Fade | `SetFading`, `SetTimeVisible`, `SetFadeDuration` |
 | Layout | `SetClampedToScreen` + `SetClampRectInsets(0,0,0,0)` when edge snap is on; `SetInsertMode` |
 | History (live) | `SetMaxLines` only when override enabled **and** the value changed (clears the window) |
-| History (saved) | Hook `AddMessage`, line-capped ring buffer, LibDeflate compress + `EncodeForPrint` into SV; skip Combat Log |
+| History (saved) | `hooksecurefunc` post-hook on `AddMessage` (never replace the method: taint), line-capped buffer trimmed in batches, LibDeflate compress + `EncodeForPrint` into SV; skip Combat Log |
 | Sticky | `ChatTypeInfo[type].sticky` for say/party/raid/instance/guild/officer/whisper/channel |
 | Side buttons | Show/Hide `ChatFrameNButtonFrame` and `ChatFrameMenuButton` |
 
@@ -28,6 +28,7 @@ Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have *
 
 - `PandiaChat.toc` — Forever load gate, `PandiaChatDB`, `PandiaChatHistoryDB` (per-character), libs, compartment
 - `Libs/LibStub`, `Libs/LibDeflate` — vendored; compress history blobs
+- `HistoryCodec.lua` — pure escape/serialize/trim (`PandiaChatHistoryCodec`); covered by `../tests/chat_history_test.lua`
 - `PandiaChatHistory.lua` — capture, flush/restore, session break
 - `PandiaChat.lua` — `ApplyAll`, options canvas
 - `Locales.lua` → `PandiaChatLocale`
@@ -42,9 +43,10 @@ Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have *
 - Default store: `PandiaChatHistoryDB` (per character). Option `historyShared` uses `PandiaChatDB.sharedHistory` instead.
 - Never hook / save the combat-log frame.
 - Skip `issecretvalue` chat lines (Forever instance lockdown); do not compare or serialize them.
-- In-memory ring buffer while playing; compress on `PLAYER_LOGOUT` (and when trimming/clearing).
+- In-memory buffer while playing; compress only on `PLAYER_LOGOUT` (and when switching stores). Trimming never compresses.
+- SV format V2: one `rrggbb<TAB>escaped text` line per message. V1 (three float colors) still loads.
 - Do **not** write raw deflate bytes into SavedVariables — always `EncodeForPrint`.
-- Restore via original `AddMessage` with a restoring flag so hooks do not double-save.
+- Restore via `frame:AddMessage` with a restoring flag so the post-hook does not double-save.
 - After restore, inject one grey `SESSION_BREAK` line per chat window (not Combat Log), using the client chat timestamp format when timestamps are on. Saved into history so past reloads stay marked.
 - Offline guild gap-fill via `C_Club` is **not** supported: club message bodies are protected and cannot be injected into ChatFrame (use the Guild window / Guildy for that).
 
@@ -52,7 +54,9 @@ Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have *
 
 - Preserve each window’s current font **size** from `GetFont()`; never own size permanently.
 - Re-apply on login, `UPDATE_CHAT_WINDOWS`, after `FCF_SetChatWindowFontSize`, and on options edits.
-- On load with max-lines already enabled, seed `lastAppliedMaxLines` so login does not clear history.
+- `SetMaxLines` clears the window and does not survive a reload: apply it per frame at `PLAYER_LOGIN` **before** restoring history, then only when the value changes (`appliedMaxLines[frame]`).
+- Side buttons: only `Show()` frames Pandia hid itself (`hiddenByPandia`); Blizzard hides some on its own.
+- Sliders debounce `AfterChange` (one `ApplyAll` after the drag settles); `ScheduleApply` coalesces to one call per frame.
 - Turning clamp-to-edge **off** leaves Blizzard insets alone (do not invent old values).
 
 ## Options

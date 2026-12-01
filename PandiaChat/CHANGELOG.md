@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Chat history: post-hook instead of replacing `AddMessage` (less taint), no per-line list shifting, faster login restore, smaller saved history (older saves still load)
+- History-cap and other sliders no longer re-compress history or re-style every chat window on each drag step
+- Max chat lines is re-applied after reload (before history restore); side buttons are only re-shown if Pandia hid them
+
 ## 1.0.2
 
 - Minimap button and Addon Compartment toggles (plus reset position)
