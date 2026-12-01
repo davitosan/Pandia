@@ -231,6 +231,7 @@ local function Overlay(plate)
 		end
 	end
 	overlays[plate] = f
+	plate.PandiaNameplates = f -- read by Quest Markers to keep its progress count clear
 	return f
 end
 

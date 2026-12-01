@@ -25,7 +25,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - Context off (Solo / Group / Raid / PvP checkbox, or the current instance does not match): hide plate icons and the toast. Turning the context back on scans again.
 - World objects: `TooltipDataProcessor` post-call, plus `GetWorldCursor` on mouseover and the 0.4s scan. Do not poll the cursor from `OnUpdate`. Wrap handlers in `pcall`.
 - No `COMBAT_LOG_EVENT_UNFILTERED` — free icons via dead unit / nameplate removed.
-- Plate progress (`plate.PandiaQuestProgress`): own frame on the nameplate with the count and a sword (kill) or bag (collect) icon, anchored like the combo pips (`PROGRESS_ANCHOR`). Do not write into Blizzard's name text: it cuts at the bar's width. The kind comes from `C_QuestLog.GetQuestObjectives`; no icon when the objective cannot be matched.
+- Plate progress (`plate.PandiaQuestProgress`): own frame on the nameplate with the count and a sword (kill) or bag (collect) icon, anchored like the combo pips (`PROGRESS_ANCHOR`). Do not write into Blizzard's name text: it cuts at the bar's width. Top positions clear the name by font height from `NamePlateSetupOptions`; do not anchor to the name region, its top edge is not where the text ends. The kind comes from `C_QuestLog.GetQuestObjectives`; no icon when the objective cannot be matched.
 
 ## Performance rules
 
@@ -58,6 +58,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 ## Cross-addon
 
 - Overlay `plate.PandiaQuestMark`; Nameplates may nudge combo pips when it is shown.
+- Bottom progress drops below the Nameplates target name / pips when they share the row (`plate.PandiaNameplates`).
 
 ## Do not
 

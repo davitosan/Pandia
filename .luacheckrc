@@ -23,7 +23,7 @@ read_globals = {
 	"Enum", "FCF_SetChatWindowFontSize", "GameTooltip", "GetChatTimestampFormat", "GetComboPoints",
 	"GetCursorPosition", "GetLocale", "GetRaidTargetIndex", "GetShapeshiftFormID", "GetTime",
 	"InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "LibStub", "Minimap", "Mixin",
-	"NUM_CHAT_WINDOWS", "OpacitySliderFrame", "PlaySound", "SOUNDKIT", "STANDARD_TEXT_FONT",
+	"NUM_CHAT_WINDOWS", "NamePlateConstants", "NamePlateSetupOptions", "OpacitySliderFrame", "PlaySound", "SOUNDKIT", "STANDARD_TEXT_FONT",
 	"SetPortraitTexture", "SetRaidTargetIconTexture", "Settings", "TimeUtil", "TooltipDataProcessor",
 	"UIParent", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitExists",
 	"UnitFullName", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsPlayer", "UnitIsTapDenied",
