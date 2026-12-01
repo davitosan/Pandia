@@ -28,11 +28,21 @@ local function objectiveLines(done)
 	}
 end
 
+local minimapPages = 0
+local registerSub = Settings.RegisterCanvasLayoutSubcategory
+Settings.RegisterCanvasLayoutSubcategory = function(parent, frame, name)
+	if name == "Minimap" then
+		minimapPages = minimapPages + 1
+	end
+	return registerSub(parent, frame, name)
+end
+
 -- Load -----------------------------------------------------------------------
 for _, addon in ipairs({ "PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers" }) do
 	run("load " .. addon, W.LoadAddon, root, addon)
 end
 run("timers after load", W.FlushTimers)
+check("Minimap options page per addon", minimapPages == 4, minimapPages)
 run("PLAYER_LOGIN", W.Fire, "PLAYER_LOGIN")
 run("PLAYER_ENTERING_WORLD", W.Fire, "PLAYER_ENTERING_WORLD")
 run("UPDATE_CHAT_WINDOWS", W.Fire, "UPDATE_CHAT_WINDOWS")

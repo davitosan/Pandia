@@ -47,7 +47,6 @@ local function RefreshCanvas()
 	RefreshDropdown(widgets.soundKey)
 	RefreshDropdown(widgets.soundChannel)
 	RefreshDropdown(widgets.soundWhen)
-	PandiaLauncher.PandiaQuestMarkers.Refresh()
 end
 
 local AddSectionHeader = Kit.AddSectionHeader
@@ -309,9 +308,6 @@ local function BuildCanvas()
 		end
 	end, labelW, controlX)
 
-	y = y - 8
-	PandiaLauncher.PandiaQuestMarkers.AddOptions(canvas, y)
-
 	return canvas
 end
 
@@ -325,6 +321,7 @@ local function RegisterOptions()
 		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
 	end
 	Settings.RegisterAddOnCategory(category)
+	PandiaLauncher.PandiaQuestMarkers.RegisterSubcategory(category)
 	optionsCategory = category
 end
 

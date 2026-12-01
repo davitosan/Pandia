@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Minimap options moved to their own Minimap page under the addon in the options list
 - Large CPU and garbage reduction in quest areas: cached quest decisions, guid-to-nameplate map, cached group context, coalesced quest-log/faction events, no duplicate raid-target sync
 - Toast only rewrites secure macros, layout and portraits when something changed
 - Per-mob memory is pruned after 5 minutes out of sight

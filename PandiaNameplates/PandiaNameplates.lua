@@ -554,7 +554,6 @@ local function RefreshCanvas()
 	RefreshPosDropdown(widgets.cpsPos)
 	widgets.cpsScale:SetValue(CPScale() * 100)
 	widgets.cpsScaleLabel:SetText(string.format("%.0f%%", CPScale() * 100))
-	PandiaLauncher.PandiaNameplates.Refresh()
 end
 
 local function AddCheckRow(parent, y, labelText, onClick)
@@ -691,9 +690,6 @@ local function BuildCanvas()
 		Reconfigure()
 	end)
 
-	y = y - 8
-	PandiaLauncher.PandiaNameplates.AddOptions(canvas, y)
-
 	return canvas
 end
 
@@ -707,6 +703,7 @@ local function RegisterOptions()
 		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
 	end
 	Settings.RegisterAddOnCategory(category)
+	PandiaLauncher.PandiaNameplates.RegisterSubcategory(category)
 	optionsCategory = category
 end
 

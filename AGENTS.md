@@ -69,6 +69,7 @@ Unrelated local WIP: leave it unstaged or on its own branch — do not fold it i
 - Wrap secret-prone calls in `pcall`, but use `Kit.SafeCall` around whole handlers so real bugs still reach BugSack (errors mentioning "secret" stay silent).
 - Hot paths: no per-frame API calls (throttle first, then work), no tables/closures created per tick, and remember what was applied to a frame so repeats skip `SetFont`/`SetPoint`/`SetAttribute`.
 - Options: custom canvas via `Settings.RegisterCanvasLayoutCategory` (avoids Settings control taint); register with `C_Timer.After(0, …)` off `ADDON_LOADED`.
+- Minimap options: `Launcher.lua` registers a **Minimap** subcategory under each addon's category (`RegisterSubcategory`).
 - Addon compartment → `Pandia*_OnAddonCompartmentClick` → open category by `GetID()`; block in combat.
 - No slash commands in these addons (options UI only).
 
