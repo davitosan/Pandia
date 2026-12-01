@@ -42,7 +42,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - In combat: do not `Show`/`Hide`/`SetAttribute`/`SetPoint` toast chrome; use row **alpha**; apply visibility/layout on `PLAYER_REGEN_ENABLED`. Do not raise alpha on a slot the shell actually on screen cannot hold — the frame cannot grow until combat ends, and those buttons draw outside it.
 - Never `/run SetRaidTarget*` or plain `/tm` (plain `/tm` toggles the icon off).
 - One proposed icon per visible guid in a pass (`AssignToastIcons` / `ToastLogic.ReservePeek`). Two mobs must not both display the first free icon before either is stored in `marks`. When every icon is taken, skip the extra row instead of repeating skull.
-- After a guid leaves sight, keep its toast row for `TOAST_STICKY_SEC` (15s). Drop it immediately when that guid is still visible but dead, marked, finished, or suppressed. A different mob with the same name does not count as seeing it.
+- After a guid leaves sight, keep its toast row for `TOAST_STICKY_SEC` (15s, per row: other visible mobs must not extend it), or until its quest is ready for turn-in. Drop it immediately when that guid is still visible but dead, marked, finished, or suppressed. A different mob with the same name does not count as seeing it.
 
 ## Options
 

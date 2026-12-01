@@ -70,7 +70,6 @@ local toastShells = {} -- [slotCount] = pre-sized shell
 local toastWantShown = false
 local toastPaused = false -- X until no eligible mobs remain
 local toastStickyKinds = nil -- last shown rows; kept briefly after mouseover leaves
-local toastStickyUntil = 0
 local TOAST_STICKY_SEC = 15
 local toastFitCount = 1
 local toastShownCount = 1 -- shell actually on screen; combat cannot swap it
@@ -216,7 +215,6 @@ end
 local function HideClickMarkToast()
 	toastWantShown = false
 	toastStickyKinds = nil
-	toastStickyUntil = 0
 	ApplyToastVisibility()
 end
 
@@ -510,13 +508,15 @@ local function ToastUnitSnapshot(unit)
 		return nil
 	end
 	local name = UnitNameSafe(unit)
+	local decision = QuestMarkDecision(unit)
 	return {
 		name = name,
 		guid = guid,
 		unit = unit,
 		dead = UnitLooksDead(unit),
 		marked = RealMarkIndex(unit) and true or false,
-		questOk = QuestMarkDecision(unit).ok and true or false,
+		questOk = decision.ok and true or false,
+		questID = decision.questID,
 		suppressed = suppressed[guid] and true or false,
 	}
 end
@@ -545,8 +545,9 @@ local function CollectToastKinds()
 	return list
 end
 
--- Sticky keeps a guid we can no longer see. A seen guid that is dead, marked, done, or suppressed is dropped.
-local function RefreshStickyKinds(kinds)
+-- Sticky keeps a guid we can no longer see for TOAST_STICKY_SEC, unless its quest is finished.
+-- A seen guid that is dead, marked, done, or suppressed is dropped.
+local function RefreshStickyKinds(kinds, now)
 	local liveByGuid = {}
 	for i = 1, #kinds do
 		local kind = kinds[i]
@@ -558,7 +559,7 @@ local function RefreshStickyKinds(kinds)
 			end
 		end
 	end
-	return ToastLogic.RefreshSticky(kinds, liveByGuid)
+	return ToastLogic.RefreshSticky(kinds, liveByGuid, now - TOAST_STICKY_SEC, ns.QuestIdIsComplete)
 end
 
 local function UnitMatchesKind(token, kind)
@@ -656,18 +657,18 @@ local function UpdateActiveTargetToast()
 	end
 	local live = CollectToastKinds()
 	local kinds = live
-	-- Hold names that left sight until the timer. Drop names we can still see if they are done.
-	if toastStickyKinds and GetTime() < toastStickyUntil then
-		kinds = ToastLogic.MergeKinds(RefreshStickyKinds(toastStickyKinds), live)
+	local now = GetTime()
+	for i = 1, #live do
+		live[i].seenAt = now
 	end
-	if #live > 0 then
-		toastStickyUntil = GetTime() + TOAST_STICKY_SEC
+	-- Each row has its own timer: one visible mob must not keep the others' rows alive.
+	if toastStickyKinds then
+		kinds = ToastLogic.MergeKinds(RefreshStickyKinds(toastStickyKinds, now), live)
 	end
 	AssignToastIcons(kinds)
 	if #kinds == 0 then
 		toastPaused = false
 		toastStickyKinds = nil
-		toastStickyUntil = 0
 		HideClickMarkToast()
 		return
 	end

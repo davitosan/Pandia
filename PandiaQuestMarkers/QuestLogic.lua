@@ -56,7 +56,7 @@ function M.TooltipObjectiveIncomplete(line)
 	return nil
 end
 
--- work, reason, detail from tooltip lines (units or world objects).
+-- work, reason, detail, questID (of the incomplete work) from tooltip lines (units or world objects).
 -- isComplete(questID) -> true/false/nil. wantDetail includes debug strings.
 function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 	if not lines then
@@ -70,6 +70,9 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 	local sawKnownObjective = false
 	local sawCompleteQuest = false
 	local sawIncompleteQuest = false
+	-- Quest the current objective rows belong to (title rows come first).
+	local titleID, titleComplete
+	local workID, incompleteTitleID
 	-- Debug detail only: no table or string building on the normal path.
 	local bits = wantDetail and {} or nil
 	for i = 1, #lines do
@@ -79,12 +82,17 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 			-- skip opaque rows
 		elseif objType and lineType == objType then
 			sawObjective = true
-			local state = M.TooltipObjectiveIncomplete(line)
+			-- Ready for turn-in: no row under this title is our work (group members' rows included).
+			local state = nil
+			if not titleComplete then
+				state = M.TooltipObjectiveIncomplete(line)
+			end
 			local label = M.SafeText(line.leftText) or "?"
 			if state ~= nil then
 				sawKnownObjective = true
 				if state then
 					sawIncomplete = true
+					workID = workID or titleID
 				end
 			end
 			if wantDetail then
@@ -102,11 +110,13 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 			if qid and isComplete then
 				complete = M.SafeBool(isComplete(qid))
 			end
+			titleID, titleComplete = qid, complete == true
 			local title = M.SafeText(line.leftText) or (qid and ("#" .. tostring(qid)) or "?")
 			if complete == true then
 				sawCompleteQuest = true
 			elseif complete == false then
 				sawIncompleteQuest = true
+				incompleteTitleID = incompleteTitleID or qid
 			end
 			if wantDetail then
 				bits[#bits + 1] = string.format(
@@ -120,13 +130,13 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes)
 	end
 	local detail = bits and table.concat(bits, "; ") or ""
 	if sawIncomplete then
-		return true, "incomplete_objective", detail
+		return true, "incomplete_objective", detail, workID
 	end
 	if sawKnownObjective then
 		return false, "objectives_finished", detail
 	end
 	if sawIncompleteQuest then
-		return true, "quest_not_complete", detail
+		return true, "quest_not_complete", detail, incompleteTitleID
 	end
 	if sawCompleteQuest then
 		return false, "quest_complete", detail

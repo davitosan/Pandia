@@ -85,7 +85,7 @@ local function byNameThenGuid(a, b)
 	return a.name < b.name
 end
 
--- units: list of {name, guid, dead, marked, questOk, suppressed?, unit?}
+-- units: list of {name, guid, dead, marked, questOk, suppressed?, unit?, questID?}
 -- One row per guid. Same name stays as separate rows so each can take the next icon.
 -- A later nameplate token replaces target/mouseover for that guid.
 function M.CollectKinds(units)
@@ -103,6 +103,7 @@ function M.CollectKinds(units)
 						name = u.name,
 						guid = u.guid,
 						unit = u.unit,
+						questID = u.questID,
 					}
 				elseif isNameplate(u.unit) and not isNameplate(prev.unit) then
 					prev.unit = u.unit
@@ -120,8 +121,9 @@ end
 
 -- kinds: sticky rows.
 -- liveByGuid: guid -> snapshot of that unit if we can currently see it.
--- Missing guid stays (out of range). A seen unit that is dead, marked, done, or suppressed is dropped.
-function M.RefreshSticky(kinds, liveByGuid)
+-- Missing guid stays (out of range) until it was last seen before minSeenAt or isComplete(questID) is true.
+-- A seen unit that is dead, marked, done, or suppressed is dropped.
+function M.RefreshSticky(kinds, liveByGuid, minSeenAt, isComplete)
 	local out = {}
 	if type(kinds) ~= "table" then
 		return out
@@ -133,16 +135,24 @@ function M.RefreshSticky(kinds, liveByGuid)
 		if type(name) == "string" and name ~= "" and type(kind.guid) == "string" and kind.guid ~= "" then
 			local live = liveByGuid[kind.guid]
 			if live == nil then
-				out[#out + 1] = {
-					name = name,
-					guid = kind.guid,
-					unit = kind.unit,
-				}
+				local expired = minSeenAt and (kind.seenAt or 0) < minSeenAt
+				local finished = kind.questID and isComplete and isComplete(kind.questID)
+				if not expired and not finished then
+					out[#out + 1] = {
+						name = name,
+						guid = kind.guid,
+						unit = kind.unit,
+						questID = kind.questID,
+						seenAt = kind.seenAt,
+					}
+				end
 			elseif stillNeeded(live) then
 				out[#out + 1] = {
 					name = name,
 					guid = kind.guid,
 					unit = live.unit or kind.unit,
+					questID = live.questID,
+					seenAt = kind.seenAt,
 				}
 			end
 		end

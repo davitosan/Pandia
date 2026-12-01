@@ -119,6 +119,20 @@ local held = M.RefreshSticky(sticky, {})
 check("sticky hold unseen", #held, 3)
 check("sticky hold Zed", held[3].name, "Zed")
 
+-- Unseen rows expire one by one, and go at once when their quest is complete.
+local aged = M.RefreshSticky({
+	{ name = "Old", guid = "a1", seenAt = 10 },
+	{ name = "Wolf", guid = "a2", seenAt = 30, questID = 7 },
+	{ name = "Kobold", guid = "a3", seenAt = 30, questID = 8 },
+}, {}, 20, function(id)
+	return id == 7
+end)
+check("sticky aged count", #aged, 1)
+check("sticky aged keeps Kobold", aged[1].name, "Kobold")
+check("sticky keeps seenAt", aged[1].seenAt, 30)
+check("sticky keeps questID", aged[1].questID, 8)
+check("collect questID", M.CollectKinds({ { name = "Wolf", guid = "a2", questOk = true, questID = 7 } })[1].questID, 7)
+
 local merged = M.MergeKinds(held, {
 	{ name = "Ann", guid = "g2", unit = "nameplate4" },
 	{ name = "Bea", guid = "g4" },
