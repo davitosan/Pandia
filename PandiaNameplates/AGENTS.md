@@ -25,8 +25,8 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 - Combo points: `PlainCP` uses a hidden probe when `GetComboPoints` returns secrets.
 - ToT name positions: **no LEFT/RIGHT** (Forever clips past the plate edge). Combo pips may use LEFT/RIGHT.
 - Parent overlays to the **nameplate** (not `UIParent`) so they hide with the plate.
-- Cast bar: drop overlay level under a visible cast bar; casting APIs / forbidden frames need `pcall`.
-- Cross-addon: `MarkShowingOnPlate` nudges LEFT combo pips when `plate.PandiaQuestMark` or a raid-target icon is shown (pairs with Quest Markers). Quest Markers reads `plate.PandiaNameplates` (`_shown`, `_nameShown`, `_namePos`, `_nameScale`, `_cpShown`, `_cpPos`, `_cpScale`) to move its progress count below the target name or pips: keep those fields.
+- Positions: never anchor elements directly. Register them with `Kit.SetSlot` and call `Kit.LayoutSlots` (shared with Quest Markers); it stacks them past Blizzard's elements, including the cast bar.
+- Cross-addon: `plate.PandiaSlots` is shared with Quest Markers. Slot keys: `target`, `pips` (here), `progress` (there).
 
 ## Do not
 

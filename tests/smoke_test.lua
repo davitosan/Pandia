@@ -293,6 +293,37 @@ PandiaQuestMarkersDB.plateProgressPos = "BOTTOM"
 W.units.nameplate1target = nil
 run("target name gone", W.Frames, 20, 0.05)
 check("bottom returns to the bar", progressY() == -2, progressY())
+-- Blizzard's elements push the slots outward only while they show.
+do
+	local uf = W.plates.nameplate1.UnitFrame
+	local function at(pos)
+		PandiaQuestMarkersDB.plateProgressPos = pos
+		run("tick slots at " .. pos, W.Frames, 20, 0.05)
+		local p = progressFrame(1)._point
+		return (pos == "LEFT" or pos == "RIGHT") and p[4] or p[5]
+	end
+	NamePlateSetupOptions.castBarToHealthBarSpacing, NamePlateSetupOptions.castBarHeight = 2, 6
+	NamePlateSetupOptions.castBarFontHeight = 10
+	uf.castBar = W.NewRegion("StatusBar", nil, uf)
+	check("bottom clears the cast bar", at("BOTTOM") == -20, at("BOTTOM"))
+	uf.castBar:Hide()
+	check("bottom returns after the cast", at("BOTTOM") == -2, at("BOTTOM"))
+	uf.PlayerLevelDiffFrame = W.NewRegion("Frame", nil, uf)
+	uf.PlayerLevelDiffFrame._w = 28
+	check("right clears the level box", at("RIGHT") == 37, at("RIGHT"))
+	check("left clears the mark", at("LEFT") == -26, at("LEFT"))
+	uf.AurasFrame = W.NewRegion("Frame", nil, uf)
+	uf.AurasFrame.DebuffListFrame = W.NewRegion("Frame", nil, uf.AurasFrame)
+	local icons = 0
+	function uf.AurasFrame.DebuffListFrame:GetNumChildren()
+		return icons
+	end
+	local noDebuffs = at("TOP")
+	icons = 2
+	check("top clears debuffs", at("TOP") == noDebuffs + 25, at("TOP"))
+	uf.AurasFrame, uf.PlayerLevelDiffFrame, uf.castBar = nil, nil, nil
+	at("BOTTOM")
+end
 W.units.nameplate3.lines = {}
 W.units.nameplate1.lines[2] = objectiveLines(4)[1]
 run("QUEST_LOG_UPDATE kill credit", W.Fire, "QUEST_LOG_UPDATE")

@@ -716,17 +716,6 @@ local function HideUnitIcon(unit)
 end
 
 -- Quest progress next to the health bar. Same sides as the combo pips in Pandia Nameplates.
--- point, barPoint, x, y
-local PROGRESS_ANCHOR = {
-	TOPLEFT = { "BOTTOMLEFT", "TOPLEFT", 0, 2 },
-	TOP = { "BOTTOM", "TOP", 0, 2 },
-	TOPRIGHT = { "BOTTOMRIGHT", "TOPRIGHT", 0, 2 },
-	LEFT = { "RIGHT", "LEFT", -30, 0 }, -- left of the raid mark
-	RIGHT = { "LEFT", "RIGHT", 4, 0 },
-	BOTTOMLEFT = { "TOPLEFT", "BOTTOMLEFT", 0, -2 },
-	BOTTOM = { "TOP", "BOTTOM", 0, -2 },
-	BOTTOMRIGHT = { "TOPRIGHT", "BOTTOMRIGHT", 0, -2 },
-}
 ns.PROGRESS_POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 local PROGRESS_ICON = 14
 
@@ -739,51 +728,17 @@ local function SetItemIcon(tex)
 end
 local KIND_ICON = { monster = SetKillIcon, item = SetItemIcon }
 
--- Region to sit against, and extra height to clear the name on top.
-local function ProgressRelative(uf, bar, pos)
-	if pos == "RIGHT" then
-		local level = uf.PlayerLevelDiffFrame
-		return level and level:IsShown() and level or bar, 0
-	end
-	local name, opt = uf.name, NamePlateSetupOptions
-	if pos:find("^TOP") and name and name:IsShown() and opt then
-		local styles = NamePlateConstants and NamePlateConstants.NAME_ANCHOR_STYLES
-		if not styles or opt.unitNameAnchorStyle ~= styles.InsideHealthBar then
-			-- Not the name region itself: Blizzard pins its BOTTOMLEFT and RIGHT to different
-			-- frames, so its top edge is not where the text ends.
-			return bar, (opt.healthBarFontHeight or 16) + (opt.healthBarToNameAboveSpacing or 2)
-		end
-	end
-	return bar, 0
-end
-
--- Same row under the bar; opposite corners leave room for each other.
-local function SharesBottomRow(pos, other)
-	return other and other:find("^BOTTOM")
-		and not (pos == "BOTTOMLEFT" and other == "BOTTOMRIGHT")
-		and not (pos == "BOTTOMRIGHT" and other == "BOTTOMLEFT")
-end
-
--- How far to drop below Pandia Nameplates' target name (12px) and combo pips (20px).
-local function BottomDrop(plate, pos)
-	local o = plate.PandiaNameplates
-	if not o or not o._shown or not pos:find("^BOTTOM") then
-		return 0
-	end
-	local drop = 0
-	if o._nameShown and SharesBottomRow(pos, o._namePos) then
-		drop = 12 * (o._nameScale or 1) + 3
-	end
-	if o._cpShown and SharesBottomRow(pos, o._cpPos) then
-		drop = math.max(drop, 20 * (o._cpScale or 1) + 3)
-	end
-	return drop
+local PROGRESS_VALID = {}
+for _, pos in ipairs(ns.PROGRESS_POSITIONS) do
+	PROGRESS_VALID[pos] = true
 end
 
 local function HideProgress(plate)
 	local f = plate.PandiaQuestProgress
-	if f then
+	if f and f:IsShown() then
 		f:Hide()
+		Kit.ClearSlot(plate, "progress")
+		Kit.SafeCall(Kit.LayoutSlots, plate)
 	end
 end
 
@@ -813,27 +768,17 @@ local function ShowProgress(plate, text, kind)
 			setIcon(f.icon)
 		end
 		f.icon:SetShown(setIcon ~= nil)
-		f:SetSize(f.text:GetStringWidth() + (setIcon and PROGRESS_ICON + 2 or 0), PROGRESS_ICON)
+		f.shownWidth = f.text:GetStringWidth() + (setIcon and PROGRESS_ICON + 2 or 0)
+		f:SetSize(f.shownWidth, PROGRESS_ICON)
 	end
-	local pos = PROGRESS_ANCHOR[DB.plateProgressPos] and DB.plateProgressPos or "BOTTOM"
-	local rel, lift = ProgressRelative(uf, bar, pos)
-	lift = lift - BottomDrop(plate, pos)
-	if f.shownPos ~= pos or f.shownRel ~= rel or f.shownLift ~= lift then
-		f.shownPos, f.shownRel, f.shownLift = pos, rel, lift
-		local a = PROGRESS_ANCHOR[pos]
-		f:ClearAllPoints()
-		f:SetPoint(a[1], rel, a[2], a[3], a[4] + lift)
-	end
-	-- On the bottom, under the cast bar so the spell name stays readable. Elsewhere, on top of the plate.
-	local cast = uf.castBar or (uf.CastBarsContainer and uf.CastBarsContainer.castBar)
 	local level = uf:GetFrameLevel() + 20
-	if pos:find("^BOTTOM") and cast and not (cast.IsForbidden and cast:IsForbidden()) then
-		level = math.max(0, cast:GetFrameLevel() - 1)
-	end
 	if f.shownLevel ~= level then
 		f.shownLevel = level
 		f:SetFrameLevel(level)
 	end
+	local pos = PROGRESS_VALID[DB.plateProgressPos] and DB.plateProgressPos or "BOTTOM"
+	Kit.SetSlot(plate, "progress", f, pos, f.shownWidth, PROGRESS_ICON)
+	Kit.SafeCall(Kit.LayoutSlots, plate)
 	f:Show()
 end
 

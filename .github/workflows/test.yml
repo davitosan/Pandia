@@ -20,6 +20,8 @@ jobs:
         run: lua5.4 tests/quest_links_test.lua
       - name: Run chat history codec tests
         run: lua5.4 tests/chat_history_test.lua
+      - name: Run nameplate slot layout tests
+        run: lua5.4 tests/plate_slots_test.lua
       - name: Run smoke test (all addons against a mocked client)
         run: lua5.4 tests/smoke_test.lua -v
 
