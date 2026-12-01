@@ -85,7 +85,7 @@ end
 -- Nameplate slots: one layout for everything Pandia addons put around the health bar.
 -- Each element registers a side, size and region in plate.PandiaSlots (shared by the addons);
 -- LayoutSlots stacks what is showing, starting past Blizzard's own elements on that side.
-local SLOT_ORDER = { "target", "pips", "progress" } -- closest to the bar first
+local SLOT_ORDER = { "pips", "target", "progress" } -- closest to the bar first
 local SLOT_GAP = 3
 
 -- Place slots in order. Sets point, rel, x, y on each slot that is on. env: barW, and how far

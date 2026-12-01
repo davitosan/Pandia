@@ -115,6 +115,12 @@ slots.target.on = false
 K.StackSlots(slots, env)
 check("hidden slot frees its room", slots.progress.y, -2)
 
+-- Order out from the bar: pips, target name, progress.
+local order = { pips = { on = true, pos = "RIGHT", w = 11, h = 64 }, target = { on = true, pos = "RIGHT", w = 60, h = 12 } }
+K.StackSlots(order, env)
+check("pips closest to the bar", order.pips.x, 4)
+check("target name past the pips", order.target.x, 18)
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)
