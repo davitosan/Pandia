@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.4
+
+- No changes in this addon; version matches the other Pandia addons (shared code updated)
+
 ## 1.0.3
 
 - Minimap options moved to their own Minimap page under the addon in the options list

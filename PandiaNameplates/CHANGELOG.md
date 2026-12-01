@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.4
+
+- Target name and combo pips no longer overlap each other: elements on the same side stack, including quest progress from Pandia Quest Markers
+- Elements start past the mob name, debuffs, cast bar, raid mark, elite icon, level box and crowd control icons while those show
+- Combo pips on the right clear the level box
+
 ## 1.0.3
 
 - Minimap options moved to their own Minimap page under the addon in the options list
