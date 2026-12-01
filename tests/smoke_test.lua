@@ -252,10 +252,10 @@ questMob("nameplate1", "Vermin", "Creature-P1", 60)
 questMob("nameplate2", "Wolf", "Creature-P2", 61)
 questMob("nameplate3", "Unmatched", "Creature-P3", 50)
 run("add plain", W.AddPlate, "nameplate4", { guid = "Creature-P4", name = "Cow", hostile = true, related = false, lines = {} })
-check("progress shown", progressText(1) == "3/8", progressText(1))
-check("kill icon", progressFrame(1).icon._shown and progressFrame(1).icon._tex:find("Attack$"))
-check("collect icon", progressFrame(2).icon._shown and progressFrame(2).icon._tex == "ParagonReputation_Bag")
-check("no icon when unmatched", progressText(3) == "3/8" and not progressFrame(3).icon._shown)
+check("progress shown", progressText(1) and progressText(1):find("3/8", 1, true), progressText(1))
+check("kill icon", progressText(1):find("Attack", 1, true) and not progressText(1):find("Bag", 1, true), progressText(1))
+check("collect icon", progressText(2):find("ParagonReputation_Bag", 1, true), progressText(2))
+check("no icon when unmatched", progressText(3) == "3/8", progressText(3))
 check("plain mob has no progress", progressFrame(4) == nil)
 check("default position", progressFrame(1)._point[1] == "TOP" and progressFrame(1)._point[3] == "BOTTOM")
 for _, pos in ipairs({ "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", "bogus", "BOTTOM" }) do
@@ -330,7 +330,7 @@ W.units.nameplate3.lines = {}
 W.units.nameplate1.lines[2] = objectiveLines(4)[1]
 run("QUEST_LOG_UPDATE kill credit", W.Fire, "QUEST_LOG_UPDATE")
 run("tick after credit", W.Frames, 10, 0.05)
-check("progress updates", progressText(1) == "4/8", progressText(1))
+check("progress updates", progressText(1):find("4/8", 1, true), progressText(1))
 check("unreadable tooltip holds progress", progressText(3) == "3/8", progressText(3))
 W.ResetCounts()
 run("progress steady", W.Frames, 60, 0.05)
@@ -340,7 +340,14 @@ run("tick option off", W.Frames, 10, 0.05)
 check("option off hides progress", progressFrame(1) == nil)
 PandiaQuestMarkersDB.plateProgress = true
 run("tick option on", W.Frames, 10, 0.05)
-check("option on shows progress", progressText(1) == "4/8", progressText(1))
+check("option on shows progress", progressText(1) and progressText(1):find("4/8", 1, true), progressText(1))
+W.units.nameplate1.lines[3] = { type = 17, id = 61, leftText = "Drops" }
+W.units.nameplate1.lines[4] = objectiveLines(3)[1]
+run("QUEST_LOG_UPDATE second quest", W.Fire, "QUEST_LOG_UPDATE")
+run("tick with both", W.Frames, 10, 0.05)
+local bothText = progressText(1) or ""
+check("kill and drop shown together", bothText:find("Attack.-4/8.-Bag.-3/8"), bothText)
+W.units.nameplate1.lines[3], W.units.nameplate1.lines[4] = nil, nil
 W.units.nameplate1.lines[2] = objectiveLines(8)[1]
 run("QUEST_LOG_UPDATE finished", W.Fire, "QUEST_LOG_UPDATE")
 run("tick after finish", W.Frames, 10, 0.05)

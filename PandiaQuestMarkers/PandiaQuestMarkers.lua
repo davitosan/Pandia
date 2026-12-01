@@ -240,8 +240,14 @@ local function QuestObjectives(questID)
 	return list
 end
 
+-- Inline icons that tell kill counts from drop counts.
+local KIND_ICON = {
+	monster = "|TInterface\\Cursor\\Attack:14:14|t ",
+	item = "|A:ParagonReputation_Bag:14:14|a ",
+}
+
 local function QuestWorkStateFromLines(lines)
-	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, SafeText(UnitName("player")), QuestObjectives)
+	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, SafeText(UnitName("player")), QuestObjectives, KIND_ICON)
 end
 
 local function UnitQuestWorkState(unit)
@@ -309,12 +315,12 @@ local function ComputeDecision(unit)
 	local hostile = UnitIsHostile(unit)
 	-- Option default on: ignore mobs tagged by someone outside the group.
 	local tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
-	local work, workReason, detail, questID, progress, kind = UnitQuestWorkState(unit)
+	local work, workReason, detail, questID, progress = UnitQuestWorkState(unit)
 	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
 	local decided = QuestLogic.Decide(true, hostile, work, workReason, tapDenied)
 	decided.detail = detail or ""
 	decided.questID = questID
-	decided.progress, decided.progressKind = progress, kind
+	decided.progress = progress
 	return decided
 end
 
@@ -717,16 +723,7 @@ end
 
 -- Quest progress next to the health bar. Same sides as the combo pips in Pandia Nameplates.
 ns.PROGRESS_POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
-local PROGRESS_ICON = 14
-
-local function SetKillIcon(tex)
-	tex:SetTexture("Interface\\Cursor\\Attack")
-	tex:SetTexCoord(0, 1, 0, 1) -- SetAtlas leaves its own coords
-end
-local function SetItemIcon(tex)
-	tex:SetAtlas("ParagonReputation_Bag")
-end
-local KIND_ICON = { monster = SetKillIcon, item = SetItemIcon }
+local PROGRESS_H = 14
 
 local PROGRESS_VALID = {}
 for _, pos in ipairs(ns.PROGRESS_POSITIONS) do
@@ -743,7 +740,7 @@ local function HideProgress(plate)
 end
 
 -- Runs every scan for each quest mob: only touches what changed.
-local function ShowProgress(plate, text, kind)
+local function ShowProgress(plate, text)
 	local uf, bar = UnitFrameParts(plate)
 	if not bar then
 		return
@@ -751,25 +748,17 @@ local function ShowProgress(plate, text, kind)
 	local f = plate.PandiaQuestProgress
 	if not f then
 		f = CreateFrame("Frame", nil, plate)
-		f.icon = f:CreateTexture(nil, "OVERLAY")
-		f.icon:SetSize(PROGRESS_ICON, PROGRESS_ICON)
-		f.icon:SetPoint("LEFT")
 		f.text = f:CreateFontString(nil, "OVERLAY")
 		f.text:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
-		f.text:SetPoint("RIGHT")
+		f.text:SetPoint("CENTER")
 		f:Hide()
 		plate.PandiaQuestProgress = f
 	end
-	if f.shownText ~= text or f.shownKind ~= kind then
-		f.shownText, f.shownKind = text, kind
+	if f.shownText ~= text then
+		f.shownText = text
 		f.text:SetText(text)
-		local setIcon = KIND_ICON[kind]
-		if setIcon then
-			setIcon(f.icon)
-		end
-		f.icon:SetShown(setIcon ~= nil)
-		f.shownWidth = f.text:GetStringWidth() + (setIcon and PROGRESS_ICON + 2 or 0)
-		f:SetSize(f.shownWidth, PROGRESS_ICON)
+		f.shownWidth = f.text:GetStringWidth()
+		f:SetSize(f.shownWidth, PROGRESS_H)
 	end
 	local level = uf:GetFrameLevel() + 20
 	if f.shownLevel ~= level then
@@ -777,7 +766,7 @@ local function ShowProgress(plate, text, kind)
 		f:SetFrameLevel(level)
 	end
 	local pos = PROGRESS_VALID[DB.plateProgressPos] and DB.plateProgressPos or "BOTTOM"
-	Kit.SetSlot(plate, "progress", f, pos, f.shownWidth, PROGRESS_ICON)
+	Kit.SetSlot(plate, "progress", f, pos, f.shownWidth, PROGRESS_H)
 	Kit.SafeCall(Kit.LayoutSlots, plate)
 	f:Show()
 end
@@ -792,7 +781,7 @@ local function UpdateProgress(unit, decision)
 		return
 	end
 	if decision and decision.ok and decision.progress and DB.plateProgress then
-		ShowProgress(plate, decision.progress, decision.progressKind)
+		ShowProgress(plate, decision.progress)
 	else
 		HideProgress(plate)
 	end

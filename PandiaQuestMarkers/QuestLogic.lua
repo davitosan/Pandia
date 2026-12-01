@@ -87,10 +87,10 @@ function M.ObjectiveKind(objectives, line, done, required)
 end
 
 -- work, reason, detail, questID (of the incomplete work) from tooltip lines (units or world objects).
--- Fifth value: "7/10" of the first incomplete row that is ours (playerName tells group members' rows apart).
--- Sixth value: kind of that row; getObjectives(questID) -> C_QuestLog.GetQuestObjectives list.
+-- Fifth value: "2/10  1/8", every incomplete row that is ours (playerName tells group members' rows
+-- apart), each led by icons[kind]. getObjectives(questID) -> C_QuestLog.GetQuestObjectives list.
 -- isComplete(questID) -> true/false/nil. wantDetail includes debug strings.
-function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, playerName, getObjectives)
+function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, playerName, getObjectives, icons)
 	if not lines then
 		return nil, "no_tooltip_data", ""
 	end
@@ -99,7 +99,7 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, pla
 	local titleType = lineTypes and lineTypes.QuestTitle
 	local playerType = lineTypes and lineTypes.QuestPlayer
 	local otherPlayer = false
-	local progress, progressKind
+	local progress
 	local sawObjective = false
 	local sawIncomplete = false
 	local sawKnownObjective = false
@@ -128,14 +128,13 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, pla
 				if state then
 					sawIncomplete = true
 					workID = workID or titleID
-					if not progress and not otherPlayer then
+					if not otherPlayer then
 						local done, required = M.ObjectiveCounts(line)
 						-- "0/1" (interact, boss) says nothing.
 						if done and required and required > 1 then
-							progress = string.format("%d/%d", done, required)
-							if titleID and getObjectives then
-								progressKind = M.ObjectiveKind(getObjectives(titleID), line, done, required)
-							end
+							local kind = titleID and getObjectives and M.ObjectiveKind(getObjectives(titleID), line, done, required)
+							local entry = string.format("%s%d/%d", icons and icons[kind or ""] or "", done, required)
+							progress = progress and progress .. "  " .. entry or entry
 						end
 					end
 				end
@@ -179,7 +178,7 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, pla
 	end
 	local detail = bits and table.concat(bits, "; ") or ""
 	if sawIncomplete then
-		return true, "incomplete_objective", detail, workID, progress, progressKind
+		return true, "incomplete_objective", detail, workID, progress
 	end
 	if sawKnownObjective then
 		return false, "objectives_finished", detail

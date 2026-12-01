@@ -171,12 +171,32 @@ check("kind ambiguous counts", M.ObjectiveKind({
 	{ text = "b", type = "monster", numFulfilled = 1, numRequired = 5 },
 }, { leftText = SECRET }, 1, 5), nil)
 check("kind no list", M.ObjectiveKind(false, { leftText = "x" }, 1, 5), nil)
-check("kind from lines", (select(6, M.QuestWorkStateFromLines({
+local ICONS = { item = "B ", monster = "S " }
+local function both(lines)
+	return (select(5, M.QuestWorkStateFromLines(lines, nil, false, PT, nil, function(id)
+		return id == 9 and objs or id == 10 and { { text = "2/10 Kobold slain", type = "monster", numFulfilled = 2, numRequired = 10 } }
+	end, ICONS)))
+end
+check("icon from kind", both({
 	{ type = "title", id = 9, leftText = "Wolves" },
 	{ type = "obj", completed = false, leftText = "3/8 Wolf Meat" },
-}, nil, false, PT, nil, function(id)
-	return id == 9 and objs
-end))), "item")
+}), "B 3/8")
+check("kill and drop together", both({
+	{ type = "title", id = 10, leftText = "Ridge" },
+	{ type = "obj", completed = false, leftText = "2/10 Kobold slain" },
+	{ type = "title", id = 9, leftText = "Wolves" },
+	{ type = "obj", completed = false, leftText = "3/8 Wolf Meat" },
+}), "S 2/10  B 3/8")
+check("finished part drops out", both({
+	{ type = "title", id = 10, leftText = "Ridge" },
+	{ type = "obj", completed = true, leftText = "10/10 Kobold slain" },
+	{ type = "title", id = 9, leftText = "Wolves" },
+	{ type = "obj", completed = false, leftText = "3/8 Wolf Meat" },
+}), "B 3/8")
+check("unmatched part has no icon", both({
+	{ type = "title", id = 11, leftText = "Other" },
+	{ type = "obj", completed = false, leftText = "1/4 Thing" },
+}), "1/4")
 
 if fails > 0 then
 	print(fails .. " failed")
