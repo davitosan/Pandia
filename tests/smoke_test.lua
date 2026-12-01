@@ -347,6 +347,11 @@ run("QUEST_LOG_UPDATE second quest", W.Fire, "QUEST_LOG_UPDATE")
 run("tick with both", W.Frames, 10, 0.05)
 local bothText = progressText(1) or ""
 check("kill and drop shown together", bothText:find("Attack.-4/8.-Bag.-3/8"), bothText)
+PandiaQuestMarkersDB.plateProgressShow = "item"
+run("QUEST_LOG_UPDATE drops only", W.Fire, "QUEST_LOG_UPDATE")
+run("tick drops only", W.Frames, 10, 0.05)
+check("drops only", progressText(1) and not progressText(1):find("Attack", 1, true) and progressText(1):find("3/8", 1, true), progressText(1))
+PandiaQuestMarkersDB.plateProgressShow = "all"
 W.units.nameplate1.lines[3], W.units.nameplate1.lines[4] = nil, nil
 W.units.nameplate1.lines[2] = objectiveLines(8)[1]
 run("QUEST_LOG_UPDATE finished", W.Fire, "QUEST_LOG_UPDATE")

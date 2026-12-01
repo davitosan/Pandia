@@ -43,6 +43,7 @@ local function RefreshCanvas()
 	widgets.clickMark:SetChecked(DB.clickMark)
 	widgets.skipTapDenied:SetChecked(DB.skipTapDenied ~= false)
 	widgets.plateProgress:SetChecked(DB.plateProgress)
+	RefreshDropdown(widgets.plateProgressShow)
 	RefreshDropdown(widgets.plateProgressPos)
 	widgets.debug:SetChecked(DB.debug)
 	widgets.sound:SetChecked(DB.sound)
@@ -221,7 +222,7 @@ local function BuildCanvas()
 	do
 		local probe = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		local widest = 0
-		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.PLATE_PROGRESS, L.PLATE_PROGRESS_POS, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.DEBUG }
+		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.PLATE_PROGRESS, L.PLATE_PROGRESS_SHOW, L.PLATE_PROGRESS_POS, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.DEBUG }
 		for i = 1, #texts do
 			probe:SetText(texts[i])
 			local sw = probe:GetStringWidth() or 0
@@ -269,6 +270,17 @@ local function BuildCanvas()
 		if ApplyContextGate() then
 			ScanVisible()
 		end
+	end, labelW, controlX)
+	widgets.plateProgressShow, y = AddChoiceDropdown(canvas, y, L.PLATE_PROGRESS_SHOW, ns.PROGRESS_SHOW, function()
+		return L["SHOW_" .. tostring(DB.plateProgressShow)] and DB.plateProgressShow or "all"
+	end, function(show)
+		DB.plateProgressShow = show
+		ns.InvalidateDecisions()
+		if ApplyContextGate() then
+			ScanVisible()
+		end
+	end, function(show)
+		return L["SHOW_" .. show]
 	end, labelW, controlX)
 	widgets.plateProgressPos, y = AddChoiceDropdown(canvas, y, L.PLATE_PROGRESS_POS, ns.PROGRESS_POSITIONS, function()
 		return L["POS_" .. tostring(DB.plateProgressPos)] and DB.plateProgressPos or "BOTTOM"

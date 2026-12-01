@@ -138,7 +138,7 @@ check("tap denied friendly reason", d.reason, "tap_denied")
 -- Progress text for the nameplate name.
 local PT = { QuestObjective = "obj", QuestTitle = "title", QuestPlayer = "player" }
 local function progressOf(lines, isComplete, me)
-	return (select(5, M.QuestWorkStateFromLines(lines, isComplete, false, PT, me)))
+	return (select(5, M.QuestWorkStateFromLines(lines, isComplete, false, PT, { playerName = me })))
 end
 check("progress from counts", progressOf({ { type = "obj", numFulfilled = 7, numRequired = 10 } }), "7/10")
 check("progress from text", progressOf({ { type = "obj", completed = false, leftText = "7/10 Kobold Worker slain" } }), "7/10")
@@ -172,10 +172,10 @@ check("kind ambiguous counts", M.ObjectiveKind({
 }, { leftText = SECRET }, 1, 5), nil)
 check("kind no list", M.ObjectiveKind(false, { leftText = "x" }, 1, 5), nil)
 local ICONS = { item = "B ", monster = "S " }
-local function both(lines)
-	return (select(5, M.QuestWorkStateFromLines(lines, nil, false, PT, nil, function(id)
+local function both(lines, show)
+	return (select(5, M.QuestWorkStateFromLines(lines, nil, false, PT, { show = show, icons = ICONS, getObjectives = function(id)
 		return id == 9 and objs or id == 10 and { { text = "2/10 Kobold slain", type = "monster", numFulfilled = 2, numRequired = 10 } }
-	end, ICONS)))
+	end })))
 end
 check("icon from kind", both({
 	{ type = "title", id = 9, leftText = "Wolves" },
@@ -193,6 +193,34 @@ check("finished part drops out", both({
 	{ type = "title", id = 9, leftText = "Wolves" },
 	{ type = "obj", completed = false, leftText = "3/8 Wolf Meat" },
 }), "B 3/8")
+local MIXED = {
+	{ type = "title", id = 10, leftText = "Ridge" },
+	{ type = "obj", completed = false, leftText = "2/10 Kobold slain" },
+	{ type = "title", id = 9, leftText = "Wolves" },
+	{ type = "obj", completed = false, leftText = "3/8 Wolf Meat" },
+	{ type = "title", id = 11, leftText = "Other" },
+	{ type = "obj", completed = false, leftText = "1/4 Thing" },
+}
+check("show all", both(MIXED, "all"), "S 2/10  B 3/8  1/4")
+check("show kills only", both(MIXED, "monster"), "S 2/10")
+check("show drops only", both(MIXED, "item"), "B 3/8")
+check("show lowest only", both(MIXED, "lowest"), "S 2/10")
+check("lowest is a share, not a count", both({
+	{ type = "title", id = 10, leftText = "Ridge" },
+	{ type = "obj", completed = false, leftText = "2/10 Kobold slain" },
+	{ type = "title", id = 11, leftText = "Other" },
+	{ type = "obj", completed = false, leftText = "1/4 Thing" },
+}, "lowest"), "S 2/10")
+check("lowest counts an untouched one", both({
+	{ type = "title", id = 10, leftText = "Ridge" },
+	{ type = "obj", completed = false, leftText = "2/10 Kobold slain" },
+	{ type = "title", id = 11, leftText = "Other" },
+	{ type = "obj", completed = false, leftText = "0/4 Thing" },
+}, "lowest"), "0/4")
+check("nothing of that kind", both({
+	{ type = "title", id = 9, leftText = "Wolves" },
+	{ type = "obj", completed = false, leftText = "3/8 Wolf Meat" },
+}, "monster"), nil)
 check("unmatched part has no icon", both({
 	{ type = "title", id = 11, leftText = "Other" },
 	{ type = "obj", completed = false, leftText = "1/4 Thing" },
