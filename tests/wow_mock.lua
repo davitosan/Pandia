@@ -164,8 +164,9 @@ end
 function Frame:GetEffectiveScale()
 	return 1
 end
-function Frame:SetPoint()
+function Frame:SetPoint(...)
 	count("SetPoint")
+	self._point = { ... }
 end
 function Frame:ClearAllPoints()
 	count("ClearAllPoints")
@@ -186,18 +187,14 @@ end
 function Frame:SetText(t)
 	self._text = t
 end
-function Frame:SetFormattedText(fmt, ...)
-	count("SetFormattedText")
-	self._text = fmt:format(...)
-end
-function Frame:IsTruncated()
-	return #(self._text or ""):gsub("|T.-|t", "#") > 24
-end
 function Frame:GetText()
 	return self._text
 end
 function Frame:GetStringWidth()
 	return 60
+end
+function Frame:SetAtlas(t)
+	self._tex = t
 end
 function Frame:SetTexture(t)
 	self._tex = t
@@ -528,9 +525,6 @@ C_QuestLog = {
 
 -- Nameplates: token "nameplateN" -> plate frame with a UnitFrame/healthBar.
 W.plates = {}
-function CompactUnitFrame_UpdateName(frame)
-	frame.name:SetText(UnitName(frame.unit))
-end
 function W.AddPlate(token, unit)
 	W.units[token] = unit
 	local plate = W.plates[token]
@@ -548,7 +542,6 @@ function W.AddPlate(token, unit)
 	plate.unitToken = token
 	plate.UnitFrame.unit = token
 	plate._active = true
-	CompactUnitFrame_UpdateName(plate.UnitFrame)
 	W.Fire("NAME_PLATE_UNIT_ADDED", token)
 	return plate
 end

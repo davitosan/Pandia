@@ -20,7 +20,16 @@ L.CTX_PVP = "PvP"
 L.CLICK_MARK = "Click-to-mark toast"
 L.CLICK_MARK_TITLE = "Click to Mark"
 L.SKIP_TAP_DENIED = "Skip mobs tagged by others"
-L.NAME_PROGRESS = "Quest progress on nameplates"
+L.PLATE_PROGRESS = "Quest progress on nameplates"
+L.PLATE_PROGRESS_POS = "Progress position"
+L.POS_TOPLEFT = "Top left"
+L.POS_TOP = "Top"
+L.POS_TOPRIGHT = "Top right"
+L.POS_LEFT = "Left"
+L.POS_RIGHT = "Right"
+L.POS_BOTTOMLEFT = "Bottom left"
+L.POS_BOTTOM = "Bottom"
+L.POS_BOTTOMRIGHT = "Bottom right"
 L.DEBUG = "Debug logging (chat)"
 L.SOUND_ENABLE = "Play on new mark"
 L.SOUND_WHEN = "Play when"
@@ -61,6 +70,9 @@ L.CHAN_AMBIENCE = "Ambience"
 L.CHAN_DIALOG = "Dialog"
 
 if locale == "deDE" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "Oben links", "Oben", "Oben rechts"
+	L.POS_LEFT, L.POS_RIGHT = "Links", "Rechts"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "Unten links", "Unten", "Unten rechts"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Markierung aktivieren", "Sound"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Gruppe", "Schlachtzug", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Klick-zum-Markieren-Hinweis", "Klicken zum Markieren"
@@ -80,6 +92,9 @@ if locale == "deDE" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"Master", "SFX", "Musik", "Umgebung", "Dialog"
 elseif locale == "esES" or locale == "esMX" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "Arriba izquierda", "Arriba", "Arriba derecha"
+	L.POS_LEFT, L.POS_RIGHT = "Izquierda", "Derecha"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "Abajo izquierda", "Abajo", "Abajo derecha"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Activar marcado", "Sonido"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Grupo", "Banda", "JcJ"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Aviso de marcar al hacer clic", "Clic para marcar"
@@ -99,6 +114,9 @@ elseif locale == "esES" or locale == "esMX" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"Principal", "SFX", "Música", "Ambiente", "Diálogo"
 elseif locale == "frFR" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "Haut gauche", "Haut", "Haut droite"
+	L.POS_LEFT, L.POS_RIGHT = "Gauche", "Droite"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "Bas gauche", "Bas", "Bas droite"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Activer le marquage", "Son"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Groupe", "Raid", "JcJ"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Toast cliquer pour marquer", "Cliquer pour marquer"
@@ -118,6 +136,9 @@ elseif locale == "frFR" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"Principal", "SFX", "Musique", "Ambiance", "Dialogue"
 elseif locale == "itIT" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "Alto sinistra", "Alto", "Alto destra"
+	L.POS_LEFT, L.POS_RIGHT = "Sinistra", "Destra"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "Basso sinistra", "Basso", "Basso destra"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Attiva marcatori", "Suono"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Gruppo", "Incursione", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Avviso clic per marcare", "Clic per marcare"
@@ -137,6 +158,9 @@ elseif locale == "itIT" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"Principale", "SFX", "Musica", "Ambiente", "Dialogo"
 elseif locale == "ptBR" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "Superior esquerdo", "Superior", "Superior direito"
+	L.POS_LEFT, L.POS_RIGHT = "Esquerda", "Direita"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "Inferior esquerdo", "Inferior", "Inferior direito"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Ativar marcação", "Som"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Grupo", "Raide", "JxJ"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Aviso de marcar ao clicar", "Clique para marcar"
@@ -156,6 +180,9 @@ elseif locale == "ptBR" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"Principal", "SFX", "Música", "Ambiente", "Diálogo"
 elseif locale == "ruRU" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "Сверху слева", "Сверху", "Сверху справа"
+	L.POS_LEFT, L.POS_RIGHT = "Слева", "Справа"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "Снизу слева", "Снизу", "Снизу справа"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Включить метки", "Звук"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Соло", "Группа", "Рейд", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Подсказка «нажмите для метки»", "Нажмите для метки"
@@ -175,6 +202,9 @@ elseif locale == "ruRU" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"Основной", "SFX", "Музыка", "Окружение", "Диалог"
 elseif locale == "zhCN" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "左上", "上方", "右上"
+	L.POS_LEFT, L.POS_RIGHT = "左侧", "右侧"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "左下", "下方", "右下"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "启用标记", "音效"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "单人", "小队", "团队", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "点击标记提示", "点击标记"
@@ -194,6 +224,9 @@ elseif locale == "zhCN" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"主音量", "音效", "音乐", "环境", "对话"
 elseif locale == "zhTW" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "左上", "上方", "右上"
+	L.POS_LEFT, L.POS_RIGHT = "左側", "右側"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "左下", "下方", "右下"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "啟用標記", "音效"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "單人", "隊伍", "團隊", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "點擊標記提示", "點擊標記"
@@ -213,6 +246,9 @@ elseif locale == "zhTW" then
 	L.CHAN_MASTER, L.CHAN_SFX, L.CHAN_MUSIC, L.CHAN_AMBIENCE, L.CHAN_DIALOG =
 		"主音量", "音效", "音樂", "環境", "對話"
 elseif locale == "koKR" then
+	L.POS_TOPLEFT, L.POS_TOP, L.POS_TOPRIGHT = "왼쪽 위", "위", "오른쪽 위"
+	L.POS_LEFT, L.POS_RIGHT = "왼쪽", "오른쪽"
+	L.POS_BOTTOMLEFT, L.POS_BOTTOM, L.POS_BOTTOMRIGHT = "왼쪽 아래", "아래", "오른쪽 아래"
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "징표 사용", "소리"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "솔로", "파티", "공격대", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "클릭하여 징표 표시", "클릭하여 징표"

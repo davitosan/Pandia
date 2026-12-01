@@ -42,7 +42,8 @@ local function RefreshCanvas()
 	widgets.pvp:SetChecked(DB.pvp)
 	widgets.clickMark:SetChecked(DB.clickMark)
 	widgets.skipTapDenied:SetChecked(DB.skipTapDenied ~= false)
-	widgets.nameProgress:SetChecked(DB.nameProgress)
+	widgets.plateProgress:SetChecked(DB.plateProgress)
+	RefreshDropdown(widgets.plateProgressPos)
 	widgets.debug:SetChecked(DB.debug)
 	widgets.sound:SetChecked(DB.sound)
 	RefreshDropdown(widgets.soundKey)
@@ -222,7 +223,7 @@ local function BuildCanvas()
 	do
 		local probe = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		local widest = 0
-		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.NAME_PROGRESS, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.DEBUG }
+		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.PLATE_PROGRESS, L.PLATE_PROGRESS_POS, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.DEBUG }
 		for i = 1, #texts do
 			probe:SetText(texts[i])
 			local sw = probe:GetStringWidth() or 0
@@ -263,11 +264,21 @@ local function BuildCanvas()
 			ScanVisible()
 		end
 	end, labelW, controlX)
-	widgets.nameProgress, y = AddCheckRow(canvas, y, L.NAME_PROGRESS, function(self)
-		DB.nameProgress = self:GetChecked() and true or false
+	widgets.plateProgress, y = AddCheckRow(canvas, y, L.PLATE_PROGRESS, function(self)
+		DB.plateProgress = self:GetChecked() and true or false
 		if ApplyContextGate() then
 			ScanVisible()
 		end
+	end, labelW, controlX)
+	widgets.plateProgressPos, y = AddChoiceDropdown(canvas, y, L.PLATE_PROGRESS_POS, ns.PROGRESS_POSITIONS, function()
+		return L["POS_" .. tostring(DB.plateProgressPos)] and DB.plateProgressPos or "BOTTOM"
+	end, function(pos)
+		DB.plateProgressPos = pos
+		if ApplyContextGate() then
+			ScanVisible()
+		end
+	end, function(pos)
+		return L["POS_" .. pos]
 	end, labelW, controlX)
 
 	y = AddSectionHeader(canvas, y, L.SECTION_SOUND)

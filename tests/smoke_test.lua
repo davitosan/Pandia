@@ -235,52 +235,58 @@ for i = 1, 9 do
 	end
 end
 
--- Quest progress after the mob name.
-local function plateName(i)
-	return W.plates["nameplate" .. i].UnitFrame.name._text
+-- Quest progress next to the health bar.
+local function progressFrame(i)
+	local f = W.plates["nameplate" .. i].PandiaQuestProgress
+	return f and f._shown and f or nil
 end
-questMob("nameplate1", "Kobold Worker", "Creature-P1", 50)
-run("add plain", W.AddPlate, "nameplate2", { guid = "Creature-P2", name = "Cow", hostile = true, related = false, lines = {} })
-questMob("nameplate3", "Defias Night Runner Captain", "Creature-P3", 50)
-check("progress appended", plateName(1) == "Kobold Worker (3/8)", plateName(1))
-check("plain mob untouched", plateName(2) == "Cow", plateName(2))
-check("cut name keeps the count", plateName(3) == "(3/8) Defias Night Runner Captain", plateName(3))
-W.units.nameplate3.lines = {}
-run("blizzard rewrites name", CompactUnitFrame_UpdateName, W.plates.nameplate1.UnitFrame)
-check("progress survives name update", plateName(1) == "Kobold Worker (3/8)", plateName(1))
-W.units.nameplate1.lines[2] = objectiveLines(4)[1]
-run("QUEST_LOG_UPDATE kill credit", W.Fire, "QUEST_LOG_UPDATE")
-run("tick after credit", W.Frames, 10, 0.05)
-check("progress updates", plateName(1) == "Kobold Worker (4/8)", plateName(1))
-check("unreadable tooltip holds progress", plateName(3) == "(3/8) Defias Night Runner Captain", plateName(3))
-W.ResetCounts()
-run("progress steady", W.Frames, 60, 0.05)
-check("name not rewritten when unchanged", (W.counts.SetFormattedText or 0) == 0, W.counts.SetFormattedText)
-PandiaQuestMarkersDB.nameProgress = false
-run("tick option off", W.Frames, 10, 0.05)
-check("option off restores name", plateName(1) == "Kobold Worker", plateName(1))
-PandiaQuestMarkersDB.nameProgress = true
-run("tick option on", W.Frames, 10, 0.05)
-W.units.nameplate1.lines[2] = objectiveLines(8)[1]
-run("QUEST_LOG_UPDATE finished", W.Fire, "QUEST_LOG_UPDATE")
-run("tick after finish", W.Frames, 10, 0.05)
-check("finished mob name restored", plateName(1) == "Kobold Worker", plateName(1))
-run("recycle remove", W.RemovePlate, "nameplate3")
-run("recycle add", W.AddPlate, "nameplate3", { guid = "Creature-P4", name = "Sheep", hostile = true, related = false, lines = {} })
-check("recycled plate has plain name", plateName(3) == "Sheep", plateName(3))
+local function progressText(i)
+	local f = progressFrame(i)
+	return f and f.text._text
+end
 W.objectives = {
 	[60] = { { text = "Boars slain: 3/8", type = "monster", numFulfilled = 3, numRequired = 8 } },
 	[61] = { { text = "Boars slain: 3/8", type = "item", numFulfilled = 3, numRequired = 8 } },
 }
-run("kill plate out", W.RemovePlate, "nameplate1")
-run("drop plate out", W.RemovePlate, "nameplate2")
-questMob("nameplate1", "Vermin", "Creature-P5", 60)
-questMob("nameplate2", "Wolf", "Creature-P6", 61)
-run("tick kinds", W.Frames, 10, 0.05)
-check("kill icon", plateName(1) and plateName(1):find("INV_Sword_04", 1, true) and plateName(1):find("3/8)", 1, true), plateName(1))
-check("collect icon", plateName(2) and plateName(2):find("INV_Misc_Bag_08", 1, true) and plateName(2):find("3/8)", 1, true), plateName(2))
-for i = 1, 3 do
-	run("cleanup name " .. i, W.RemovePlate, "nameplate" .. i)
+questMob("nameplate1", "Vermin", "Creature-P1", 60)
+questMob("nameplate2", "Wolf", "Creature-P2", 61)
+questMob("nameplate3", "Unmatched", "Creature-P3", 50)
+run("add plain", W.AddPlate, "nameplate4", { guid = "Creature-P4", name = "Cow", hostile = true, related = false, lines = {} })
+check("progress shown", progressText(1) == "3/8", progressText(1))
+check("kill icon", progressFrame(1).icon._shown and progressFrame(1).icon._tex:find("Attack$"))
+check("collect icon", progressFrame(2).icon._shown and progressFrame(2).icon._tex == "ParagonReputation_Bag")
+check("no icon when unmatched", progressText(3) == "3/8" and not progressFrame(3).icon._shown)
+check("plain mob has no progress", progressFrame(4) == nil)
+check("default position", progressFrame(1)._point[1] == "TOP" and progressFrame(1)._point[3] == "BOTTOM")
+for _, pos in ipairs({ "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOMRIGHT", "bogus", "BOTTOM" }) do
+	PandiaQuestMarkersDB.plateProgressPos = pos
+	run("tick at " .. pos, W.Frames, 10, 0.05)
+	check("anchored at " .. pos, progressFrame(1)._point[3] == (pos == "bogus" and "BOTTOM" or pos), progressFrame(1)._point[3])
+end
+W.units.nameplate3.lines = {}
+W.units.nameplate1.lines[2] = objectiveLines(4)[1]
+run("QUEST_LOG_UPDATE kill credit", W.Fire, "QUEST_LOG_UPDATE")
+run("tick after credit", W.Frames, 10, 0.05)
+check("progress updates", progressText(1) == "4/8", progressText(1))
+check("unreadable tooltip holds progress", progressText(3) == "3/8", progressText(3))
+W.ResetCounts()
+run("progress steady", W.Frames, 60, 0.05)
+check("progress not re-anchored", (W.counts.SetPoint or 0) == 0, W.counts.SetPoint)
+PandiaQuestMarkersDB.plateProgress = false
+run("tick option off", W.Frames, 10, 0.05)
+check("option off hides progress", progressFrame(1) == nil)
+PandiaQuestMarkersDB.plateProgress = true
+run("tick option on", W.Frames, 10, 0.05)
+check("option on shows progress", progressText(1) == "4/8", progressText(1))
+W.units.nameplate1.lines[2] = objectiveLines(8)[1]
+run("QUEST_LOG_UPDATE finished", W.Fire, "QUEST_LOG_UPDATE")
+run("tick after finish", W.Frames, 10, 0.05)
+check("finished mob has no progress", progressFrame(1) == nil)
+run("recycle remove", W.RemovePlate, "nameplate2")
+run("recycle add", W.AddPlate, "nameplate2", { guid = "Creature-P5", name = "Sheep", hostile = true, related = false, lines = {} })
+check("recycled plate has no progress", progressFrame(2) == nil)
+for i = 1, 4 do
+	run("cleanup progress " .. i, W.RemovePlate, "nameplate" .. i)
 end
 
 run("options UIs", W.PokeOptions)
