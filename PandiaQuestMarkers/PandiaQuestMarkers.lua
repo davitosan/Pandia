@@ -123,6 +123,7 @@ local function Defaults()
 		skipTapDenied = true,
 		plateProgress = true,
 		plateProgressPos = "BOTTOM",
+		plateProgressShow = "all",
 		debug = false,
 		sound = false,
 		soundKey = "friend",
@@ -246,8 +247,13 @@ local KIND_ICON = {
 	item = "|A:ParagonReputation_Bag:14:14|a ",
 }
 
+ns.PROGRESS_SHOW = { "all", "monster", "item", "lowest" }
+local lineOpts = { getObjectives = QuestObjectives, icons = KIND_ICON }
+
 local function QuestWorkStateFromLines(lines)
-	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, SafeText(UnitName("player")), QuestObjectives, KIND_ICON)
+	lineOpts.playerName = SafeText(UnitName("player"))
+	lineOpts.show = DB and DB.plateProgressShow
+	return QuestLogic.QuestWorkStateFromLines(lines, QuestIdIsComplete, DebugEnabled(), nil, lineOpts)
 end
 
 local function UnitQuestWorkState(unit)

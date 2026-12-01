@@ -87,10 +87,13 @@ function M.ObjectiveKind(objectives, line, done, required)
 end
 
 -- work, reason, detail, questID (of the incomplete work) from tooltip lines (units or world objects).
--- Fifth value: "2/10  1/8", every incomplete row that is ours (playerName tells group members' rows
--- apart), each led by icons[kind]. getObjectives(questID) -> C_QuestLog.GetQuestObjectives list.
+-- Fifth value: "2/10  1/8", the incomplete rows that are ours, each led by its icon. opts (optional):
+--   playerName      tells group members' rows apart
+--   getObjectives   getObjectives(questID) -> C_QuestLog.GetQuestObjectives list
+--   icons           icons[kind] -> text before the count
+--   show            "all" (default), "monster" or "item" (that kind only), "lowest" (furthest from done)
 -- isComplete(questID) -> true/false/nil. wantDetail includes debug strings.
-function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, playerName, getObjectives, icons)
+function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, opts)
 	if not lines then
 		return nil, "no_tooltip_data", ""
 	end
@@ -99,7 +102,11 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, pla
 	local titleType = lineTypes and lineTypes.QuestTitle
 	local playerType = lineTypes and lineTypes.QuestPlayer
 	local otherPlayer = false
-	local progress
+	local playerName = opts and opts.playerName
+	local getObjectives = opts and opts.getObjectives
+	local icons = opts and opts.icons
+	local show = opts and opts.show or "all"
+	local progress, lowest
 	local sawObjective = false
 	local sawIncomplete = false
 	local sawKnownObjective = false
@@ -134,7 +141,13 @@ function M.QuestWorkStateFromLines(lines, isComplete, wantDetail, lineTypes, pla
 						if done and required and required > 1 then
 							local kind = titleID and getObjectives and M.ObjectiveKind(getObjectives(titleID), line, done, required)
 							local entry = string.format("%s%d/%d", icons and icons[kind or ""] or "", done, required)
-							progress = progress and progress .. "  " .. entry or entry
+							if show == "lowest" then
+								if not lowest or done / required < lowest then
+									progress, lowest = entry, done / required
+								end
+							elseif show == "all" or show == kind then
+								progress = progress and progress .. "  " .. entry or entry
+							end
 						end
 					end
 				end
