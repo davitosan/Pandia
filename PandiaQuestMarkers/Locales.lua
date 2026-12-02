@@ -14,7 +14,6 @@ L.TIP_MINIMAP_BUTTON = "Left-click to open options. Drag to move."
 L.SECTION_CONTEXT = "Enable marking"
 L.SECTION_SOUND = "Sound"
 L.SECTION_PROGRESS = "Nameplate progress"
-L.SECTION_ADVANCED = "Advanced"
 L.CTX_SOLO = "Solo"
 L.CTX_GROUP = "Group"
 L.CTX_RAID = "Raid"
@@ -37,7 +36,6 @@ L.POS_RIGHT = "Right"
 L.POS_BOTTOMLEFT = "Bottom left"
 L.POS_BOTTOM = "Bottom"
 L.POS_BOTTOMRIGHT = "Bottom right"
-L.DEBUG = "Debug logging (chat)"
 L.SOUND_ENABLE = "Play on new mark"
 L.SOUND_WHEN = "Play when"
 L.SOUND_WHEN_NAMEPLATE = "Nameplate shown"
@@ -83,7 +81,6 @@ if locale == "deDE" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Markierung aktivieren", "Sound"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Gruppe", "Schlachtzug", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Klick-zum-Markieren-Hinweis", "Klicken zum Markieren"
-	L.DEBUG = "Debug-Protokoll (Chat)"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "Bei neuer Markierung", "Abspielen bei"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"Namensplakette", "Mouseover", "Ziel", "Soft-Ziel", "Weltobjekt"
@@ -105,7 +102,6 @@ elseif locale == "esES" or locale == "esMX" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Activar marcado", "Sonido"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Grupo", "Banda", "JcJ"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Aviso de marcar al hacer clic", "Clic para marcar"
-	L.DEBUG = "Registro de depuración (chat)"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "Al marcar nuevo", "Reproducir cuando"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"Placa de nombre", "Al pasar el ratón", "Objetivo", "Objetivo suave", "Objeto del mundo"
@@ -127,7 +123,6 @@ elseif locale == "frFR" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Activer le marquage", "Son"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Groupe", "Raid", "JcJ"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Toast cliquer pour marquer", "Cliquer pour marquer"
-	L.DEBUG = "Journal de débogage (chat)"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "À nouveau marquage", "Jouer quand"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"Barre de nom", "Survol", "Cible", "Cible douce", "Objet du monde"
@@ -149,7 +144,6 @@ elseif locale == "itIT" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Attiva marcatori", "Suono"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Gruppo", "Incursione", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Avviso clic per marcare", "Clic per marcare"
-	L.DEBUG = "Registro di debug (chat)"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "Alla nuova marca", "Riproduci quando"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"Barra nome", "Passaggio mouse", "Bersaglio", "Bersaglio soft", "Oggetto del mondo"
@@ -171,7 +165,6 @@ elseif locale == "ptBR" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Ativar marcação", "Som"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Solo", "Grupo", "Raide", "JxJ"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Aviso de marcar ao clicar", "Clique para marcar"
-	L.DEBUG = "Registro de depuração (chat)"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "Ao marcar novo", "Tocar quando"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"Placa de nome", "Ao passar o mouse", "Alvo", "Alvo suave", "Objeto do mundo"
@@ -193,7 +186,6 @@ elseif locale == "ruRU" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "Включить метки", "Звук"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "Соло", "Группа", "Рейд", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "Подсказка «нажмите для метки»", "Нажмите для метки"
-	L.DEBUG = "Отладочный журнал (чат)"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "При новой метке", "Играть когда"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"Индикатор имени", "Наведение", "Цель", "Мягкая цель", "Мировой объект"
@@ -215,7 +207,6 @@ elseif locale == "zhCN" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "启用标记", "音效"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "单人", "小队", "团队", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "点击标记提示", "点击标记"
-	L.DEBUG = "调试日志（聊天）"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "新标记时播放", "播放时机"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"姓名板出现", "鼠标悬停", "选中目标", "软目标", "世界物件"
@@ -237,7 +228,6 @@ elseif locale == "zhTW" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "啟用標記", "音效"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "單人", "隊伍", "團隊", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "點擊標記提示", "點擊標記"
-	L.DEBUG = "除錯紀錄（聊天）"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "新標記時播放", "播放時機"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"名條出現", "滑鼠懸停", "選定目標", "軟目標", "世界物件"
@@ -259,7 +249,6 @@ elseif locale == "koKR" then
 	L.SECTION_CONTEXT, L.SECTION_SOUND = "징표 사용", "소리"
 	L.CTX_SOLO, L.CTX_GROUP, L.CTX_RAID, L.CTX_PVP = "솔로", "파티", "공격대", "PvP"
 	L.CLICK_MARK, L.CLICK_MARK_TITLE = "클릭하여 징표 표시", "클릭하여 징표"
-	L.DEBUG = "디버그 로그 (채팅)"
 	L.SOUND_ENABLE, L.SOUND_WHEN = "새 징표 시 재생", "재생 시점"
 	L.SOUND_WHEN_NAMEPLATE, L.SOUND_WHEN_MOUSEOVER, L.SOUND_WHEN_TARGET, L.SOUND_WHEN_SOFT, L.SOUND_WHEN_OBJECT =
 		"이름표 표시", "마우스오버", "대상", "소프트 대상", "월드 오브젝트"

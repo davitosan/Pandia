@@ -13,7 +13,6 @@ local SetContextFlag = ns.SetContextFlag
 local HideClickMarkToast = ns.HideClickMarkToast
 local ApplyContextGate = ns.ApplyContextGate
 local ScanVisible = ns.ScanVisible
-local DebugPrint = ns.DebugPrint
 local DB
 
 local canvas
@@ -45,7 +44,6 @@ local function RefreshCanvas()
 	widgets.plateProgress:SetChecked(DB.plateProgress)
 	RefreshDropdown(widgets.plateProgressShow)
 	RefreshDropdown(widgets.plateProgressPos)
-	widgets.debug:SetChecked(DB.debug)
 	widgets.sound:SetChecked(DB.sound)
 	RefreshDropdown(widgets.soundKey)
 	RefreshDropdown(widgets.soundChannel)
@@ -222,7 +220,7 @@ local function BuildCanvas()
 	do
 		local probe = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 		local widest = 0
-		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.PLATE_PROGRESS, L.PLATE_PROGRESS_SHOW, L.PLATE_PROGRESS_POS, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.DEBUG }
+		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.PLATE_PROGRESS, L.PLATE_PROGRESS_SHOW, L.PLATE_PROGRESS_POS, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL }
 		for i = 1, #texts do
 			probe:SetText(texts[i])
 			local sw = probe:GetStringWidth() or 0
@@ -328,14 +326,6 @@ local function BuildCanvas()
 		DB.soundChannel = key
 	end, function(key)
 		return CHANNEL_LABEL[key]()
-	end, labelW, controlX)
-
-	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_ADVANCED)
-	widgets.debug, y = AddCheckRow(canvas, y, L.DEBUG, function(self)
-		DB.debug = self:GetChecked() and true or false
-		if DB.debug then
-			DebugPrint("debug logging enabled")
-		end
 	end, labelW, controlX)
 
 	return canvas
