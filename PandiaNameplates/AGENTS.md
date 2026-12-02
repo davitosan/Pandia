@@ -23,7 +23,7 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 - Nameplates: `C_NamePlate.GetNamePlates()`; only tokens matching `^nameplate`.
 - Secret values: guard with `issecretvalue`; do not compare or stringify secret unit/name values for logic — `pcall` + `SetText` for names.
 - Combo points: `PlainCP` uses a hidden probe when `GetComboPoints` returns secrets.
-- ToT name positions: **no LEFT/RIGHT** (Forever clips past the plate edge). Combo pips may use LEFT/RIGHT.
+- Positions: the target name and combo pips offer the same eight sides as Quest Markers' progress (`POSITIONS`), with the same labels and dropdown. On Left/Right the slot layout puts them past the mark or level box; a long name there can run past the plate edge.
 - Parent overlays to the **nameplate** (not `UIParent`) so they hide with the plate.
 - Positions: never anchor elements directly. Register them with `Kit.SetSlot` and call `Kit.LayoutSlots` (shared with Quest Markers); it stacks them past Blizzard's elements, including the cast bar.
 - Cross-addon: `plate.PandiaSlots` is shared with Quest Markers. Slot keys: `target`, `pips` (here), `progress` (there).
@@ -31,5 +31,4 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 ## Do not
 
 - Parent overlays to `UIParent` or raise strata above unrelated UI.
-- Use LEFT/RIGHT for ToT name position.
 - Register options synchronously on `ADDON_LOADED`.

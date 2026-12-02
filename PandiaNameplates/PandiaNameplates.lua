@@ -13,10 +13,9 @@ local CAT_FORM = 1
 -- Safety repaint for anything events miss (secret-value cases, mark icons from other addons).
 local SAFETY_TICK = 0.5
 
--- ToT name: no LEFT/RIGHT (Forever clips past the plate edge).
-local POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
--- Combo pips: LEFT/RIGHT keep a vertical column.
-local CP_POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
+-- Same eight sides, order and labels as Quest Markers' progress position. On Left/Right pips
+-- form a vertical column.
+local POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
 local POS_LABEL = {
 	TOPLEFT = function() return L.POS_TOPLEFT end,
 	TOP = function() return L.POS_TOP end,
@@ -74,14 +73,6 @@ local Secret = Kit.IsSecret
 
 local function ValidPos(pos)
 	return POS_LABEL[pos] and pos or nil
-end
-
--- ToT names never use LEFT/RIGHT.
-local function ValidNamePos(pos)
-	if pos == "LEFT" or pos == "RIGHT" then
-		return nil
-	end
-	return ValidPos(pos)
 end
 
 local function LayoutCps(f, vertical)
@@ -193,7 +184,7 @@ local pass = {}
 
 local function BeginPass()
 	pass.nameOn = DB.name.enabled and true or false
-	pass.namePos = ValidNamePos(DB.name.position) or "BOTTOMRIGHT"
+	pass.namePos = ValidPos(DB.name.position) or "BOTTOMRIGHT"
 	pass.nameScale = NameScale()
 	pass.cpsOn = SHOW_CP_CLASS and DB.cps.enabled and true or false
 	pass.cpsPos = ValidPos(DB.cps.position) or "BOTTOMLEFT"
@@ -479,32 +470,37 @@ local function RefreshCanvas()
 	widgets.cpsScaleLabel:SetText(string.format("%.0f%%", CPScale() * 100))
 end
 
-local function AddCheckRow(parent, y, labelText, onClick)
+-- Rows match Quest Markers' options: ROW_H tall, label and control centered on one line.
+local ROW_H = 34
+local SECTION_GAP = 16
+local labelW, controlX = 160, 188
+
+local function AddRowLabel(parent, y, text)
 	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 6)
-	label:SetWidth(160)
+	label:SetPoint("LEFT", parent, "TOPLEFT", 16, y - 16)
+	label:SetWidth(labelW)
+	label:SetWordWrap(false)
 	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
-	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-	check:SetPoint("TOPLEFT", 180, y)
-	check:SetScript("OnClick", onClick)
-	return check, y - 36
+	label:SetText(text)
 end
 
-local function AddPosDropdown(parent, y, labelText, getPos, setPos, positions)
-	positions = positions or POSITIONS
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 4)
-	label:SetWidth(160)
-	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
+local function AddCheckRow(parent, y, labelText, onClick)
+	AddRowLabel(parent, y, labelText)
+	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+	check:SetPoint("TOPLEFT", controlX, y)
+	check:SetScript("OnClick", onClick)
+	return check, y - ROW_H
+end
+
+local function AddPosDropdown(parent, y, labelText, getPos, setPos)
+	AddRowLabel(parent, y, labelText)
 
 	if HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
-		drop:SetPoint("TOPLEFT", 180, y)
-		drop:SetWidth(160)
+		drop:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
+		drop:SetWidth(180)
 		drop:SetupMenu(function(_, root)
-			for _, pos in ipairs(positions) do
+			for _, pos in ipairs(POSITIONS) do
 				root:CreateRadio(POS_LABEL[pos](), function()
 					return getPos() == pos
 				end, function()
@@ -512,24 +508,24 @@ local function AddPosDropdown(parent, y, labelText, getPos, setPos, positions)
 				end)
 			end
 		end)
-		return drop, y - 36
+		return drop, y - ROW_H
 	end
 
 	-- Fallback: cycle button if the modern dropdown template is missing.
 	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	btn:SetSize(160, 22)
-	btn:SetPoint("TOPLEFT", 180, y)
+	btn:SetSize(180, 22)
+	btn:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
 	btn.isCycle = true
 	function btn:Refresh()
-		local pos = ValidPos(getPos()) or positions[1]
+		local pos = ValidPos(getPos()) or POSITIONS[1]
 		self:SetText(POS_LABEL[pos]())
 	end
 	btn:SetScript("OnClick", function(self)
-		local cur = ValidPos(getPos()) or positions[1]
-		local nextPos = positions[1]
-		for i, pos in ipairs(positions) do
+		local cur = ValidPos(getPos()) or POSITIONS[1]
+		local nextPos = POSITIONS[1]
+		for i, pos in ipairs(POSITIONS) do
 			if pos == cur then
-				nextPos = positions[i % #positions + 1]
+				nextPos = POSITIONS[i % #POSITIONS + 1]
 				break
 			end
 		end
@@ -537,18 +533,14 @@ local function AddPosDropdown(parent, y, labelText, getPos, setPos, positions)
 		self:Refresh()
 	end)
 	btn:Refresh()
-	return btn, y - 36
+	return btn, y - ROW_H
 end
 
 local function AddScaleRow(parent, y, labelText, onValue)
-	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-	label:SetPoint("TOPLEFT", 16, y - 2)
-	label:SetWidth(160)
-	label:SetJustifyH("LEFT")
-	label:SetText(labelText)
+	AddRowLabel(parent, y, labelText)
 	local slider = CreateFrame("Slider", nil, parent, "UISliderTemplate")
-	slider:SetPoint("TOPLEFT", 180, y - 2)
-	slider:SetSize(160, 16)
+	slider:SetPoint("LEFT", parent, "TOPLEFT", controlX + 4, y - 16)
+	slider:SetSize(172, 16)
 	slider:SetMinMaxValues(35, 125)
 	slider:SetValueStep(5)
 	slider:SetObeyStepOnDrag(true)
@@ -563,7 +555,7 @@ local function AddScaleRow(parent, y, labelText, onValue)
 			onValue(value / 100)
 		end
 	end)
-	return slider, valueFS, y - 40
+	return slider, valueFS, y - ROW_H
 end
 
 local function BuildCanvas()
@@ -574,6 +566,25 @@ local function BuildCanvas()
 	canvas.OnRefresh = RefreshCanvas
 	canvas:SetScript("OnShow", RefreshCanvas)
 
+	-- Label column as wide as the widest label, like Quest Markers.
+	do
+		local probe = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+		local widest = 0
+		local texts = { L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE, L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE }
+		for i = 1, #texts do
+			probe:SetText(texts[i])
+			local sw = probe:GetStringWidth() or 0
+			if sw > widest then
+				widest = sw
+			end
+		end
+		probe:Hide()
+		if widest > 1 then
+			labelW = math.ceil(widest + 8)
+		end
+		controlX = 16 + labelW + 12
+	end
+
 	local y = -16
 	y = AddSectionHeader(canvas, y, L.SECTION_TOT)
 	widgets.nameCheck, y = AddCheckRow(canvas, y, L.TOT_NAME, function(self)
@@ -581,19 +592,18 @@ local function BuildCanvas()
 		Reconfigure()
 	end)
 	widgets.namePos, y = AddPosDropdown(canvas, y, L.TOT_POSITION, function()
-		return ValidNamePos(DB.name.position) or "BOTTOMRIGHT"
+		return ValidPos(DB.name.position) or "BOTTOMRIGHT"
 	end, function(pos)
 		DB.name.position = pos
 		Reconfigure()
-	end, POSITIONS)
+	end)
 	widgets.nameScale, widgets.nameScaleLabel, y = AddScaleRow(canvas, y, L.TOT_SCALE, function(scale)
 		DB.name.scale = scale
 		Reconfigure()
 	end)
 
 	-- Always show combo options (pips still only render for Rogue/Druid).
-	y = y - 12
-	y = AddSectionHeader(canvas, y, L.SECTION_COMBO)
+	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_COMBO)
 	widgets.cpsCheck, y = AddCheckRow(canvas, y, L.COMBO, function(self)
 		DB.cps.enabled = self:GetChecked() and true or false
 		Reconfigure()
@@ -607,7 +617,7 @@ local function BuildCanvas()
 	end, function(pos)
 		DB.cps.position = pos
 		Reconfigure()
-	end, CP_POSITIONS)
+	end)
 	widgets.cpsScale, widgets.cpsScaleLabel, y = AddScaleRow(canvas, y, L.COMBO_SCALE, function(scale)
 		DB.cps.scale = scale
 		Reconfigure()
