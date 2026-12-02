@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.0.6
+
+- Position options match Pandia Quest Markers: same eight sides, labels and dropdown for the target name and combo pips
+- Target name can now go on the left or right
+- On a shared side, combo pips sit closest to the bar, then the target name, then quest progress
+- Options rows lined up like the Quest Markers options
+
 ## 1.0.5
 
 - No changes in this addon; version matches the other Pandia addons
