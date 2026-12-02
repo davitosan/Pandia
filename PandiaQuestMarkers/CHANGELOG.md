@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.6
+
+- Removed the debug logging option
+- Quest progress now sits after Pandia Nameplates' combo pips and target name when they share a side
+
 ## 1.0.5
 
 - Nameplate progress shows every open objective on a mob side by side, kills and drops each with their own icon
