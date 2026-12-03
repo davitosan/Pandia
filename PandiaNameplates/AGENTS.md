@@ -4,7 +4,7 @@ Read [../AGENTS.md](../AGENTS.md) first (workspace rules). This file is Nameplat
 
 ## Purpose
 
-Class-colored target-of-target names on enemy nameplates (players only; pets / no class stay white); Rogue/Druid combo pips via Blizzard templates.
+Class-colored target-of-target names on enemy nameplates (players only; pets / no class stay white); Rogue/Druid combo pips drawn with Blizzard combo bar atlases.
 
 ## Key files
 
@@ -24,7 +24,7 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 - Secret values: guard with `issecretvalue`; do not compare or stringify secret unit/name values for logic — `pcall` + `SetText` for names.
 - ToT class color: in instances `UnitIsPlayer` / `UnitClass` on `nameplateNtarget` come back secret. `ApplyClassColor` then matches the ToT to `player`/`party1-4` (or `raid1..GetNumGroupMembers()`) with `UnitIsUnit` and reads the class from that token. Only runs when the direct read is secret.
 - Combo points: `PlayerCP` reads `UnitPower("player", Enum.PowerType.ComboPoints)` once per paint pass (what Blizzard's own combo bar uses), falling back to `GetComboPoints("player", "target")`; `ReadablePoints` uses a hidden probe for secrets. Pips show on the target's plate only (`C_NamePlate.GetNamePlateForUnit("target")`, a frame, never secret). Do not read `GetComboPoints` per nameplate token: it went stale in packs of same-named mobs.
-- Pip templates light through animations that do not draw while hidden: `ApplyPips` runs after the overlay is shown, and `_cp` is cleared whenever the pips hide so they re-apply on show.
+- Pips are plain textures with Blizzard's combo bar atlases (`CP_ATLAS`), toggled with `SetShown`. Do not go back to `DruidComboPointTemplate` / `RogueComboPointTemplate`: their `SetActiveNoAnimation` animations left only the first pip lit on nameplates in game.
 - Positions: the target name and combo pips offer the same eight sides as Quest Markers' progress (`POSITIONS`), with the same labels and dropdown. On Left/Right the slot layout puts them past the mark or level box; a long name there can run past the plate edge.
 - Parent overlays to the **nameplate** (not `UIParent`) so they hide with the plate.
 - Positions: never anchor elements directly. Register them with `Kit.SetSlot` and call `Kit.LayoutSlots` (shared with Quest Markers); it stacks them past Blizzard's elements, including the cast bar.

@@ -238,16 +238,8 @@ function Frame:SetScale(s)
 	count("SetScale")
 	self._scale = s
 end
--- Combo pip templates: remember the state, and whether it was set while hidden (does not draw).
-function Frame:SetActiveNoAnimation(active)
+function Frame:SetActiveNoAnimation()
 	count("SetActiveNoAnimation")
-	self._active = active
-	local f, visible = self, true
-	while f do
-		visible = visible and f._shown
-		f = f._parent
-	end
-	self._drawn = visible
 end
 function Frame:CreateFontString(name)
 	return NewRegion("FontString", name, self)

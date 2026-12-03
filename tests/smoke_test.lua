@@ -200,7 +200,7 @@ do
 		end
 		local lit = 0
 		for _, d in ipairs({ f.region:GetChildren() }) do
-			if d._active and d._drawn then
+			if d.icon and d.icon._shown and d.on._shown and not d.off._shown then
 				lit = lit + 1
 			end
 		end
@@ -220,7 +220,7 @@ do
 	end
 	check("pips follow the player's points", pips("nameplate2") == 4, pips("nameplate2"))
 	check("no pips on other scarabs", pips("nameplate1") == nil and pips("nameplate3") == nil)
-	-- Plate hidden and shown again (out of sight): pips redraw while visible.
+	-- Plate hidden and shown again (out of sight): pips come back with the right count.
 	run("scarab 2 leaves", W.RemovePlate, "nameplate2")
 	W.units.target = { guid = "Creature-S2", name = "Scarab", hostile = true, cp = 1 }
 	run("scarab 2 returns", W.AddPlate, "nameplate2", W.units.target)
