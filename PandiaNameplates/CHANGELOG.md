@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Target names under nameplates are class-colored again in dungeons and raids: when the game hides the class of a mob's target, the name is matched to your party or raid member instead
+
 ## 1.0.6
 
 - Position options match Pandia Quest Markers: same eight sides, labels and dropdown for the target name and combo pips

@@ -150,6 +150,45 @@ for i = 1, 10 do
 end
 run("ticks with no plates", W.Frames, 20, 0.05)
 
+-- ToT class colors in a dungeon party: Forever returns the class and "is player" of
+-- "nameplateNtarget" as secrets there, so the name must resolve through the party token.
+local function totColor(token)
+	local slot = W.plates[token].PandiaSlots and W.plates[token].PandiaSlots.target
+	return slot and slot.on and slot.region._color
+end
+local function sameRGB(got, want)
+	return got and got[1] == want[1] and got[2] == want[2] and got[3] == want[3]
+end
+local paladin = { guid = "Player-1-P", name = "Quillex", player = true, class = "PALADIN" }
+W.units.party1 = paladin
+for i = 1, 3 do
+	run("add dungeon mob " .. i, W.AddPlate, "nameplate" .. i, { guid = "Creature-D" .. i, name = "Sandfury " .. i, hostile = true })
+end
+W.units.nameplate1target = { guid = "Player-1-P", name = "Quillex", secretPlayer = true, secretClass = true }
+W.units.nameplate2target = { guid = "Player-1-X", name = "Stranger", secretPlayer = true, secretClass = true }
+W.units.nameplate3target = { guid = "Pet-2", name = "Wolfie", secretPlayer = true, secretClass = true }
+run("UNIT_TARGET party ToT", W.Fire, "UNIT_TARGET", "nameplate1")
+run("dungeon ticks", W.Frames, 20, 0.05)
+check("secret party ToT gets class color", sameRGB(totColor("nameplate1"), W.CLASS_RGB.PALADIN), totColor("nameplate1") and table.concat(totColor("nameplate1"), ","))
+check("secret non-group ToT stays white", sameRGB(totColor("nameplate2"), { 1, 1, 1 }))
+check("secret pet ToT stays white", sameRGB(totColor("nameplate3"), { 1, 1, 1 }))
+-- Raid: party tokens are empty, the raid token resolves it.
+W.units.party1 = nil
+W.inRaid, W.numGroupMembers = true, 5
+W.units.raid4 = paladin
+W.plates.nameplate1.PandiaSlots.target.region._color = nil
+run("raid ticks", W.Frames, 20, 0.05)
+check("secret raid ToT gets class color", sameRGB(totColor("nameplate1"), W.CLASS_RGB.PALADIN))
+W.inRaid, W.numGroupMembers, W.units.raid4 = false, 0, nil
+-- Readable ToT (open world) still colors directly.
+W.units.nameplate1target = { guid = "Player-1-M", name = "Hero", player = true, class = "MAGE" }
+run("open world ticks", W.Frames, 20, 0.05)
+check("readable ToT colored directly", sameRGB(totColor("nameplate1"), W.CLASS_RGB.MAGE))
+for i = 1, 3 do
+	run("remove dungeon mob " .. i, W.RemovePlate, "nameplate" .. i)
+	W.units["nameplate" .. i .. "target"] = nil
+end
+
 -- Toast rows of mobs out of sight: gone when their quest completes, or after 15s, even while
 -- another quest mob stays visible.
 local function toastShows(name)

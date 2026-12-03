@@ -190,6 +190,9 @@ end
 function Frame:GetText()
 	return self._text
 end
+function Frame:SetTextColor(r, g, b)
+	self._color = { r, g, b }
+end
 function Frame:GetStringWidth()
 	return 60
 end
@@ -416,8 +419,13 @@ function UnitFullName(unit)
 	local u = U(unit)
 	return u and u.name, u and u.realm
 end
+-- Secret-aware: a unit with secretPlayer / secretClass returns W.SECRET, as Forever does for
+-- compound tokens (e.g. "nameplate3target") in instances.
 function UnitIsPlayer(unit)
 	local u = U(unit)
+	if u and u.secretPlayer then
+		return W.SECRET
+	end
 	return u and u.player or false
 end
 function UnitClass(unit)
@@ -425,7 +433,19 @@ function UnitClass(unit)
 		return "Rogue", W.playerClass or "ROGUE"
 	end
 	local u = U(unit)
+	if u and u.secretClass then
+		return W.SECRET, W.SECRET
+	end
 	return u and u.class, u and u.class
+end
+-- Same unit when both tokens map to the same W.units entry or share a guid.
+function UnitIsUnit(a, b)
+	count("UnitIsUnit")
+	local ua, ub = U(a), U(b)
+	if not ua or not ub then
+		return false
+	end
+	return ua == ub or (ua.guid ~= nil and ua.guid == ub.guid)
 end
 function UnitIsDead(unit)
 	local u = U(unit)
@@ -470,19 +490,29 @@ function IsInInstance()
 end
 function IsInRaid()
 	count("IsInRaid")
-	return false
+	return W.inRaid or false
+end
+function GetNumGroupMembers()
+	return W.numGroupMembers or 0
 end
 function IsInGroup()
 	count("IsInGroup")
 	return false
 end
+-- Distinct color per class so tests can tell which class colored a name.
+local CLASS_RGB = { MAGE = { 0.25, 0.78, 0.92 }, PALADIN = { 0.96, 0.55, 0.73 }, PRIEST = { 1, 1, 1 } }
 C_ClassColor = {
-	GetClassColor = function()
+	GetClassColor = function(class)
+		if type(class) ~= "string" then
+			error("bad class (secret?)")
+		end
+		local rgb = CLASS_RGB[class] or { 1, 0, 0 }
 		return { GetRGB = function()
-			return 1, 0, 0
+			return rgb[1], rgb[2], rgb[3]
 		end }
 	end,
 }
+W.CLASS_RGB = CLASS_RGB
 
 Enum = {
 	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 },
