@@ -244,6 +244,7 @@ local function BeginPass()
 	-- Combo points belong to the player and show on the target's plate only.
 	pass.cp = pass.cpsOn and PlayerCP() or nil
 	pass.targetPlate = pass.cp ~= nil and TargetPlate() or nil
+	pass.targetToken = nil
 end
 
 -- The slot layout keeps the overlay clear of the cast bar, so one level always works.
@@ -367,11 +368,29 @@ local function PaintName(f, unit, plate)
 	return true
 end
 
--- Is this plate the player's target? Either check is enough: the plate lookup did not match
--- in game on Forever, so a readable UnitIsUnit on the nameplate token also counts.
+local function UnitToken(plate)
+	local unit = plate.unitToken or plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+	if type(unit) == "string" and not Secret(unit) and unit:find("^nameplate") then
+		return unit
+	end
+	return nil
+end
+
+-- Is this plate the player's target? Several checks, any one is enough: on Forever the frame
+-- from GetNamePlateForUnit("target") did not match the plate being painted, so also compare
+-- UnitFrames, the target plate's unit token, and a readable UnitIsUnit.
 local function IsTargetPlate(unit, plate)
-	if plate == pass.targetPlate then
-		return true
+	local t = pass.targetPlate
+	if t then
+		if plate == t or plate.UnitFrame == t or (t.UnitFrame and (t.UnitFrame == plate or t.UnitFrame == plate.UnitFrame)) then
+			return true
+		end
+		if pass.targetToken == nil then
+			pass.targetToken = UnitToken(t) or (t.UnitFrame and UnitToken(t.UnitFrame)) or false
+		end
+		if pass.targetToken and pass.targetToken == unit then
+			return true
+		end
 	end
 	local ok, same = pcall(UnitIsUnit, unit, "target")
 	return ok and not Secret(same) and same == true
@@ -438,14 +457,6 @@ end
 
 local function Active()
 	return DB and (DB.name.enabled or (SHOW_CP_CLASS and DB.cps.enabled)) and true or false
-end
-
-local function UnitToken(plate)
-	local unit = plate.unitToken or plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-	if type(unit) == "string" and not Secret(unit) and unit:find("^nameplate") then
-		return unit
-	end
-	return nil
 end
 
 local function HideOverlay(plate)
