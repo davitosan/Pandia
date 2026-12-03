@@ -189,39 +189,26 @@ for i = 1, 3 do
 	W.units["nameplate" .. i .. "target"] = nil
 end
 
--- Combo pips in a pack of same-named mobs: they follow the player's own points (UnitPower, like
--- Blizzard's bar), only on the target's plate, even when the legacy per-plate read is stale.
+-- Combo pips keep updating in combat even when the target name raises a secret-value error
+-- (it used to stop the paint before the pips, freezing them at the old count).
 do
-	local saved = W.units.target
-	local function pips(token)
-		local f = W.plates[token].PandiaSlots and W.plates[token].PandiaSlots.pips
+	local function lit()
+		local f = W.plates.nameplate1.PandiaSlots and W.plates.nameplate1.PandiaSlots.pips
 		if not (f and f.on and f.region._shown) then
 			return nil
 		end
-		local lit = 0
+		local n = 0
 		for _, d in ipairs({ f.region:GetChildren() }) do
-			-- Mock player is a rogue: RogueComboPointTemplate textures.
-			if d.IconUncharged._alpha == 1 and d.BGActive._alpha == 1 and d.BGInactive._alpha == 0 then
-				lit = lit + 1
+			if d._active then
+				n = n + 1
 			end
 		end
-		return lit
+		return n
 	end
-	for i = 1, 3 do
-		run("add scarab " .. i, W.AddPlate, "nameplate" .. i, { guid = "Creature-S" .. i, name = "Scarab", hostile = true, cp = 1 })
-	end
-	W.units.target = W.units.nameplate2
-	run("target scarab 2", W.Fire, "PLAYER_TARGET_CHANGED")
-	W.comboPoints = 1
+	run("add scarab", W.AddPlate, "nameplate1", { guid = "Creature-S1", name = "Scarab", hostile = true, cp = 1 })
+	W.units.nameplate1target = { guid = "Player-1-D", name = "Dave", player = true, class = "DRUID" }
 	run("first point", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
-	check("one pip on the target", pips("nameplate2") == 1, pips("nameplate2"))
-	for n = 2, 4 do
-		W.comboPoints = n
-		run("point " .. n, W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
-	end
-	check("pips follow the player's points", pips("nameplate2") == 4, pips("nameplate2"))
-	-- In combat the target name can hit a secret-value error; the pips must still update.
-	W.units.nameplate2target = { guid = "Player-1-D", name = "Dave", player = true, class = "DRUID" }
+	check("one pip", lit() == 1, lit())
 	local kit = PandiaKit.PandiaNameplates
 	local realSetSlot = kit.SetSlot
 	kit.SetSlot = function(plate, key, ...)
@@ -230,27 +217,12 @@ do
 		end
 		return realSetSlot(plate, key, ...)
 	end
-	W.comboPoints = 2
-	run("point spent with a secret ToT", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
-	check("pips update past a secret target name", pips("nameplate2") == 2, pips("nameplate2"))
+	W.units.nameplate1.cp = 3
+	run("points with a secret ToT", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+	check("pips update past a secret target name", lit() == 3, lit())
 	kit.SetSlot = realSetSlot
-	W.units.nameplate2target = nil
-	W.comboPoints = 4
-	run("back to 4", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
-	check("no pips on other scarabs", pips("nameplate1") == nil and pips("nameplate3") == nil)
-	-- Plate hidden and shown again (out of sight): pips come back with the right count.
-	run("scarab 2 leaves", W.RemovePlate, "nameplate2")
-	W.units.target = { guid = "Creature-S2", name = "Scarab", hostile = true, cp = 1 }
-	run("scarab 2 returns", W.AddPlate, "nameplate2", W.units.target)
-	run("ticks after return", W.Frames, 20, 0.05)
-	check("pips drawn after the plate returns", pips("nameplate2") == 4, pips("nameplate2"))
-	W.comboPoints = 0
-	run("finisher", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
-	check("pips hide at 0", pips("nameplate2") == nil, pips("nameplate2"))
-	for i = 1, 3 do
-		run("remove scarab " .. i, W.RemovePlate, "nameplate" .. i)
-	end
-	W.units.target = saved
+	W.units.nameplate1target = nil
+	run("remove scarab", W.RemovePlate, "nameplate1")
 end
 
 -- Toast rows of mobs out of sight: gone when their quest completes, or after 15s, even while

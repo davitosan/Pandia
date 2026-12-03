@@ -8,14 +8,6 @@ local MAX_CP = 5
 local _, PLAYER_CLASS = UnitClass("player")
 local SHOW_CP_CLASS = PLAYER_CLASS == "ROGUE" or PLAYER_CLASS == "DRUID"
 local CP_TEMPLATE = PLAYER_CLASS == "DRUID" and "DruidComboPointTemplate" or "RogueComboPointTemplate"
--- Template textures for an empty and a lit pip. The pips are lit by setting these alphas, not
--- with the template's SetActive animations: on nameplates those left only the first pip lit.
-local PIP_OFF, PIP_ON
-if PLAYER_CLASS == "DRUID" then
-	PIP_OFF, PIP_ON = { "BG_Inactive" }, { "BG_Active", "Point_Icon" }
-else
-	PIP_OFF, PIP_ON = { "BGInactive" }, { "BGActive", "IconUncharged" }
-end
 local DB
 local CAT_FORM = 1
 -- Safety repaint for anything events miss (secret-value cases, mark icons from other addons).
@@ -113,9 +105,9 @@ local function InCatForm()
 	return ok and not Secret(formID) and formID == CAT_FORM
 end
 
--- A combo point count as a plain number 0..MAX_CP, or nil when it can't be read.
-local function ReadablePoints(pts)
-	if pts == nil then
+local function PlainCP(unit)
+	local ok, pts = pcall(GetComboPoints, "player", unit)
+	if not ok or pts == nil then
 		return nil
 	end
 	if not Secret(pts) and type(pts) == "number" then
@@ -137,52 +129,10 @@ local function ReadablePoints(pts)
 	return nil
 end
 
-local CP_POWER = (Enum and Enum.PowerType and Enum.PowerType.ComboPoints) or 4
-
--- The player's combo points, read the way Blizzard's own combo bar does (UnitPower on the
--- player). Reading GetComboPoints("player", "nameplateN") per plate left a pack of same-named
--- mobs showing 1 pip while the player bar showed 4. It is only a fallback, against the target.
-local function PlayerCP()
-	local ok, pts = pcall(UnitPower, "player", CP_POWER)
-	local cp = ok and ReadablePoints(pts) or nil
-	if cp == nil then
-		local okLegacy, legacy = pcall(GetComboPoints, "player", "target")
-		cp = okLegacy and ReadablePoints(legacy) or nil
-	end
-	return cp
-end
-
--- Plate of the player's target. A frame reference, so it is never a secret value.
-local function TargetPlate()
-	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
-	return ok and plate or nil
-end
-
-local function SetAlphas(d, keys, alpha)
-	for i = 1, #keys do
-		local t = d[keys[i]]
-		if t then
-			t:SetAlpha(alpha)
-		end
-	end
-end
-
-local function SetPipLit(d, lit)
-	if d._direct then
-		SetAlphas(d, PIP_OFF, lit and 0 or 1)
-		SetAlphas(d, PIP_ON, lit and 1 or 0)
-	else
-		d:SetActiveNoAnimation(lit)
-	end
-end
-
--- Setup() stops the template's animations and clears its effect textures, so the alphas set
--- here stick. A client whose template lacks these textures falls back to SetActiveNoAnimation.
 local function MakePip(parent)
 	local d = CreateFrame("Frame", nil, parent, CP_TEMPLATE)
 	d:Setup()
-	d._direct = d[PIP_OFF[1]] ~= nil and d[PIP_ON[1]] ~= nil
-	SetPipLit(d, false)
+	d:SetActiveNoAnimation(false)
 	return d
 end
 
@@ -241,10 +191,6 @@ local function BeginPass()
 	pass.cpsScale = CPScale()
 	pass.hideAtZero = DB.cps.hideAtZero and true or false
 	pass.catForm = pass.cpsOn and not pass.hideAtZero and InCatForm() or false
-	-- Combo points belong to the player and show on the target's plate only.
-	pass.cp = pass.cpsOn and PlayerCP() or nil
-	pass.targetPlate = pass.cp ~= nil and TargetPlate() or nil
-	pass.targetToken = nil
 end
 
 -- The slot layout keeps the overlay clear of the cast bar, so one level always works.
@@ -368,45 +314,16 @@ local function PaintName(f, unit, plate)
 	return true
 end
 
-local function UnitToken(plate)
-	local unit = plate.unitToken or plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
-	if type(unit) == "string" and not Secret(unit) and unit:find("^nameplate") then
-		return unit
-	end
-	return nil
-end
-
--- Is this plate the player's target? Several checks, any one is enough: on Forever the frame
--- from GetNamePlateForUnit("target") did not match the plate being painted, so also compare
--- UnitFrames, the target plate's unit token, and a readable UnitIsUnit.
-local function IsTargetPlate(unit, plate)
-	local t = pass.targetPlate
-	if t then
-		if plate == t or plate.UnitFrame == t or (t.UnitFrame and (t.UnitFrame == plate or t.UnitFrame == plate.UnitFrame)) then
-			return true
-		end
-		if pass.targetToken == nil then
-			pass.targetToken = UnitToken(t) or (t.UnitFrame and UnitToken(t.UnitFrame)) or false
-		end
-		if pass.targetToken and pass.targetToken == unit then
-			return true
-		end
-	end
-	local ok, same = pcall(UnitIsUnit, unit, "target")
-	return ok and not Secret(same) and same == true
-end
-
 local function PaintCps(f, unit, plate)
 	if not f.cps then
 		return false
 	end
-	local cp = pass.cp ~= nil and IsTargetPlate(unit, plate) and pass.cp or nil
+	local cp = pass.cpsOn and PlainCP(unit) or nil
 	-- Points > 0 always; empty pips only in cat form when hideAtZero is off.
 	local showCps = cp ~= nil and (cp > 0 or pass.catForm)
 	if not showCps then
 		Kit.ClearSlot(plate, "pips")
 		SetShownCached(f.cps, "_cpShown", f, false)
-		f._cp = nil
 		return false
 	end
 	local pos = pass.cpsPos
@@ -421,19 +338,14 @@ local function PaintCps(f, unit, plate)
 		f._cpScale = pass.cpsScale
 		f.cps:SetScale(pass.cpsScale)
 	end
+	if f._cp ~= cp then
+		f._cp = cp
+		for i = 1, MAX_CP do
+			f.dots[i]:SetActiveNoAnimation(cp >= i)
+		end
+	end
 	SetShownCached(f.cps, "_cpShown", f, true)
 	return true
-end
-
-local function ApplyPips(f)
-	local cp = pass.cp
-	if f._cp == cp or not cp then
-		return
-	end
-	f._cp = cp
-	for i = 1, MAX_CP do
-		SetPipLit(f.dots[i], cp >= i)
-	end
 end
 
 local function Paint(unit, plate)
@@ -453,13 +365,18 @@ local function Paint(unit, plate)
 	nameShown, cpsShown = okName and nameShown, okCps and cpsShown
 	Kit.LayoutSlots(plate)
 	SetShownCached(f, "_shown", f, nameShown or cpsShown)
-	if cpsShown then
-		ApplyPips(f)
-	end
 end
 
 local function Active()
 	return DB and (DB.name.enabled or (SHOW_CP_CLASS and DB.cps.enabled)) and true or false
+end
+
+local function UnitToken(plate)
+	local unit = plate.unitToken or plate.namePlateUnitToken or (plate.UnitFrame and plate.UnitFrame.unit)
+	if type(unit) == "string" and not Secret(unit) and unit:find("^nameplate") then
+		return unit
+	end
+	return nil
 end
 
 local function HideOverlay(plate)
@@ -468,7 +385,6 @@ local function HideOverlay(plate)
 		Kit.ClearSlot(plate, "target")
 		Kit.ClearSlot(plate, "pips")
 		SetShownCached(f, "_shown", f, false)
-		f._cp = nil
 	end
 end
 

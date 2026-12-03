@@ -238,8 +238,9 @@ function Frame:SetScale(s)
 	count("SetScale")
 	self._scale = s
 end
-function Frame:SetActiveNoAnimation()
+function Frame:SetActiveNoAnimation(active)
 	count("SetActiveNoAnimation")
+	self._active = active
 end
 function Frame:CreateFontString(name)
 	return NewRegion("FontString", name, self)
@@ -252,19 +253,9 @@ function Frame:AddMessage(text, r, g, b)
 	self._messages[#self._messages + 1] = text
 end
 
--- Textures of Blizzard's combo point templates that the addons set directly.
-local TEMPLATE_TEXTURES = {
-	DruidComboPointTemplate = { "BG_Inactive", "BG_Active", "Point_Icon" },
-	RogueComboPointTemplate = { "BGInactive", "BGActive", "IconUncharged" },
-}
 function CreateFrame(kind, name, parent, template)
 	count("CreateFrame")
-	local f = NewRegion(kind, name, parent)
-	for _, key in ipairs(TEMPLATE_TEXTURES[template] or {}) do
-		f[key] = NewRegion("Texture", nil, f)
-		f[key]._alpha = 1
-	end
-	return f
+	return NewRegion(kind, name, parent)
 end
 
 UIParent = NewRegion("Frame", "UIParent")
@@ -490,17 +481,9 @@ end
 function UnitChannelInfo()
 	return nil
 end
--- Legacy per-target combo points (u.cp); W.comboPoints is the player's real count.
 function GetComboPoints(_, unit)
 	local u = U(unit)
 	return u and u.cp or 0
-end
-function UnitPower(unit, powerType)
-	count("UnitPower")
-	if unit == "player" and powerType == Enum.PowerType.ComboPoints then
-		return W.comboPoints or 0
-	end
-	return 0
 end
 function GetShapeshiftFormID()
 	return nil
@@ -542,7 +525,6 @@ W.CLASS_RGB = CLASS_RGB
 Enum = {
 	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 },
 	TooltipDataType = { Unit = 2, Object = 9 },
-	PowerType = { ComboPoints = 4 },
 }
 C_TooltipInfo = {
 	GetUnit = function(unit)
@@ -624,14 +606,6 @@ C_NamePlate = {
 	end,
 	GetNamePlateForUnit = function(unit)
 		local p = W.plates[unit]
-		if not p and U(unit) then
-			-- "target" etc.: the plate whose unit is the same one.
-			for token, plate in pairs(W.plates) do
-				if W.units[token] == U(unit) then
-					p = plate
-				end
-			end
-		end
 		return p and p._active and p or nil
 	end,
 }
