@@ -13,6 +13,13 @@ end
 W.count = count
 
 local function noop() end
+-- Value inside a mock secret (see W.Secret); plain values pass through.
+local function Unwrap(v)
+	if issecretvalue(v) then
+		return v.value
+	end
+	return v
+end
 
 -- Frames ---------------------------------------------------------------------
 local eventFrames = {} -- event -> { frame = true }
@@ -198,7 +205,8 @@ function Frame:GetText()
 	return self._text
 end
 function Frame:SetTextColor(r, g, b)
-	self._color = { r, g, b }
+	self._colorSecret = issecretvalue(r) or nil
+	self._color = { Unwrap(r), Unwrap(g), Unwrap(b) }
 end
 function Frame:GetStringWidth()
 	return 60
@@ -363,6 +371,10 @@ function issecretvalue(v)
 	return type(v) == "table" and v.__secret == true
 end
 W.SECRET = { __secret = true }
+-- A secret that still carries its value, so mock C APIs that take secrets can use it.
+function W.Secret(v)
+	return { __secret = true, value = v }
+end
 function Mixin(o, ...)
 	return o
 end
@@ -427,7 +439,7 @@ function UnitFullName(unit)
 	local u = U(unit)
 	return u and u.name, u and u.realm
 end
--- Secret-aware: a unit with secretPlayer / secretClass returns W.SECRET, as Forever does for
+-- Secret-aware: a unit with secretPlayer / secretClass returns secrets, as Forever does for
 -- compound tokens (e.g. "nameplate3target") in instances.
 function UnitIsPlayer(unit)
 	local u = U(unit)
@@ -442,13 +454,17 @@ function UnitClass(unit)
 	end
 	local u = U(unit)
 	if u and u.secretClass then
-		return W.SECRET, W.SECRET
+		return W.Secret(u.class), W.Secret(u.class)
 	end
 	return u and u.class, u and u.class
 end
--- Same unit when both tokens map to the same W.units entry or share a guid.
+-- Same unit when both tokens map to the same W.units entry or share a guid. Like 12.0.5+ in
+-- restricted content (W.restrictedCompare), a comparison with a nameplate token is refused (nil).
 function UnitIsUnit(a, b)
 	count("UnitIsUnit")
+	if W.restrictedCompare and (tostring(a):find("^nameplate") or tostring(b):find("^nameplate")) then
+		return nil
+	end
 	local ua, ub = U(a), U(b)
 	if not ua or not ub then
 		return false
@@ -510,12 +526,18 @@ end
 -- Distinct color per class so tests can tell which class colored a name.
 local CLASS_RGB = { MAGE = { 0.25, 0.78, 0.92 }, PALADIN = { 0.96, 0.55, 0.73 }, PRIEST = { 1, 1, 1 } }
 C_ClassColor = {
+	-- Takes secrets like the client: a secret class gives a color with secret components.
 	GetClassColor = function(class)
+		local secret = issecretvalue(class)
+		class = Unwrap(class)
 		if type(class) ~= "string" then
-			error("bad class (secret?)")
+			return nil
 		end
 		local rgb = CLASS_RGB[class] or { 1, 0, 0 }
 		return { GetRGB = function()
+			if secret then
+				return W.Secret(rgb[1]), W.Secret(rgb[2]), W.Secret(rgb[3])
+			end
 			return rgb[1], rgb[2], rgb[3]
 		end }
 	end,

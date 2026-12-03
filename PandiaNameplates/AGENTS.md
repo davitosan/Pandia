@@ -22,7 +22,7 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 
 - Nameplates: `C_NamePlate.GetNamePlates()`; only tokens matching `^nameplate`.
 - Secret values: guard with `issecretvalue`; do not compare or stringify secret unit/name values for logic — `pcall` + `SetText` for names.
-- ToT class color: in instances `UnitIsPlayer` / `UnitClass` on `nameplateNtarget` come back secret. `ApplyClassColor` then matches the ToT to `player`/`party1-4` (or `raid1..GetNumGroupMembers()`) with `UnitIsUnit` and reads the class from that token. Only runs when the direct read is secret.
+- ToT class color: in instances `UnitIsPlayer` / `UnitClass` on `nameplateNtarget` come back secret, and `UnitIsUnit` against party/raid tokens is refused (nil) for nameplate tokens, so matching group members does not work there (1.0.7 relied on it and stayed white). `ApplyClassColor` passes the secret class straight to `C_ClassColor.GetClassColor(...):GetRGB()` → `SetTextColor` inside one `pcall`; never test the secret in Lua. The group match stays as a fallback for builds that allow it. Trade-off: in instances a pet/NPC ToT shows its own class color, since "is player" is unreadable.
 - Combo points: `PlainCP` uses a hidden probe when `GetComboPoints` returns secrets.
 - Positions: the target name and combo pips offer the same eight sides as Quest Markers' progress (`POSITIONS`), with the same labels and dropdown. On Left/Right the slot layout puts them past the mark or level box; a long name there can run past the plate edge.
 - Parent overlays to the **nameplate** (not `UIParent`) so they hide with the plate.
