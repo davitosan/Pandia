@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Combo pips under the target's nameplate match your combo point bar again: they no longer stick at 1 in packs of same-named mobs, and show only on your current target
+
 - Target names under nameplates are class-colored again in dungeons and raids: when the game hides the class of a mob's target, the name is matched to your party or raid member instead
 
 ## 1.0.6

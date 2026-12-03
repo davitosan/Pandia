@@ -55,6 +55,10 @@ local function NewRegion(kind, name, parent)
 		_h = 20,
 	}, FrameMT)
 	allFrames[#allFrames + 1] = f
+	if parent then
+		parent._children = parent._children or {}
+		parent._children[#parent._children + 1] = f
+	end
 	if name then
 		_G[name] = f
 	end
@@ -112,6 +116,9 @@ function Frame:IsShown()
 end
 function Frame:IsVisible()
 	return self._shown
+end
+function Frame:GetChildren()
+	return unpack(self._children or {})
 end
 function Frame:GetParent()
 	return self._parent
@@ -231,8 +238,16 @@ function Frame:SetScale(s)
 	count("SetScale")
 	self._scale = s
 end
-function Frame:SetActiveNoAnimation()
+-- Combo pip templates: remember the state, and whether it was set while hidden (does not draw).
+function Frame:SetActiveNoAnimation(active)
 	count("SetActiveNoAnimation")
+	self._active = active
+	local f, visible = self, true
+	while f do
+		visible = visible and f._shown
+		f = f._parent
+	end
+	self._drawn = visible
 end
 function Frame:CreateFontString(name)
 	return NewRegion("FontString", name, self)
@@ -473,9 +488,17 @@ end
 function UnitChannelInfo()
 	return nil
 end
+-- Legacy per-target combo points (u.cp); W.comboPoints is the player's real count.
 function GetComboPoints(_, unit)
 	local u = U(unit)
 	return u and u.cp or 0
+end
+function UnitPower(unit, powerType)
+	count("UnitPower")
+	if unit == "player" and powerType == Enum.PowerType.ComboPoints then
+		return W.comboPoints or 0
+	end
+	return 0
 end
 function GetShapeshiftFormID()
 	return nil
@@ -517,6 +540,7 @@ W.CLASS_RGB = CLASS_RGB
 Enum = {
 	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 },
 	TooltipDataType = { Unit = 2, Object = 9 },
+	PowerType = { ComboPoints = 4 },
 }
 C_TooltipInfo = {
 	GetUnit = function(unit)
@@ -598,6 +622,14 @@ C_NamePlate = {
 	end,
 	GetNamePlateForUnit = function(unit)
 		local p = W.plates[unit]
+		if not p and U(unit) then
+			-- "target" etc.: the plate whose unit is the same one.
+			for token, plate in pairs(W.plates) do
+				if W.units[token] == U(unit) then
+					p = plate
+				end
+			end
+		end
 		return p and p._active and p or nil
 	end,
 }

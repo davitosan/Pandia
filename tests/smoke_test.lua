@@ -189,6 +189,52 @@ for i = 1, 3 do
 	W.units["nameplate" .. i .. "target"] = nil
 end
 
+-- Combo pips in a pack of same-named mobs: they follow the player's own points (UnitPower, like
+-- Blizzard's bar), only on the target's plate, even when the legacy per-plate read is stale.
+do
+	local saved = W.units.target
+	local function pips(token)
+		local f = W.plates[token].PandiaSlots and W.plates[token].PandiaSlots.pips
+		if not (f and f.on and f.region._shown) then
+			return nil
+		end
+		local lit = 0
+		for _, d in ipairs({ f.region:GetChildren() }) do
+			if d._active and d._drawn then
+				lit = lit + 1
+			end
+		end
+		return lit
+	end
+	for i = 1, 3 do
+		run("add scarab " .. i, W.AddPlate, "nameplate" .. i, { guid = "Creature-S" .. i, name = "Scarab", hostile = true, cp = 1 })
+	end
+	W.units.target = W.units.nameplate2
+	run("target scarab 2", W.Fire, "PLAYER_TARGET_CHANGED")
+	W.comboPoints = 1
+	run("first point", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+	check("one pip on the target", pips("nameplate2") == 1, pips("nameplate2"))
+	for n = 2, 4 do
+		W.comboPoints = n
+		run("point " .. n, W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+	end
+	check("pips follow the player's points", pips("nameplate2") == 4, pips("nameplate2"))
+	check("no pips on other scarabs", pips("nameplate1") == nil and pips("nameplate3") == nil)
+	-- Plate hidden and shown again (out of sight): pips redraw while visible.
+	run("scarab 2 leaves", W.RemovePlate, "nameplate2")
+	W.units.target = { guid = "Creature-S2", name = "Scarab", hostile = true, cp = 1 }
+	run("scarab 2 returns", W.AddPlate, "nameplate2", W.units.target)
+	run("ticks after return", W.Frames, 20, 0.05)
+	check("pips drawn after the plate returns", pips("nameplate2") == 4, pips("nameplate2"))
+	W.comboPoints = 0
+	run("finisher", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+	check("pips hide at 0", pips("nameplate2") == nil, pips("nameplate2"))
+	for i = 1, 3 do
+		run("remove scarab " .. i, W.RemovePlate, "nameplate" .. i)
+	end
+	W.units.target = saved
+end
+
 -- Toast rows of mobs out of sight: gone when their quest completes, or after 15s, even while
 -- another quest mob stays visible.
 local function toastShows(name)

@@ -105,9 +105,9 @@ local function InCatForm()
 	return ok and not Secret(formID) and formID == CAT_FORM
 end
 
-local function PlainCP(unit)
-	local ok, pts = pcall(GetComboPoints, "player", unit)
-	if not ok or pts == nil then
+-- A combo point count as a plain number 0..MAX_CP, or nil when it can't be read.
+local function ReadablePoints(pts)
+	if pts == nil then
 		return nil
 	end
 	if not Secret(pts) and type(pts) == "number" then
@@ -127,6 +127,27 @@ local function PlainCP(unit)
 		end
 	end
 	return nil
+end
+
+local CP_POWER = (Enum and Enum.PowerType and Enum.PowerType.ComboPoints) or 4
+
+-- The player's combo points, read the way Blizzard's own combo bar does (UnitPower on the
+-- player). Reading GetComboPoints("player", "nameplateN") per plate left a pack of same-named
+-- mobs showing 1 pip while the player bar showed 4. It is only a fallback, against the target.
+local function PlayerCP()
+	local ok, pts = pcall(UnitPower, "player", CP_POWER)
+	local cp = ok and ReadablePoints(pts) or nil
+	if cp == nil then
+		local okLegacy, legacy = pcall(GetComboPoints, "player", "target")
+		cp = okLegacy and ReadablePoints(legacy) or nil
+	end
+	return cp
+end
+
+-- Plate of the player's target. A frame reference, so it is never a secret value.
+local function TargetPlate()
+	local ok, plate = pcall(C_NamePlate.GetNamePlateForUnit, "target")
+	return ok and plate or nil
 end
 
 local function MakePip(parent)
@@ -151,6 +172,10 @@ local function Overlay(plate)
 	f.name:SetJustifyH("RIGHT")
 	if SHOW_CP_CLASS then
 		f.cps = CreateFrame("Frame", nil, f)
+		-- Shown again (also by the plate): repaint the pips, which may have changed while hidden.
+		f.cps:SetScript("OnShow", function()
+			f._cp = nil
+		end)
 		f.dots = {}
 		for i = 1, MAX_CP do
 			f.dots[i] = MakePip(f.cps)
@@ -191,6 +216,9 @@ local function BeginPass()
 	pass.cpsScale = CPScale()
 	pass.hideAtZero = DB.cps.hideAtZero and true or false
 	pass.catForm = pass.cpsOn and not pass.hideAtZero and InCatForm() or false
+	-- Combo points belong to the player and show on the target's plate only.
+	pass.cp = pass.cpsOn and PlayerCP() or nil
+	pass.targetPlate = pass.cp ~= nil and TargetPlate() or nil
 end
 
 -- The slot layout keeps the overlay clear of the cast bar, so one level always works.
@@ -318,12 +346,13 @@ local function PaintCps(f, unit, plate)
 	if not f.cps then
 		return false
 	end
-	local cp = pass.cpsOn and PlainCP(unit) or nil
+	local cp = plate == pass.targetPlate and pass.cp or nil
 	-- Points > 0 always; empty pips only in cat form when hideAtZero is off.
 	local showCps = cp ~= nil and (cp > 0 or pass.catForm)
 	if not showCps then
 		Kit.ClearSlot(plate, "pips")
 		SetShownCached(f.cps, "_cpShown", f, false)
+		f._cp = nil
 		return false
 	end
 	local pos = pass.cpsPos
@@ -338,14 +367,24 @@ local function PaintCps(f, unit, plate)
 		f._cpScale = pass.cpsScale
 		f.cps:SetScale(pass.cpsScale)
 	end
-	if f._cp ~= cp then
-		f._cp = cp
-		for i = 1, MAX_CP do
-			f.dots[i]:SetActiveNoAnimation(cp >= i)
-		end
-	end
 	SetShownCached(f.cps, "_cpShown", f, true)
 	return true
+end
+
+-- Light the pips once they are visible: the templates set a pip through an animation, and an
+-- animation started while its frame is hidden does not draw. Each pip goes to the opposite
+-- state first so a stale "already active" flag in the template can't skip the update.
+local function ApplyPips(f)
+	local cp = pass.cp
+	if f._cp == cp or not cp then
+		return
+	end
+	f._cp = cp
+	for i = 1, MAX_CP do
+		local on = cp >= i
+		f.dots[i]:SetActiveNoAnimation(not on)
+		f.dots[i]:SetActiveNoAnimation(on)
+	end
 end
 
 local function Paint(unit, plate)
@@ -362,6 +401,9 @@ local function Paint(unit, plate)
 	local cpsShown = PaintCps(f, unit, plate)
 	Kit.LayoutSlots(plate)
 	SetShownCached(f, "_shown", f, nameShown or cpsShown)
+	if cpsShown then
+		ApplyPips(f)
+	end
 end
 
 local function Active()
@@ -382,6 +424,7 @@ local function HideOverlay(plate)
 		Kit.ClearSlot(plate, "target")
 		Kit.ClearSlot(plate, "pips")
 		SetShownCached(f, "_shown", f, false)
+		f._cp = nil
 	end
 end
 
