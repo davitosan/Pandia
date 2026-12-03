@@ -367,11 +367,21 @@ local function PaintName(f, unit, plate)
 	return true
 end
 
+-- Is this plate the player's target? Either check is enough: the plate lookup did not match
+-- in game on Forever, so a readable UnitIsUnit on the nameplate token also counts.
+local function IsTargetPlate(unit, plate)
+	if plate == pass.targetPlate then
+		return true
+	end
+	local ok, same = pcall(UnitIsUnit, unit, "target")
+	return ok and not Secret(same) and same == true
+end
+
 local function PaintCps(f, unit, plate)
 	if not f.cps then
 		return false
 	end
-	local cp = plate == pass.targetPlate and pass.cp or nil
+	local cp = pass.cp ~= nil and IsTargetPlate(unit, plate) and pass.cp or nil
 	-- Points > 0 always; empty pips only in cat form when hideAtZero is off.
 	local showCps = cp ~= nil and (cp > 0 or pass.catForm)
 	if not showCps then
