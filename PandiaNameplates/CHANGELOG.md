@@ -1,9 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.0.7
 
 - Combo pips under the target's nameplate keep up with your combo points in dungeons again: they no longer freeze at their pre-combat count (often 1)
-
 - Target names under nameplates are class-colored again in dungeons and raids: when the game hides the class of a mob's target, the name is matched to your party or raid member instead
 
 ## 1.0.6
