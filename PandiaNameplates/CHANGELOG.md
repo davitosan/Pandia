@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.8
 
 - Target names under nameplates really are class-colored in dungeons now (1.0.7 still showed them white). Inside instances a mob's pet or NPC target can show its own class color instead of white, since the game no longer tells addons whether it is a player there
 

@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.8
+
+- No changes in this addon; version matches the other Pandia addons
+
 ## 1.0.7
 
 - No changes in this addon; version matches the other Pandia addons
