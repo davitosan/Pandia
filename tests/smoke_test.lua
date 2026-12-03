@@ -150,8 +150,9 @@ for i = 1, 10 do
 end
 run("ticks with no plates", W.Frames, 20, 0.05)
 
--- ToT class colors in a dungeon party: Forever returns the class and "is player" of
--- "nameplateNtarget" as secrets there, so the name must resolve through the party token.
+-- ToT class colors in a dungeon party. Forever returns the class and "is player" of
+-- "nameplateNtarget" as secrets there and refuses UnitIsUnit against party tokens, so the
+-- secret class has to go straight through C_ClassColor into SetTextColor.
 local function totColor(token)
 	local slot = W.plates[token].PandiaSlots and W.plates[token].PandiaSlots.target
 	return slot and slot.on and slot.region._color
@@ -161,29 +162,32 @@ local function sameRGB(got, want)
 end
 local paladin = { guid = "Player-1-P", name = "Quillex", player = true, class = "PALADIN" }
 W.units.party1 = paladin
+W.restrictedCompare = true
 for i = 1, 3 do
 	run("add dungeon mob " .. i, W.AddPlate, "nameplate" .. i, { guid = "Creature-D" .. i, name = "Sandfury " .. i, hostile = true })
 end
-W.units.nameplate1target = { guid = "Player-1-P", name = "Quillex", secretPlayer = true, secretClass = true }
-W.units.nameplate2target = { guid = "Player-1-X", name = "Stranger", secretPlayer = true, secretClass = true }
+W.units.nameplate1target = { guid = "Player-1-P", name = "Quillex", player = true, class = "PALADIN", secretPlayer = true, secretClass = true }
+W.units.nameplate2target = { guid = "Player-1-X", name = "Stranger", player = true, class = "MAGE", secretPlayer = true, secretClass = true }
 W.units.nameplate3target = { guid = "Pet-2", name = "Wolfie", secretPlayer = true, secretClass = true }
 run("UNIT_TARGET party ToT", W.Fire, "UNIT_TARGET", "nameplate1")
 run("dungeon ticks", W.Frames, 20, 0.05)
-check("secret party ToT gets class color", sameRGB(totColor("nameplate1"), W.CLASS_RGB.PALADIN), totColor("nameplate1") and table.concat(totColor("nameplate1"), ","))
-check("secret non-group ToT stays white", sameRGB(totColor("nameplate2"), { 1, 1, 1 }))
-check("secret pet ToT stays white", sameRGB(totColor("nameplate3"), { 1, 1, 1 }))
--- Raid: party tokens are empty, the raid token resolves it.
-W.units.party1 = nil
-W.inRaid, W.numGroupMembers = true, 5
-W.units.raid4 = paladin
-W.plates.nameplate1.PandiaSlots.target.region._color = nil
-run("raid ticks", W.Frames, 20, 0.05)
-check("secret raid ToT gets class color", sameRGB(totColor("nameplate1"), W.CLASS_RGB.PALADIN))
-W.inRaid, W.numGroupMembers, W.units.raid4 = false, 0, nil
--- Readable ToT (open world) still colors directly.
+local c1 = totColor("nameplate1")
+check("secret party ToT gets class color", sameRGB(c1, W.CLASS_RGB.PALADIN), c1 and table.concat(c1, ","))
+check("secret class color passed as secret", W.plates.nameplate1.PandiaSlots.target.region._colorSecret)
+check("secret non-group player ToT gets class color", sameRGB(totColor("nameplate2"), W.CLASS_RGB.MAGE))
+check("secret ToT without a class stays white", sameRGB(totColor("nameplate3"), { 1, 1, 1 }))
+-- Target change: the name recolors on UNIT_TARGET without waiting for the safety tick.
+W.units.nameplate1target = W.units.nameplate2target
+run("UNIT_TARGET switch", W.Fire, "UNIT_TARGET", "nameplate1")
+check("recolor on target switch", sameRGB(totColor("nameplate1"), W.CLASS_RGB.MAGE))
+W.restrictedCompare = nil
+-- Readable ToT (open world): players colored, NPCs / pets white.
 W.units.nameplate1target = { guid = "Player-1-M", name = "Hero", player = true, class = "MAGE" }
+W.units.nameplate2target = { guid = "Creature-N", name = "Guard", class = "WARRIOR" }
 run("open world ticks", W.Frames, 20, 0.05)
 check("readable ToT colored directly", sameRGB(totColor("nameplate1"), W.CLASS_RGB.MAGE))
+check("readable NPC ToT stays white", sameRGB(totColor("nameplate2"), { 1, 1, 1 }))
+W.units.party1 = nil
 for i = 1, 3 do
 	run("remove dungeon mob " .. i, W.RemovePlate, "nameplate" .. i)
 	W.units["nameplate" .. i .. "target"] = nil

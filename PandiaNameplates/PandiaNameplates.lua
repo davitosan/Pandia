@@ -242,37 +242,49 @@ local function GroupClass(tot)
 	return nil
 end
 
+-- One protected call for the whole chain: in instances class is a secret, and so are the
+-- color and its RGB. C_ClassColor and SetTextColor take secrets; Lua must not test them.
+local function ClassRGB(class)
+	return C_ClassColor.GetClassColor(class):GetRGB()
+end
+
 local function SetClassColor(fs, class)
 	if not C_ClassColor then
 		return false
 	end
-	local okColor, c = pcall(C_ClassColor.GetClassColor, class)
-	if not okColor or not c then
-		return false
-	end
-	local okRGB, r, g, b = pcall(c.GetRGB, c)
-	if not okRGB then
+	local ok, r, g, b = pcall(ClassRGB, class)
+	if not ok then
 		return false
 	end
 	return (pcall(fs.SetTextColor, fs, r, g, b))
 end
 
 -- Colors fs by the ToT's class when it is a player. Returns false to leave it white.
+-- Open world: everything is readable, so NPC / pet ToTs stay white. In dungeons and raids
+-- Forever makes the class and "is player" of "nameplateNtarget" secret, and comparing it with
+-- party tokens (UnitIsUnit) is refused, so the secret class is passed straight to
+-- C_ClassColor. There a pet or NPC ToT shows its own class color instead of white.
 local function ApplyClassColor(fs, tot)
 	local okPlayer, isPlayer = pcall(UnitIsPlayer, tot)
 	local playerKnown = okPlayer and not Secret(isPlayer)
 	if playerKnown and not isPlayer then
 		return false -- NPC / pet
 	end
-	local class = playerKnown and PlainClass(tot) or nil
-	if not class then
-		-- Secret on the compound token: resolve through the group member it points at.
-		class = GroupClass(tot)
+	local okClass, _, class = pcall(UnitClass, tot)
+	if not okClass then
+		return false
 	end
-	if class then
-		return SetClassColor(fs, class)
+	if Secret(class) then
+		local groupClass = GroupClass(tot)
+		return SetClassColor(fs, groupClass or class)
 	end
-	return false
+	if class == nil then
+		return false
+	end
+	if not playerKnown then
+		class = GroupClass(tot) or class
+	end
+	return SetClassColor(fs, class)
 end
 
 local function PaintName(f, unit, plate)
