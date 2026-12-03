@@ -1,4 +1,4 @@
--- Nameplate ToT names + Forever combo pips (Blizzard combo bar art).
+-- Nameplate ToT names + Forever combo pips (Blizzard class templates).
 -- Event-driven: one overlay per nameplate frame, repainted on events plus a slow safety tick.
 -- Each overlay remembers what it last applied, so a repaint only touches what changed.
 
@@ -7,13 +7,15 @@ local Kit = PandiaKit.PandiaNameplates
 local MAX_CP = 5
 local _, PLAYER_CLASS = UnitClass("player")
 local SHOW_CP_CLASS = PLAYER_CLASS == "ROGUE" or PLAYER_CLASS == "DRUID"
--- Pip art from Blizzard's combo point bars, drawn as plain textures. The templates switch
--- through animations, which on nameplates left only the first pip lit.
-local CP_ATLAS = PLAYER_CLASS == "DRUID" and {
-	shadow = "UF-DruidCP-BG-Shadow", off = "UF-DruidCP-BG-Dis", on = "UF-DruidCP-BG-Active", icon = "UF-DruidCP-Icon",
-} or {
-	shadow = "uf-roguecp-bg-shadow", off = "uf-roguecp-bg-dis", on = "uf-roguecp-bg", icon = "uf-roguecp-icon-red",
-}
+local CP_TEMPLATE = PLAYER_CLASS == "DRUID" and "DruidComboPointTemplate" or "RogueComboPointTemplate"
+-- Template textures for an empty and a lit pip. The pips are lit by setting these alphas, not
+-- with the template's SetActive animations: on nameplates those left only the first pip lit.
+local PIP_OFF, PIP_ON
+if PLAYER_CLASS == "DRUID" then
+	PIP_OFF, PIP_ON = { "BG_Inactive" }, { "BG_Active", "Point_Icon" }
+else
+	PIP_OFF, PIP_ON = { "BGInactive" }, { "BGActive", "IconUncharged" }
+end
 local DB
 local CAT_FORM = 1
 -- Safety repaint for anything events miss (secret-value cases, mark icons from other addons).
@@ -156,30 +158,32 @@ local function TargetPlate()
 	return ok and plate or nil
 end
 
-local function PipTexture(d, layer, sublevel, atlas)
-	local t = d:CreateTexture(nil, layer, nil, sublevel)
-	t:SetAtlas(atlas, true)
-	t:SetPoint("CENTER")
-	return t
-end
-
--- One pip: shadow + empty frame, with the lit frame and icon shown on top while active.
-local function MakePip(parent)
-	local d = CreateFrame("Frame", nil, parent)
-	d:SetSize(20, 20)
-	PipTexture(d, "BACKGROUND", 0, CP_ATLAS.shadow)
-	d.off = PipTexture(d, "BACKGROUND", 1, CP_ATLAS.off)
-	d.on = PipTexture(d, "BACKGROUND", 2, CP_ATLAS.on)
-	d.icon = PipTexture(d, "ARTWORK", 0, CP_ATLAS.icon)
-	d.on:Hide()
-	d.icon:Hide()
-	return d
+local function SetAlphas(d, keys, alpha)
+	for i = 1, #keys do
+		local t = d[keys[i]]
+		if t then
+			t:SetAlpha(alpha)
+		end
+	end
 end
 
 local function SetPipLit(d, lit)
-	d.off:SetShown(not lit)
-	d.on:SetShown(lit)
-	d.icon:SetShown(lit)
+	if d._direct then
+		SetAlphas(d, PIP_OFF, lit and 0 or 1)
+		SetAlphas(d, PIP_ON, lit and 1 or 0)
+	else
+		d:SetActiveNoAnimation(lit)
+	end
+end
+
+-- Setup() stops the template's animations and clears its effect textures, so the alphas set
+-- here stick. A client whose template lacks these textures falls back to SetActiveNoAnimation.
+local function MakePip(parent)
+	local d = CreateFrame("Frame", nil, parent, CP_TEMPLATE)
+	d:Setup()
+	d._direct = d[PIP_OFF[1]] ~= nil and d[PIP_ON[1]] ~= nil
+	SetPipLit(d, false)
+	return d
 end
 
 -- One overlay per nameplate frame. Blizzard recycles plate frames, so this stays bounded,

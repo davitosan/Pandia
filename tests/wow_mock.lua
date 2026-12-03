@@ -252,9 +252,19 @@ function Frame:AddMessage(text, r, g, b)
 	self._messages[#self._messages + 1] = text
 end
 
+-- Textures of Blizzard's combo point templates that the addons set directly.
+local TEMPLATE_TEXTURES = {
+	DruidComboPointTemplate = { "BG_Inactive", "BG_Active", "Point_Icon" },
+	RogueComboPointTemplate = { "BGInactive", "BGActive", "IconUncharged" },
+}
 function CreateFrame(kind, name, parent, template)
 	count("CreateFrame")
-	return NewRegion(kind, name, parent)
+	local f = NewRegion(kind, name, parent)
+	for _, key in ipairs(TEMPLATE_TEXTURES[template] or {}) do
+		f[key] = NewRegion("Texture", nil, f)
+		f[key]._alpha = 1
+	end
+	return f
 end
 
 UIParent = NewRegion("Frame", "UIParent")

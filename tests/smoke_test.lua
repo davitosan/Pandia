@@ -200,7 +200,8 @@ do
 		end
 		local lit = 0
 		for _, d in ipairs({ f.region:GetChildren() }) do
-			if d.icon and d.icon._shown and d.on._shown and not d.off._shown then
+			-- Mock player is a rogue: RogueComboPointTemplate textures.
+			if d.IconUncharged._alpha == 1 and d.BGActive._alpha == 1 and d.BGInactive._alpha == 0 then
 				lit = lit + 1
 			end
 		end
