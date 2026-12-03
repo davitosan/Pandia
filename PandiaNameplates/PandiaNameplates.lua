@@ -202,6 +202,79 @@ local function SetOverlayLevel(f, plate, uf)
 	end
 end
 
+-- Group tokens to match a ToT against. In instances Forever can return the class (and
+-- "is player") of a compound token such as "nameplate3target" as a secret value, while the
+-- same player's own party/raid token stays readable.
+local PARTY_TOKENS = { "player", "party1", "party2", "party3", "party4" }
+local RAID_TOKENS = {}
+for i = 1, 40 do
+	RAID_TOKENS[i] = "raid" .. i
+end
+
+local function PlainClass(unit)
+	local ok, _, class = pcall(UnitClass, unit)
+	if ok and class ~= nil and not Secret(class) then
+		return class
+	end
+	return nil
+end
+
+-- Class of the group member the ToT token points at, or nil.
+local function GroupClass(tot)
+	local list, n = PARTY_TOKENS, #PARTY_TOKENS
+	local okRaid, inRaid = pcall(IsInRaid)
+	if okRaid and inRaid and not Secret(inRaid) then
+		list = RAID_TOKENS
+		local okNum, num = pcall(GetNumGroupMembers)
+		n = (okNum and type(num) == "number" and not Secret(num)) and math.min(num, 40) or 40
+	end
+	for i = 1, n do
+		local token = list[i]
+		local ok, same = pcall(UnitIsUnit, tot, token)
+		if ok and same and not Secret(same) then
+			local okP, isPlayer = pcall(UnitIsPlayer, token)
+			if okP and isPlayer and not Secret(isPlayer) then
+				return PlainClass(token)
+			end
+			return nil
+		end
+	end
+	return nil
+end
+
+local function SetClassColor(fs, class)
+	if not C_ClassColor then
+		return false
+	end
+	local okColor, c = pcall(C_ClassColor.GetClassColor, class)
+	if not okColor or not c then
+		return false
+	end
+	local okRGB, r, g, b = pcall(c.GetRGB, c)
+	if not okRGB then
+		return false
+	end
+	return (pcall(fs.SetTextColor, fs, r, g, b))
+end
+
+-- Colors fs by the ToT's class when it is a player. Returns false to leave it white.
+local function ApplyClassColor(fs, tot)
+	local okPlayer, isPlayer = pcall(UnitIsPlayer, tot)
+	local playerKnown = okPlayer and not Secret(isPlayer)
+	if playerKnown and not isPlayer then
+		return false -- NPC / pet
+	end
+	local class = playerKnown and PlainClass(tot) or nil
+	if not class then
+		-- Secret on the compound token: resolve through the group member it points at.
+		class = GroupClass(tot)
+	end
+	if class then
+		return SetClassColor(fs, class)
+	end
+	return false
+end
+
 local function PaintName(f, unit, plate)
 	if not pass.nameOn then
 		Kit.ClearSlot(plate, "target")
@@ -234,17 +307,7 @@ local function PaintName(f, unit, plate)
 	end
 	Kit.SetSlot(plate, "target", f.name, pass.namePos, width, 12 * pass.nameScale)
 	-- Class color only for player ToTs. Pets / NPCs / unknown class stay white.
-	local c
-	local okPlayer, isPlayer = pcall(UnitIsPlayer, tot)
-	if okPlayer and not Secret(isPlayer) and isPlayer then
-		local okClass, _, class = pcall(UnitClass, tot)
-		if okClass and not Secret(class) and class and C_ClassColor then
-			c = C_ClassColor.GetClassColor(class)
-		end
-	end
-	if c then
-		f.name:SetTextColor(c:GetRGB())
-	else
+	if not ApplyClassColor(f.name, tot) then
 		f.name:SetTextColor(1, 1, 1)
 	end
 	SetShownCached(f.name, "_nameShown", f, true)

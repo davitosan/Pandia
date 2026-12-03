@@ -21,11 +21,11 @@ read_globals = {
 	"C_QuestLog", "C_Timer", "C_TooltipInfo", "C_XMLUtil", "ChatFontNormal", "ChatFrame_IsCombatLog",
 	"ChatFrame2", "ChatFrameMenuButton", "ChatFrameUtil", "ChatTypeInfo", "ColorPickerFrame", "CreateFrame",
 	"Enum", "FCF_SetChatWindowFontSize", "GameTooltip", "GetChatTimestampFormat", "GetComboPoints",
-	"GetCursorPosition", "GetLocale", "GetRaidTargetIndex", "GetShapeshiftFormID", "GetTime",
+	"GetCursorPosition", "GetLocale", "GetNumGroupMembers", "GetRaidTargetIndex", "GetShapeshiftFormID", "GetTime",
 	"InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "LibStub", "Minimap", "Mixin",
 	"NUM_CHAT_WINDOWS", "NamePlateConstants", "NamePlateSetupOptions", "OpacitySliderFrame", "PlaySound", "SOUNDKIT", "STANDARD_TEXT_FONT",
 	"SetPortraitTexture", "SetRaidTargetIconTexture", "Settings", "TimeUtil", "TooltipDataProcessor",
 	"UIParent", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitExists",
-	"UnitFullName", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsPlayer", "UnitIsTapDenied",
+	"UnitFullName", "UnitGUID", "UnitIsDead", "UnitIsDeadOrGhost", "UnitIsPlayer", "UnitIsTapDenied", "UnitIsUnit",
 	"UnitIsVisible", "UnitName", "geterrorhandler", "hooksecurefunc", "time", "wipe",
 }
