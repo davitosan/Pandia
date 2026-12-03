@@ -189,6 +189,42 @@ for i = 1, 3 do
 	W.units["nameplate" .. i .. "target"] = nil
 end
 
+-- Combo pips keep updating in combat even when the target name raises a secret-value error
+-- (it used to stop the paint before the pips, freezing them at the old count).
+do
+	local function lit()
+		local f = W.plates.nameplate1.PandiaSlots and W.plates.nameplate1.PandiaSlots.pips
+		if not (f and f.on and f.region._shown) then
+			return nil
+		end
+		local n = 0
+		for _, d in ipairs({ f.region:GetChildren() }) do
+			if d._active then
+				n = n + 1
+			end
+		end
+		return n
+	end
+	run("add scarab", W.AddPlate, "nameplate1", { guid = "Creature-S1", name = "Scarab", hostile = true, cp = 1 })
+	W.units.nameplate1target = { guid = "Player-1-D", name = "Dave", player = true, class = "DRUID" }
+	run("first point", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+	check("one pip", lit() == 1, lit())
+	local kit = PandiaKit.PandiaNameplates
+	local realSetSlot = kit.SetSlot
+	kit.SetSlot = function(plate, key, ...)
+		if key == "target" then
+			error("attempt to perform boolean test on a secret value")
+		end
+		return realSetSlot(plate, key, ...)
+	end
+	W.units.nameplate1.cp = 3
+	run("points with a secret ToT", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+	check("pips update past a secret target name", lit() == 3, lit())
+	kit.SetSlot = realSetSlot
+	W.units.nameplate1target = nil
+	run("remove scarab", W.RemovePlate, "nameplate1")
+end
+
 -- Toast rows of mobs out of sight: gone when their quest completes, or after 15s, even while
 -- another quest mob stays visible.
 local function toastShows(name)

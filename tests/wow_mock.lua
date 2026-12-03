@@ -55,6 +55,10 @@ local function NewRegion(kind, name, parent)
 		_h = 20,
 	}, FrameMT)
 	allFrames[#allFrames + 1] = f
+	if parent then
+		parent._children = parent._children or {}
+		parent._children[#parent._children + 1] = f
+	end
 	if name then
 		_G[name] = f
 	end
@@ -112,6 +116,9 @@ function Frame:IsShown()
 end
 function Frame:IsVisible()
 	return self._shown
+end
+function Frame:GetChildren()
+	return unpack(self._children or {})
 end
 function Frame:GetParent()
 	return self._parent
@@ -231,8 +238,9 @@ function Frame:SetScale(s)
 	count("SetScale")
 	self._scale = s
 end
-function Frame:SetActiveNoAnimation()
+function Frame:SetActiveNoAnimation(active)
 	count("SetActiveNoAnimation")
+	self._active = active
 end
 function Frame:CreateFontString(name)
 	return NewRegion("FontString", name, self)
