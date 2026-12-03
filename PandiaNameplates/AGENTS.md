@@ -30,6 +30,8 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 - Positions: never anchor elements directly. Register them with `Kit.SetSlot` and call `Kit.LayoutSlots` (shared with Quest Markers); it stacks them past Blizzard's elements, including the cast bar.
 - Cross-addon: `plate.PandiaSlots` is shared with Quest Markers. Slot keys: `target`, `pips` (here), `progress` (there).
 
+- `Paint` runs `PaintName` and `PaintCps` in separate `Kit.SafeCall`s. In combat the ToT name path can raise a secret-value error (silenced by `SafeCall`); in one call that skipped the pips and froze them. Test `Secret(x)` before any truthiness test or comparison of a possibly secret value (`not Secret(v) and v`, never `v and not Secret(v)`).
+
 ## Do not
 
 - Parent overlays to `UIParent` or raise strata above unrelated UI.

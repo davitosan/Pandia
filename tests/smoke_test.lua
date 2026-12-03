@@ -220,6 +220,23 @@ do
 		run("point " .. n, W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
 	end
 	check("pips follow the player's points", pips("nameplate2") == 4, pips("nameplate2"))
+	-- In combat the target name can hit a secret-value error; the pips must still update.
+	W.units.nameplate2target = { guid = "Player-1-D", name = "Dave", player = true, class = "DRUID" }
+	local kit = PandiaKit.PandiaNameplates
+	local realSetSlot = kit.SetSlot
+	kit.SetSlot = function(plate, key, ...)
+		if key == "target" then
+			error("attempt to perform boolean test on a secret value")
+		end
+		return realSetSlot(plate, key, ...)
+	end
+	W.comboPoints = 2
+	run("point spent with a secret ToT", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
+	check("pips update past a secret target name", pips("nameplate2") == 2, pips("nameplate2"))
+	kit.SetSlot = realSetSlot
+	W.units.nameplate2target = nil
+	W.comboPoints = 4
+	run("back to 4", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
 	check("no pips on other scarabs", pips("nameplate1") == nil and pips("nameplate3") == nil)
 	-- Plate hidden and shown again (out of sight): pips come back with the right count.
 	run("scarab 2 leaves", W.RemovePlate, "nameplate2")

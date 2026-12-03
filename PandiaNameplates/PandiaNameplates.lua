@@ -267,7 +267,7 @@ end
 
 local function PlainClass(unit)
 	local ok, _, class = pcall(UnitClass, unit)
-	if ok and class ~= nil and not Secret(class) then
+	if ok and not Secret(class) and class ~= nil then
 		return class
 	end
 	return nil
@@ -277,7 +277,7 @@ end
 local function GroupClass(tot)
 	local list, n = PARTY_TOKENS, #PARTY_TOKENS
 	local okRaid, inRaid = pcall(IsInRaid)
-	if okRaid and inRaid and not Secret(inRaid) then
+	if okRaid and not Secret(inRaid) and inRaid then
 		list = RAID_TOKENS
 		local okNum, num = pcall(GetNumGroupMembers)
 		n = (okNum and type(num) == "number" and not Secret(num)) and math.min(num, 40) or 40
@@ -285,9 +285,9 @@ local function GroupClass(tot)
 	for i = 1, n do
 		local token = list[i]
 		local ok, same = pcall(UnitIsUnit, tot, token)
-		if ok and same and not Secret(same) then
+		if ok and not Secret(same) and same then
 			local okP, isPlayer = pcall(UnitIsPlayer, token)
-			if okP and isPlayer and not Secret(isPlayer) then
+			if okP and not Secret(isPlayer) and isPlayer then
 				return PlainClass(token)
 			end
 			return nil
@@ -338,12 +338,12 @@ local function PaintName(f, unit, plate)
 	local tot = TOT_TOKEN[unit]
 	-- Avoid comparing unit names (can be secret on Forever); SetText accepts them.
 	local okName, name, second = pcall(UnitFullName, tot)
-	if not okName or name == nil then
+	if not okName or (not Secret(name) and name == nil) then
 		Kit.ClearSlot(plate, "target")
 		SetShownCached(f.name, "_nameShown", f, false)
 		return false
 	end
-	if second ~= nil then
+	if Secret(second) or second ~= nil then
 		local okJoin, joined = pcall(Join, name, second)
 		if okJoin then
 			name = joined
@@ -446,8 +446,11 @@ local function Paint(unit, plate)
 		f:SetFrameStrata(strata)
 	end
 	SetOverlayLevel(f, plate, uf)
-	local nameShown = PaintName(f, unit, plate)
-	local cpsShown = PaintCps(f, unit, plate)
+	-- Separate calls: a secret-value error in the target name (common in combat) must not
+	-- stop the pips, which then froze at their pre-combat count.
+	local okName, nameShown = Kit.SafeCall(PaintName, f, unit, plate)
+	local okCps, cpsShown = Kit.SafeCall(PaintCps, f, unit, plate)
+	nameShown, cpsShown = okName and nameShown, okCps and cpsShown
 	Kit.LayoutSlots(plate)
 	SetShownCached(f, "_shown", f, nameShown or cpsShown)
 	if cpsShown then
