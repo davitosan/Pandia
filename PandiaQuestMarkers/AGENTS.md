@@ -8,9 +8,11 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 
 ## Key files
 
-- `PandiaQuestMarkers.toc` — load `Locales.lua`, then `ToastLogic.lua`, then `QuestLogic.lua`, then `PandiaQuestMarkers.lua`
+- `PandiaQuestMarkers.toc` — load `Locales.lua`, then `ToastLogic.lua`, `QuestLogic.lua`, `CustomLogic.lua`, then `PandiaQuestMarkers.lua`, `Toast.lua`, `Options.lua`, `CustomNpcs.lua`
 - `ToastLogic.lua` — pure layout, sticky, and icon-reservation helpers (`PandiaQuestMarkersToastLogic`); no WoW API; covered by `../tests/toast_logic_test.lua`
 - `QuestLogic.lua` — pure tooltip work state + hostile/friendly/tap-denied mark decision (`PandiaQuestMarkersQuestLogic`); covered by `../tests/quest_logic_test.lua`
+- `CustomLogic.lua` — pure custom-NPC helpers (`PandiaQuestMarkersCustomLogic`): NPC ID from GUID, typed ID / Wowhead link parsing, list add/sort, folding a tracked NPC into a decision; covered by `../tests/custom_npcs_test.lua`
+- `CustomNpcs.lua` — custom NPC add/remove, unit right-click menu entry (`Menu.ModifyMenu`), "Custom NPCs" options subpage
 - `PandiaQuestMarkers.lua` — marking state, quest decisions, plate icons, scanning, events (exports helpers on `ns`)
 - `Toast.lua` — click-to-mark toast (secure rows, shells)
 - `Options.lua` — settings canvas
@@ -27,6 +29,14 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - World objects: `TooltipDataProcessor` post-call, plus `GetWorldCursor` on mouseover and the 0.4s scan. Do not poll the cursor from `OnUpdate`. Wrap handlers in `pcall`.
 - No `COMBAT_LOG_EVENT_UNFILTERED` — free icons via dead unit / nameplate removed.
 - Plate progress (`plate.PandiaQuestProgress`): own frame on the nameplate with every open count on the mob side by side, each with an inline sword (kill) or bag (collect) icon, placed by the shared slot layout (`Kit.SetSlot` / `Kit.LayoutSlots`, key `progress`). Do not write into Blizzard's name text: it cuts at the bar's width. The kind comes from `C_QuestLog.GetQuestObjectives`; no icon when the objective cannot be matched.
+
+## Custom NPCs
+
+- `DB.customNpcs[npcID] = { name, enabled }`, account-wide. Matched by NPC ID (GUID field 6, `Creature`/`Vehicle` only), never by name.
+- `ComputeDecision` checks the list before giving up on "not related": a tracked NPC is `ok` (reason `custom`) whatever its quest state, keeping questID/progress when it also has a quest. **Skip mobs tagged by others** still applies. Everything after the decision (icons, 8-icon cap, sound, toast, death release) is the quest path unchanged.
+- Inside instances the GUID is secret (`UnitGUIDSafe` → nil), so custom NPCs are not matched there. A name fallback cannot work either: names are secret too, and marks/toast rows are keyed by guid.
+- List changes call `InvalidateDecisions()` and rescan, so removed NPCs drop their marks on the next pass.
+- Add points: unit menu (`MENU_UNIT_TARGET`, `MENU_UNIT_FOCUS`, `MENU_UNIT_BOSS`; no entry for players or secret guids), options "Add current target", typed ID or Wowhead `npc=` link. No slash command.
 
 ## Performance rules
 

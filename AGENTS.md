@@ -83,6 +83,7 @@ Offline, no WoW client. CI job **tests / toast-logic** runs:
 
 - `lua tests/toast_logic_test.lua` — toast width, centering, sticky rows, icon reservation
 - `lua tests/quest_logic_test.lua` — tooltip work state and hostile vs friendly mark decision
+- `lua tests/custom_npcs_test.lua` — custom NPC IDs from GUIDs, typed IDs / Wowhead links, list sorting, tracked-NPC decision
 - `lua tests/quest_links_test.lua` — status text placement after quest links (with/without `|r`)
 - `lua tests/plate_slots_test.lua` — nameplate slot layout: every position combination stays clear
 - `lua tests/chat_history_test.lua` — history escape/serialize round trip, V1 blobs, trimming

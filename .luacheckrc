@@ -11,7 +11,7 @@ globals = {
 	"PandiaChat_OnAddonCompartmentClick", "PandiaNameplates_OnAddonCompartmentClick",
 	"PandiaQuestLinks_OnAddonCompartmentClick", "PandiaQuestMarkers_OnAddonCompartmentClick",
 	"PandiaLauncher", "PandiaKit", "PandiaChatHistory", "PandiaChatHistoryCodec",
-	"PandiaQuestLinksLinkLogic", "PandiaQuestMarkersQuestLogic", "PandiaQuestMarkersToastLogic",
+	"PandiaQuestLinksLinkLogic", "PandiaQuestMarkersQuestLogic", "PandiaQuestMarkersToastLogic", "PandiaQuestMarkersCustomLogic",
 	"PandiaChatLocale", "PandiaNameplatesLocale", "PandiaQuestLinksLocale", "PandiaQuestMarkersLocale",
 	-- test stubs
 	"issecretvalue",
@@ -22,7 +22,7 @@ read_globals = {
 	"ChatFrame2", "ChatFrameMenuButton", "ChatFrameUtil", "ChatTypeInfo", "ColorPickerFrame", "CreateFrame",
 	"Enum", "FCF_SetChatWindowFontSize", "GameTooltip", "GetChatTimestampFormat", "GetComboPoints",
 	"GetCursorPosition", "GetLocale", "GetNumGroupMembers", "GetRaidTargetIndex", "GetShapeshiftFormID", "GetTime",
-	"InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "LibStub", "Minimap", "Mixin",
+	"DEFAULT_CHAT_FRAME", "InCombatLockdown", "IsInGroup", "IsInInstance", "IsInRaid", "LibStub", "Menu", "Minimap", "Mixin",
 	"NUM_CHAT_WINDOWS", "NamePlateConstants", "NamePlateSetupOptions", "OpacitySliderFrame", "PlaySound", "SOUNDKIT", "STANDARD_TEXT_FONT",
 	"SetPortraitTexture", "SetRaidTargetIconTexture", "Settings", "TimeUtil", "TooltipDataProcessor",
 	"UIParent", "UnitCanAttack", "UnitCastingInfo", "UnitChannelInfo", "UnitClass", "UnitExists",

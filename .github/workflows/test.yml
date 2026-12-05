@@ -16,6 +16,8 @@ jobs:
         run: lua5.4 tests/toast_logic_test.lua
       - name: Run quest logic tests
         run: lua5.4 tests/quest_logic_test.lua
+      - name: Run custom NPC tests
+        run: lua5.4 tests/custom_npcs_test.lua
       - name: Run quest link tests
         run: lua5.4 tests/quest_links_test.lua
       - name: Run chat history codec tests

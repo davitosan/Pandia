@@ -15,6 +15,7 @@ Offline tests (plain Lua; CI uses `lua5.4`), run from the repo root:
 ```bash
 lua tests/toast_logic_test.lua   # PandiaQuestMarkers/ToastLogic.lua
 lua tests/quest_logic_test.lua   # PandiaQuestMarkers/QuestLogic.lua
+lua tests/custom_npcs_test.lua   # PandiaQuestMarkers/CustomLogic.lua
 lua tests/quest_links_test.lua   # PandiaQuestLinks/LinkLogic.lua
 lua tests/chat_history_test.lua  # PandiaChat/HistoryCodec.lua
 lua tests/plate_slots_test.lua   # PandiaKit.lua nameplate slot layout
@@ -30,8 +31,8 @@ Each test file is a standalone script with a `check(name, got, want)` helper. It
 
 - **The repo root is the WoW `Interface\AddOns` folder.** `.gitignore` ignores everything (`/*`) and whitelists only Pandia paths. A new top-level file or folder must get a `!/...` line in `.gitignore` or it will silently stay untracked. Other folders in the working tree are third-party addons (see Scope in `AGENTS.md`).
 - **`Launcher.lua` and `PandiaKit.lua` are byte-identical in all four addons** (keyed by `...` addon name into `PandiaLauncher[ADDON]` / `PandiaKit[ADDON]`). Change all four copies together; `tools/lint.py` fails otherwise.
-- **Load order is the `.toc` file list.** `Locales.lua` must load before `Launcher.lua` (the launcher reads `_G[ADDON .. "Locale"]`), and `PandiaKit.lua` before the addon's own files. In Quest Markers, `ToastLogic.lua` and `QuestLogic.lua` load before `PandiaQuestMarkers.lua`, then `Toast.lua`, then `Options.lua` (they share the addon namespace `ns` from `...`).
-- **Pure logic goes in WoW-API-free modules** (`PandiaQuestMarkers/ToastLogic.lua`, `QuestLogic.lua`, `PandiaQuestLinks/LinkLogic.lua`, `PandiaChat/HistoryCodec.lua`) exposed as globals so the offline tests can `dofile` them. New testable logic should follow that split.
+- **Load order is the `.toc` file list.** `Locales.lua` must load before `Launcher.lua` (the launcher reads `_G[ADDON .. "Locale"]`), and `PandiaKit.lua` before the addon's own files. In Quest Markers, `ToastLogic.lua`, `QuestLogic.lua` and `CustomLogic.lua` load before `PandiaQuestMarkers.lua`, then `Toast.lua`, `Options.lua`, `CustomNpcs.lua` (they share the addon namespace `ns` from `...`).
+- **Pure logic goes in WoW-API-free modules** (`PandiaQuestMarkers/ToastLogic.lua`, `QuestLogic.lua`, `CustomLogic.lua`, `PandiaQuestLinks/LinkLogic.lua`, `PandiaChat/HistoryCodec.lua`) exposed as globals so the offline tests can `dofile` them. New testable logic should follow that split.
 - **Cross-addon coupling:** Quest Markers and Nameplates share `plate.PandiaSlots` (and `plate.PandiaQuestMark`) through the slot layout in `PandiaKit.lua`.
 - SavedVariables are declared in each `.toc` (`Pandia*DB`; Chat also has per-character `PandiaChatHistoryDB`).
 

@@ -6,6 +6,7 @@ local ADDON, ns = ...
 local L = PandiaQuestMarkersLocale
 local Kit = PandiaKit[ADDON]
 local QuestLogic = PandiaQuestMarkersQuestLogic
+local CustomLogic = PandiaQuestMarkersCustomLogic
 local DB
 
 -- Tokens checked besides nameplates, in priority order.
@@ -135,6 +136,8 @@ local function Defaults()
 			soft = false,
 			object = true,
 		},
+		-- [npcID] = { name = "...", enabled = true }. Account-wide like the rest of the DB.
+		customNpcs = {},
 		toastX = 0,
 		toastY = -120,
 		minimap = PandiaLauncher.PandiaQuestMarkers.Defaults().minimap,
@@ -301,8 +304,25 @@ local function EarlyDecision(reason)
 	return { ok = false, related = false, hostile = false, tapDenied = false, reason = reason, detail = "" }
 end
 
--- Decision table: ok, related, hostile, tapDenied, work, reason, uncertain, detail.
-local function ComputeDecision(unit)
+-- Option default on: ignore mobs tagged by someone outside the group (quest and custom NPCs).
+local function SkipTapDenied(unit)
+	return DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
+end
+
+-- Tracked custom NPC entry for this guid, or nil. Inside instances the guid is secret, so
+-- UnitGUIDSafe already returned nil and nothing is matched.
+local function CustomEntry(guid, unit)
+	local entry = DB and CustomLogic.Tracked(DB.customNpcs, CustomLogic.NpcIdFromGUID(guid))
+	-- Typed in by ID: learn the name the first time the NPC is seen, for the options list.
+	if entry and not entry.name then
+		local ok, name = pcall(UnitName, unit)
+		entry.name = ok and SafeText(name) or nil
+	end
+	return entry
+end
+
+-- Decision table: ok, related, hostile, tapDenied, work, reason, uncertain, detail, custom.
+local function ComputeDecision(unit, guid)
 	local okExists, exists = pcall(UnitExists, unit)
 	if not okExists or QuestLogic.SafeBool(exists) ~= true then
 		return EarlyDecision("missing")
@@ -311,22 +331,35 @@ local function ComputeDecision(unit)
 	if okPlayer and QuestLogic.SafeBool(isPlayer) == true then
 		return EarlyDecision("player")
 	end
-	if not C_QuestLog or not C_QuestLog.UnitIsRelatedToActiveQuest then
-		return EarlyDecision("no_related_api")
+	local custom = CustomEntry(guid, unit)
+	local related = false
+	if C_QuestLog and C_QuestLog.UnitIsRelatedToActiveQuest then
+		local ok, rel = pcall(C_QuestLog.UnitIsRelatedToActiveQuest, unit)
+		related = ok and QuestLogic.SafeBool(rel) == true
 	end
-	local ok, related = pcall(C_QuestLog.UnitIsRelatedToActiveQuest, unit)
-	if not ok or QuestLogic.SafeBool(related) ~= true then
+	if not related then
+		if custom then
+			local d = EarlyDecision("not_related")
+			d.hostile = UnitIsHostile(unit)
+			return CustomLogic.Apply(d, SkipTapDenied(unit))
+		end
+		if not C_QuestLog or not C_QuestLog.UnitIsRelatedToActiveQuest then
+			return EarlyDecision("no_related_api")
+		end
 		return EarlyDecision("not_related")
 	end
 	local hostile = UnitIsHostile(unit)
-	-- Option default on: ignore mobs tagged by someone outside the group.
-	local tapDenied = DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
+	local tapDenied = SkipTapDenied(unit)
 	local work, workReason, detail, questID, progress = UnitQuestWorkState(unit)
 	-- Hostiles: incomplete work only. Friendlies stay eligible (turn-in NPCs).
 	local decided = QuestLogic.Decide(true, hostile, work, workReason, tapDenied)
 	decided.detail = detail or ""
 	decided.questID = questID
 	decided.progress = progress
+	if custom then
+		-- Tracked NPCs are marked whatever their quest state; tap-denied still skips.
+		CustomLogic.Apply(decided, tapDenied)
+	end
 	return decided
 end
 
@@ -367,7 +400,7 @@ local function QuestMarkDecision(unit)
 			return cached
 		end
 	end
-	local decision = ComputeDecision(unit)
+	local decision = ComputeDecision(unit, guid)
 	if guid then
 		decisionCache[guid] = decision
 	end
@@ -1414,6 +1447,7 @@ loader:SetScript("OnEvent", function(_, _, name)
 	InvalidateContext()
 	ns.ToastOnDBReady(DB)
 	ns.OptionsOnDBReady(DB)
+	ns.CustomOnDBReady(DB)
 	-- Build secure toast out of combat so later Show/Hide only toggles visibility.
 	ns.EnsureClickMarkToast()
 	C_Timer.After(0, function()
