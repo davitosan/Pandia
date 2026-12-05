@@ -28,7 +28,7 @@ ALLOWED_GLOBAL_WRITES = {
     "PandiaQuestLinks_OnAddonCompartmentClick", "PandiaQuestMarkers_OnAddonCompartmentClick",
     # Module tables shared between files / tests
     "PandiaLauncher", "PandiaKit", "PandiaChatHistory", "PandiaChatHistoryCodec",
-    "PandiaQuestLinksLinkLogic", "PandiaQuestMarkersQuestLogic", "PandiaQuestMarkersToastLogic",
+    "PandiaQuestLinksLinkLogic", "PandiaQuestMarkersQuestLogic", "PandiaQuestMarkersToastLogic", "PandiaQuestMarkersCustomLogic",
     "PandiaChatLocale", "PandiaNameplatesLocale", "PandiaQuestLinksLocale", "PandiaQuestMarkersLocale",
 }
 

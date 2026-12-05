@@ -37,6 +37,8 @@ PandiaKit.lua
 Launcher.lua
 ToastLogic.lua
 QuestLogic.lua
+CustomLogic.lua
 PandiaQuestMarkers.lua
 Toast.lua
 Options.lua
+CustomNpcs.lua

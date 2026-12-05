@@ -341,6 +341,7 @@ local function RegisterOptions()
 		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
 	end
 	Settings.RegisterAddOnCategory(category)
+	ns.RegisterCustomOptions(category)
 	PandiaLauncher.PandiaQuestMarkers.RegisterSubcategory(category)
 	optionsCategory = category
 end

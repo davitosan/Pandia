@@ -37,6 +37,23 @@ Settings.RegisterCanvasLayoutSubcategory = function(parent, frame, name)
 	return registerSub(parent, frame, name)
 end
 
+-- Unit right-click menus (Menu.ModifyMenu): keep each callback to open later.
+local unitMenus = {}
+Menu = {
+	ModifyMenu = function(tag, fn)
+		unitMenus[tag] = fn
+	end,
+}
+local function openMenu(tag, unit)
+	local root = { buttons = {} }
+	function root:CreateDivider() end
+	function root:CreateButton(text, fn)
+		self.buttons[#self.buttons + 1] = { text = text, fn = fn }
+	end
+	unitMenus[tag](nil, root, { unit = unit })
+	return root.buttons
+end
+
 -- Load -----------------------------------------------------------------------
 for _, addon in ipairs({ "PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers" }) do
 	run("load " .. addon, W.LoadAddon, root, addon)
@@ -311,6 +328,47 @@ check("ninth takes the freed icon", iconOf(9) == before[4], iconOf(9))
 for i = 1, 9 do
 	if i ~= 4 then
 		run("cleanup " .. i, W.RemovePlate, "nameplate" .. i)
+	end
+end
+
+-- Custom NPCs: tracked by NPC ID from the right-click menu, marked without a quest.
+do
+	local function marked(i)
+		return W.plates["nameplate" .. i].UnitFrame.RaidTargetFrame.RaidTargetIcon._shown
+	end
+	check("target menu hooked", unitMenus.MENU_UNIT_TARGET ~= nil)
+	run("ticks to expire old toast rows", W.Frames, 340, 0.05)
+	run("add yeti", W.AddPlate, "nameplate1", { guid = "Creature-0-1-1-1-777-0A", name = "Rare Yeti", hostile = true })
+	run("add second yeti", W.AddPlate, "nameplate2", { guid = "Creature-0-1-1-1-777-0B", name = "Rare Yeti", hostile = true })
+	run("add bear", W.AddPlate, "nameplate3", { guid = "Creature-0-1-1-1-778-0C", name = "Bear", hostile = true })
+	run("tick before tracking", W.Frames, 10, 0.05)
+	check("untracked yeti not marked", not marked(1))
+	local buttons = openMenu("MENU_UNIT_TARGET", "nameplate1")
+	check("menu offers track", #buttons == 1 and buttons[1].text == PandiaQuestMarkersLocale.CUSTOM_MENU_TRACK)
+	run("track yeti", buttons[1].fn)
+	local entry = PandiaQuestMarkersDB.customNpcs[777]
+	check("yeti saved by id", entry and entry.name == "Rare Yeti" and entry.enabled)
+	run("tick after tracking", W.Frames, 10, 0.05)
+	check("tracked yeti marked", marked(1))
+	check("same npc id marked", marked(2))
+	check("other npc not marked", not marked(3))
+	check("yeti on toast", toastShows("Rare Yeti"))
+	buttons = openMenu("MENU_UNIT_TARGET", "nameplate1")
+	check("menu offers untrack", #buttons == 1 and buttons[1].text == PandiaQuestMarkersLocale.CUSTOM_MENU_UNTRACK)
+	W.units.nameplate4target = { guid = "Player-1-Q", name = "Hero", player = true }
+	check("no menu entry for players", #openMenu("MENU_UNIT_TARGET", "nameplate4target") == 0)
+	W.units.nameplate4target = nil
+	W.units.nameplate1.tapDenied = true
+	run("tick tagged by others", W.Frames, 30, 0.05)
+	check("tagged custom npc skipped", not marked(1))
+	check("untagged one stays", marked(2))
+	W.units.nameplate1.tapDenied = nil
+	run("untrack yeti", buttons[1].fn)
+	check("yeti removed", PandiaQuestMarkersDB.customNpcs[777] == nil)
+	run("tick after untracking", W.Frames, 10, 0.05)
+	check("untracked yeti unmarked", not marked(1) and not marked(2))
+	for i = 1, 3 do
+		run("cleanup custom " .. i, W.RemovePlate, "nameplate" .. i)
 	end
 end
 
