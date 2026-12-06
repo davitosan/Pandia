@@ -10,7 +10,7 @@ Class-colored target-of-target names on enemy nameplates (players only; pets / n
 
 - `PandiaNameplates.toc` — Forever load gate, `PandiaNameplatesDB`, compartment hook
 - `PandiaNameplates.lua` — paint loop, options pages, defaults
-- Options: a parent page (blurb) plus one canvas subcategory per module, in this order: Target-of-target, Combo points, Threat; the launcher's Minimap page stays last. A new module gets its own page before Minimap. The compartment opens the first module page.
+- Options: a parent page (blurb) plus one canvas subcategory per module, in this order: Target-of-target, Threat, Combo points; the launcher's Minimap page stays last. A new module gets its own page; Combo points stays second to last, Minimap last. The compartment opens the first module page.
 - `Locales.lua` → `PandiaNameplatesLocale`
 
 ## Paint model

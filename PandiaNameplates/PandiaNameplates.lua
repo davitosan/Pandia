@@ -651,7 +651,7 @@ local function Reconfigure()
 end
 
 -- Options (Esc > Options > AddOns): a short parent page, then one canvas per module
--- (ToT, Combo points, Threat) and the launcher's Minimap page last. Canvas avoids Settings
+-- (ToT, Threat, Combo points) and the launcher's Minimap page last. Canvas avoids Settings
 -- control taint that triggers ADDON_ACTION_FORBIDDEN on IsUserOAuthed().
 
 local widgets = {}
@@ -904,8 +904,8 @@ local function RegisterOptions()
 	Settings.RegisterAddOnCategory(parent)
 	-- Module order is fixed; the launcher's Minimap page always comes last.
 	firstModuleCategory = Settings.RegisterCanvasLayoutSubcategory(parent, BuildTotCanvas(), L.SECTION_TOT)
-	Settings.RegisterCanvasLayoutSubcategory(parent, BuildComboCanvas(), L.SECTION_COMBO)
 	Settings.RegisterCanvasLayoutSubcategory(parent, BuildThreatCanvas(), L.SECTION_THREAT)
+	Settings.RegisterCanvasLayoutSubcategory(parent, BuildComboCanvas(), L.SECTION_COMBO)
 	PandiaLauncher.PandiaNameplates.RegisterSubcategory(parent)
 	optionsCategory = parent
 end

@@ -65,7 +65,7 @@ end
 run("timers after load", W.FlushTimers)
 check("Minimap options page per addon", minimapPages == 4, minimapPages)
 check("Nameplates: one page per module, Minimap last",
-	table.concat(nameplatePages, ",") == "Target-of-target,Combo points,Threat,Minimap", table.concat(nameplatePages, ","))
+	table.concat(nameplatePages, ",") == "Target-of-target,Threat,Combo points,Minimap", table.concat(nameplatePages, ","))
 run("PLAYER_LOGIN", W.Fire, "PLAYER_LOGIN")
 run("PLAYER_ENTERING_WORLD", W.Fire, "PLAYER_ENTERING_WORLD")
 run("UPDATE_CHAT_WINDOWS", W.Fire, "UPDATE_CHAT_WINDOWS")

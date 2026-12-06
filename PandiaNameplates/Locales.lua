@@ -25,7 +25,7 @@ L.THREAT = "Show threat %"
 L.THREAT_POSITION = "Position"
 L.THREAT_SCALE = "Scale"
 L.THREAT_NOTE = "Your threat on each mob that has you on its threat list. Yellow: above the tank. Orange: tanking, about to lose it. Red: tanking."
-L.OPTIONS_BLURB = "Choose a page on the left: Target-of-target, Combo points, Threat, or Minimap."
+L.OPTIONS_BLURB = "Choose a page on the left: Target-of-target, Threat, Combo points, or Minimap."
 L.ENABLED = "Enabled"
 L.POSITION = "Position"
 L.SCALE = "Scale"
@@ -42,7 +42,7 @@ if locale == "deDE" then
 	L.SECTION_TOT, L.SECTION_COMBO = "Ziel des Ziels", "Combo-Punkte"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "Bedrohung", "Bedrohung in % anzeigen", "Position", "Skalierung"
 	L.THREAT_NOTE = "Deine Bedrohung bei jedem Gegner, auf dessen Bedrohungsliste du stehst. Gelb: über dem Tank. Orange: du tankst, verlierst aber gleich. Rot: du tankst."
-	L.OPTIONS_BLURB = "Wähle links eine Seite: Ziel des Ziels, Combo-Punkte, Bedrohung oder Minimap."
+	L.OPTIONS_BLURB = "Wähle links eine Seite: Ziel des Ziels, Bedrohung, Combo-Punkte oder Minimap."
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "Name anzeigen", "Position", "Skalierung"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"Combo-Punkte anzeigen", "Bei 0 Punkten ausblenden", "Position", "Skalierung"
@@ -54,7 +54,7 @@ elseif locale == "esES" or locale == "esMX" then
 	L.SECTION_TOT, L.SECTION_COMBO = "Objetivo del objetivo", "Puntos de combo"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "Amenaza", "Mostrar % de amenaza", "Posición", "Escala"
 	L.THREAT_NOTE = "Tu amenaza en cada enemigo que te tiene en su lista de amenaza. Amarillo: por encima del tanque. Naranja: tanqueando, a punto de perderlo. Rojo: tanqueando."
-	L.OPTIONS_BLURB = "Elige una página a la izquierda: Objetivo del objetivo, Puntos de combo, Amenaza o Minimap."
+	L.OPTIONS_BLURB = "Elige una página a la izquierda: Objetivo del objetivo, Amenaza, Puntos de combo o Minimap."
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "Mostrar nombre", "Posición", "Escala"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"Mostrar puntos de combo", "Ocultar con 0 puntos", "Posición", "Escala"
@@ -66,7 +66,7 @@ elseif locale == "frFR" then
 	L.SECTION_TOT, L.SECTION_COMBO = "Cible de la cible", "Points de combo"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "Menace", "Afficher la menace en %", "Position", "Échelle"
 	L.THREAT_NOTE = "Votre menace sur chaque ennemi qui vous a dans sa liste de menace. Jaune : au-dessus du tank. Orange : vous tankez mais allez le perdre. Rouge : vous tankez."
-	L.OPTIONS_BLURB = "Choisissez une page à gauche : Cible de la cible, Points de combo, Menace ou Minimap."
+	L.OPTIONS_BLURB = "Choisissez une page à gauche : Cible de la cible, Menace, Points de combo ou Minimap."
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "Afficher le nom", "Position", "Échelle"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"Afficher les points de combo", "Masquer à 0 points", "Position", "Échelle"
@@ -78,7 +78,7 @@ elseif locale == "itIT" then
 	L.SECTION_TOT, L.SECTION_COMBO = "Bersaglio del bersaglio", "Punti combo"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "Minaccia", "Mostra % di minaccia", "Posizione", "Scala"
 	L.THREAT_NOTE = "La tua minaccia su ogni nemico che ti ha nella sua lista. Giallo: sopra il tank. Arancione: stai tankando ma stai per perderlo. Rosso: stai tankando."
-	L.OPTIONS_BLURB = "Scegli una pagina a sinistra: Bersaglio del bersaglio, Punti combo, Minaccia o Minimap."
+	L.OPTIONS_BLURB = "Scegli una pagina a sinistra: Bersaglio del bersaglio, Minaccia, Punti combo o Minimap."
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "Mostra nome", "Posizione", "Scala"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"Mostra punti combo", "Nascondi a 0 punti", "Posizione", "Scala"
@@ -90,7 +90,7 @@ elseif locale == "ptBR" then
 	L.SECTION_TOT, L.SECTION_COMBO = "Alvo do alvo", "Pontos de combo"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "Ameaça", "Mostrar % de ameaça", "Posição", "Escala"
 	L.THREAT_NOTE = "Sua ameaça em cada inimigo que tem você na lista de ameaça. Amarelo: acima do tanque. Laranja: tanquando, prestes a perder. Vermelho: tanquando."
-	L.OPTIONS_BLURB = "Escolha uma página à esquerda: Alvo do alvo, Pontos de combo, Ameaça ou Minimap."
+	L.OPTIONS_BLURB = "Escolha uma página à esquerda: Alvo do alvo, Ameaça, Pontos de combo ou Minimap."
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "Mostrar nome", "Posição", "Escala"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"Mostrar pontos de combo", "Ocultar com 0 pontos", "Posição", "Escala"
@@ -102,7 +102,7 @@ elseif locale == "ruRU" then
 	L.SECTION_TOT, L.SECTION_COMBO = "Цель цели", "Комбо-очки"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "Угроза", "Показывать угрозу в %", "Позиция", "Масштаб"
 	L.THREAT_NOTE = "Ваша угроза у каждого противника, в списке угрозы которого вы есть. Жёлтый: выше танка. Оранжевый: вы танкуете, но вот-вот потеряете. Красный: вы танкуете."
-	L.OPTIONS_BLURB = "Выберите страницу слева: Цель цели, Комбо-очки, Угроза или Minimap."
+	L.OPTIONS_BLURB = "Выберите страницу слева: Цель цели, Угроза, Комбо-очки или Minimap."
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "Показывать имя", "Позиция", "Масштаб"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"Показывать комбо-очки", "Скрывать при 0 очках", "Позиция", "Масштаб"
@@ -114,7 +114,7 @@ elseif locale == "koKR" then
 	L.SECTION_TOT, L.SECTION_COMBO = "대상의 대상", "연계 점수"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "위협", "위협 % 표시", "위치", "크기"
 	L.THREAT_NOTE = "나를 위협 목록에 둔 각 적에 대한 내 위협 수준. 노란색: 탱커보다 높음. 주황색: 탱킹 중이지만 곧 놓침. 빨간색: 탱킹 중."
-	L.OPTIONS_BLURB = "왼쪽에서 페이지를 선택하세요: 대상의 대상, 연계 점수, 위협, Minimap."
+	L.OPTIONS_BLURB = "왼쪽에서 페이지를 선택하세요: 대상의 대상, 위협, 연계 점수, Minimap."
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "이름 표시", "위치", "크기"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"연계 점수 표시", "0점일 때 숨기기", "위치", "크기"
@@ -126,7 +126,7 @@ elseif locale == "zhCN" then
 	L.SECTION_TOT, L.SECTION_COMBO = "目标的目标", "连击点"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "仇恨", "显示仇恨百分比", "位置", "缩放"
 	L.THREAT_NOTE = "你在每个把你列入仇恨列表的敌人上的仇恨。黄色：高于坦克。橙色：正在坦但快要丢失。红色：正在坦。"
-	L.OPTIONS_BLURB = "在左侧选择页面：目标的目标、连击点、仇恨或 Minimap。"
+	L.OPTIONS_BLURB = "在左侧选择页面：目标的目标、仇恨、连击点或 Minimap。"
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "显示名字", "位置", "缩放"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"显示连击点", "0 点时隐藏", "位置", "缩放"
@@ -138,7 +138,7 @@ elseif locale == "zhTW" then
 	L.SECTION_TOT, L.SECTION_COMBO = "目標的目標", "連擊點"
 	L.SECTION_THREAT, L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE = "仇恨", "顯示仇恨百分比", "位置", "縮放"
 	L.THREAT_NOTE = "你在每個把你列入仇恨列表的敵人上的仇恨。黃色：高於坦克。橘色：正在坦但快要失去。紅色：正在坦。"
-	L.OPTIONS_BLURB = "在左側選擇頁面：目標的目標、連擊點、仇恨或 Minimap。"
+	L.OPTIONS_BLURB = "在左側選擇頁面：目標的目標、仇恨、連擊點或 Minimap。"
 	L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE = "顯示名字", "位置", "縮放"
 	L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE =
 		"顯示連擊點", "0 點時隱藏", "位置", "縮放"
