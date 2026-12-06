@@ -353,20 +353,35 @@ do
 	check("same npc id marked", marked(2))
 	check("other npc not marked", not marked(3))
 	check("yeti on toast", toastShows("Rare Yeti"))
-	-- Dungeon group with "Group" off (the default): tracked NPCs only, no quest mobs.
-	questMob("nameplate5", "Dungeon Kobold", "Creature-0-1-1-1-779-0D", 53)
-	W.inGroup, W.instanceType = true, "party"
-	run("enter dungeon group", W.Fire, "GROUP_ROSTER_UPDATE")
-	run("tick in dungeon", W.Frames, 10, 0.05)
-	check("tracked yeti marked in dungeon group", marked(1) and marked(2))
+	-- Open-world group with "Group" off (the default): tracked NPCs only, no quest mobs.
+	questMob("nameplate5", "Group Kobold", "Creature-0-1-1-1-779-0D", 53)
+	W.inGroup = true
+	run("join group", W.Fire, "GROUP_ROSTER_UPDATE")
+	run("tick in group", W.Frames, 10, 0.05)
+	check("tracked yeti marked in group with group off", marked(1) and marked(2))
 	check("quest mob not marked with group off", not marked(5))
-	check("yeti on toast in dungeon", toastShows("Rare Yeti"))
-	check("quest mob not on toast with group off", not toastShows("Dungeon Kobold"))
+	check("yeti on toast in group", toastShows("Rare Yeti"))
+	check("quest mob not on toast with group off", not toastShows("Group Kobold"))
+	-- Inside instances GUIDs are secret: the menu explains instead of offering nothing.
+	W.instanceType = "party"
+	W.units.nameplate6 = { guid = W.SECRET, name = W.SECRET, hostile = true }
+	local hidden = { buttons = {}, titles = {} }
+	function hidden:CreateDivider() end
+	function hidden:CreateButton(text, fn) self.buttons[#self.buttons + 1] = { text = text, fn = fn } end
+	function hidden:CreateTitle(text) self.titles[#self.titles + 1] = text end
+	unitMenus.MENU_UNIT_TARGET(nil, hidden, { unit = "nameplate6" })
+	check("secret guid: no track button", #hidden.buttons == 0)
+	check("secret guid: menu explains", hidden.titles[1] == PandiaQuestMarkersLocale.CUSTOM_MENU_HIDDEN)
+	W.units.nameplate6 = nil
+	run("enter dungeon", W.Fire, "PLAYER_ENTERING_WORLD")
+	run("tick in dungeon", W.Frames, 10, 0.05)
+	check("no custom-only scan inside instances", not marked(1) and not marked(5))
 	W.inGroup, W.instanceType = nil, nil
-	run("leave dungeon group", W.Fire, "GROUP_ROSTER_UPDATE")
+	run("leave group", W.Fire, "GROUP_ROSTER_UPDATE")
 	run("tick after leaving group", W.Frames, 10, 0.05)
 	check("quest mob marked again solo", marked(5))
-	run("cleanup dungeon kobold", W.RemovePlate, "nameplate5")
+	check("tracked yeti marked again solo", marked(1))
+	run("cleanup group kobold", W.RemovePlate, "nameplate5")
 	buttons = openMenu("MENU_UNIT_TARGET", "nameplate1")
 	check("menu offers untrack", #buttons == 1 and buttons[1].text == PandiaQuestMarkersLocale.CUSTOM_MENU_UNTRACK)
 	W.units.nameplate4target = { guid = "Player-1-Q", name = "Hero", player = true }

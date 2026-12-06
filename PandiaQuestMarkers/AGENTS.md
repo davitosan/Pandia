@@ -34,10 +34,10 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 
 - `DB.customNpcs[npcID] = { name, enabled }`, account-wide. Matched by NPC ID (GUID field 6, `Creature`/`Vehicle` only), never by name.
 - `ComputeDecision` checks the list before giving up on "not related": a tracked NPC is `ok` (reason `custom`) whatever its quest state, keeping questID/progress when it also has a quest. **Skip mobs tagged by others** still applies. Everything after the decision (icons, 8-icon cap, sound, toast, death release) is the quest path unchanged.
-- Instances: Forever does **not** hide NPC GUIDs from addons inside dungeons (checked in game, 2026-12), despite the 12.0 retail notes. So custom NPCs match there through the same `UnitGUIDSafe` path. If a guid is ever secret, it is nil and simply not matched; do not add a name fallback (names can be secret too, and marks/toast rows are keyed by guid).
-- Custom NPCs ignore the Solo / Group / Raid / PvP context. `ScanAllowed()` (context on, or any enabled entry via `CustomLogic.AnyEnabled`) gates the ticker, scan, nameplate events and toast. `ContextAllowed()` still gates quest marking and world objects: with the context off, `QuestMarkDecision` returns the shared read-only `CONTEXT_OFF` decision for every non-tracked guid before any tooltip scan.
+- Inside instances the GUID **and** the name are secret, in and out of combat (checked in game on Forever, 2026-12). `UnitGUIDSafe` → nil, so custom NPCs are not matched there. Do not add a name fallback: names are secret too, and marks/toast rows are keyed by guid. The unit menu shows a greyed-out title (`CUSTOM_MENU_HIDDEN`) for a secret guid so the missing entry is explained.
+- Outside instances, custom NPCs ignore the Solo / Group / Raid / PvP context. `ScanAllowed()` (context on, or not in an instance and any enabled entry via `CustomLogic.AnyEnabled`) gates the ticker, scan, nameplate events and toast. `ContextAllowed()` still gates quest marking and world objects: with the context off, `QuestMarkDecision` returns the shared read-only `CONTEXT_OFF` decision for every non-tracked guid before any tooltip scan.
 - List changes call `InvalidateDecisions()` and rescan, so removed NPCs drop their marks on the next pass.
-- Add points: unit menu (`MENU_UNIT_TARGET`, `MENU_UNIT_FOCUS`, `MENU_UNIT_BOSS`; no entry for players or secret guids), options "Add current target", typed ID or Wowhead `npc=` link. No slash command.
+- Add points: unit menu (`MENU_UNIT_TARGET`, `MENU_UNIT_FOCUS`, `MENU_UNIT_BOSS`; no entry for players; a greyed-out title for secret guids), options "Add current target", typed ID or Wowhead `npc=` link. No slash command.
 
 ## Performance rules
 

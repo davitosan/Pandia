@@ -8,6 +8,7 @@ local Kit = PandiaKit[ADDON]
 local CustomLogic = PandiaQuestMarkersCustomLogic
 local SafeText = PandiaQuestMarkersQuestLogic.SafeText
 local UnitGUIDSafe = ns.UnitGUIDSafe
+local Secret = PandiaQuestMarkersQuestLogic.Secret
 local DB
 
 local RefreshList
@@ -102,7 +103,8 @@ end
 ns.TrackUnit = TrackUnit
 
 -- Unit right-click menu ---------------------------------------------------------
--- Target, focus and boss frames. Players and secret guids get no entry.
+-- Target, focus and boss frames. Players get no entry; a secret guid (inside instances) gets a
+-- greyed-out title saying why, instead of a missing entry.
 local MENU_TAGS = { MENU_UNIT_TARGET = "target", MENU_UNIT_FOCUS = "focus", MENU_UNIT_BOSS = false }
 
 local function AddMenuEntry(tag, fallbackUnit)
@@ -113,6 +115,11 @@ local function AddMenuEntry(tag, fallbackUnit)
 		end
 		local id, name = UnitNpc(unit)
 		if not id then
+			local ok, guid = pcall(UnitGUID, unit)
+			if ok and Secret(guid) and type(root.CreateTitle) == "function" then
+				root:CreateDivider()
+				root:CreateTitle(L.CUSTOM_MENU_HIDDEN)
+			end
 			return
 		end
 		local tracked = CustomLogic.Tracked(List(), id) ~= nil

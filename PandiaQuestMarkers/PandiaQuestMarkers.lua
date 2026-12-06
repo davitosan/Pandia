@@ -190,8 +190,9 @@ end
 -- Cached: recomputed only after PLAYER_ENTERING_WORLD, zone, roster, or option changes
 -- (it was three API calls on every rendered frame).
 local contextCache
--- Tracked custom NPCs keep the scan running when the context is off (for example a dungeon
--- group with "Group" unchecked); only they are marked then. Cached with the context.
+-- Tracked custom NPCs keep the scan running when the context is off (for example a party in
+-- the open world with "Group" unchecked); only they are marked then. Not inside instances:
+-- NPC GUIDs and names are secret there, so nothing could match. Cached with the context.
 local customOnlyCache
 
 local function ContextAllowed()
@@ -210,7 +211,8 @@ local function ScanAllowed()
 		if not DB then
 			return false
 		end
-		customOnlyCache = CustomLogic.AnyEnabled(DB.customNpcs)
+		local inInstance = IsInInstance()
+		customOnlyCache = not inInstance and CustomLogic.AnyEnabled(DB.customNpcs)
 	end
 	return customOnlyCache
 end
@@ -327,8 +329,9 @@ local function SkipTapDenied(unit)
 	return DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
 end
 
--- Tracked custom NPC entry for this guid, or nil. Works inside instances: Forever does not hide
--- NPC GUIDs there (checked in a dungeon, 2026-12). A secret guid is nil here and matches nothing.
+-- Tracked custom NPC entry for this guid, or nil. Inside instances the guid is secret (checked
+-- in game on Forever, 2026-12, in and out of combat), so UnitGUIDSafe returned nil and nothing
+-- matches.
 local function IsTrackedGUID(guid)
 	return guid ~= nil and DB ~= nil and CustomLogic.Tracked(DB.customNpcs, CustomLogic.NpcIdFromGUID(guid)) ~= nil
 end
