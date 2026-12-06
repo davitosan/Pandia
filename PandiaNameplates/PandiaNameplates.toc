@@ -12,7 +12,7 @@
 ## Title-ruRU: Pandia Nameplates
 ## Title-zhCN: Pandia Nameplates
 ## Title-zhTW: Pandia Nameplates
-## Notes: Class-colored nameplate ToT names; Rogue/Druid Blizzard combo pips in combat.
+## Notes: Class-colored nameplate ToT names; Rogue/Druid Blizzard combo pips in combat; threat % per nameplate.
 ## Notes-deDE: Klassenfarbige Ziel-des-Ziels-Namen auf Namensplaketten; Schurken-/Druiden-Combo-Punkte im Kampf.
 ## Notes-esES: Nombres del objetivo del objetivo con color de clase en placas; puntos de combo de pícaro/druida en combate.
 ## Notes-esMX: Nombres del objetivo del objetivo con color de clase en placas; puntos de combo de pícaro/druida en combate.

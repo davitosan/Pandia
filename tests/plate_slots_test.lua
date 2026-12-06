@@ -16,7 +16,7 @@ local function check(name, got, want)
 end
 
 local POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
-local KEYS = { "target", "pips", "progress" }
+local KEYS = { "target", "pips", "threat", "progress" }
 local BAR_H = 13
 
 -- left, bottom, right, top with the bar's bottom left at 0, 0.
@@ -50,31 +50,34 @@ for _, env in ipairs(ENVS) do
 		for _, target in ipairs(POSITIONS) do
 			for _, pips in ipairs(POSITIONS) do
 				for _, progress in ipairs(POSITIONS) do
-					local side = pips == "LEFT" or pips == "RIGHT"
-					local slots = {
-						target = { on = true, pos = target, w = nameW, h = 12 },
-						pips = { on = true, pos = pips, w = side and 11 or 64, h = side and 64 or 11 },
-						progress = { on = true, pos = progress, w = 46, h = 14 },
-					}
-					K.StackSlots(slots, env)
-					combos = combos + 1
-					for i = 1, 3 do
-						local s = slots[KEYS[i]]
-						for j = i + 1, 3 do
-							local o = slots[KEYS[j]]
-							if s.side == o.side and overlap(s, o, env) then
-								clashes = clashes + 1
+					for _, threat in ipairs(POSITIONS) do
+						local side = pips == "LEFT" or pips == "RIGHT"
+						local slots = {
+							target = { on = true, pos = target, w = nameW, h = 12 },
+							pips = { on = true, pos = pips, w = side and 11 or 64, h = side and 64 or 11 },
+							threat = { on = true, pos = threat, w = 30, h = 12 },
+							progress = { on = true, pos = progress, w = 46, h = 14 },
+						}
+						K.StackSlots(slots, env)
+						combos = combos + 1
+						for i = 1, #KEYS do
+							local s = slots[KEYS[i]]
+							for j = i + 1, #KEYS do
+								local o = slots[KEYS[j]]
+								if s.side == o.side and overlap(s, o, env) then
+									clashes = clashes + 1
+								end
 							end
-						end
-						local l, b, r, t = rect(s, env)
-						local clear = (s.side == "TOP" and b >= BAR_H + env.top) or (s.side == "BOTTOM" and t <= -env.bottom)
-							or (s.side == "LEFT" and r <= -env.left) or (s.side == "RIGHT" and l >= env.barW + env.right)
-						-- Debuffs: over them, or beside them.
-						if s.side == "TOP" and l < env.debuffW and r > 0 and b < BAR_H + env.top + env.debuffH then
-							clear = false
-						end
-						if not clear then
-							short = short + 1
+							local l, b, r, t = rect(s, env)
+							local clear = (s.side == "TOP" and b >= BAR_H + env.top) or (s.side == "BOTTOM" and t <= -env.bottom)
+								or (s.side == "LEFT" and r <= -env.left) or (s.side == "RIGHT" and l >= env.barW + env.right)
+							-- Debuffs: over them, or beside them.
+							if s.side == "TOP" and l < env.debuffW and r > 0 and b < BAR_H + env.top + env.debuffH then
+								clear = false
+							end
+							if not clear then
+								short = short + 1
+							end
 						end
 					end
 				end
@@ -82,7 +85,7 @@ for _, env in ipairs(ENVS) do
 		end
 	end
 end
-check("combinations covered", combos, 3 * 3 * 512)
+check("combinations covered", combos, 3 * 3 * 4096)
 check("no element overlaps another on its side", clashes, 0)
 check("every element clears Blizzard's", short, 0)
 

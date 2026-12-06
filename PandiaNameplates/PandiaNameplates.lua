@@ -1,4 +1,4 @@
--- Nameplate ToT names + Forever combo pips (Blizzard class templates).
+-- Nameplate ToT names, Forever combo pips (Blizzard class templates) and threat %.
 -- Event-driven: one overlay per nameplate frame, repainted on events plus a slow safety tick.
 -- Each overlay remembers what it last applied, so a repaint only touches what changed.
 
@@ -42,6 +42,7 @@ local function Defaults()
 	return {
 		name = { enabled = true, position = "BOTTOMRIGHT", scale = 1 },
 		cps = { enabled = true, position = "BOTTOMLEFT", scale = 0.55, hideAtZero = true },
+		threat = { enabled = true, position = "TOPRIGHT", scale = 1 },
 		minimap = PandiaLauncher.PandiaNameplates.Defaults().minimap,
 	}
 end
@@ -66,6 +67,10 @@ end
 
 local function CPScale()
 	return ClampScale(DB and DB.cps and DB.cps.scale, 0.55)
+end
+
+local function ThreatScale()
+	return ClampScale(DB and DB.threat and DB.threat.scale, 1)
 end
 
 local CopyDefaults = Kit.CopyDefaults
@@ -149,6 +154,8 @@ local function Overlay(plate)
 	f.name = f:CreateFontString(nil, "OVERLAY")
 	f.name:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 	f.name:SetJustifyH("RIGHT")
+	f.threat = f:CreateFontString(nil, "OVERLAY")
+	f.threat:SetFont(STANDARD_TEXT_FONT, 12, "OUTLINE")
 	if SHOW_CP_CLASS then
 		f.cps = CreateFrame("Frame", nil, f)
 		f.dots = {}
@@ -165,6 +172,7 @@ local function ResetOverlayState(f)
 	f._strata, f._level = nil, nil
 	f._nameScale, f._nameShown = nil, nil
 	f._cpVertical, f._cpScale, f._cp, f._cpShown = nil, nil, nil, nil
+	f._threatScale, f._threatPct, f._threatStatus, f._threatShown = nil, nil, nil, nil
 	f._shown = nil
 end
 
@@ -191,6 +199,9 @@ local function BeginPass()
 	pass.cpsScale = CPScale()
 	pass.hideAtZero = DB.cps.hideAtZero and true or false
 	pass.catForm = pass.cpsOn and not pass.hideAtZero and InCatForm() or false
+	pass.threatOn = DB.threat.enabled and true or false
+	pass.threatPos = ValidPos(DB.threat.position) or "TOPRIGHT"
+	pass.threatScale = ThreatScale()
 end
 
 -- The slot layout keeps the overlay clear of the cast bar, so one level always works.
@@ -360,6 +371,123 @@ local function PaintCps(f, unit, plate)
 	return true
 end
 
+-- Threat ---------------------------------------------------------------------
+-- Status from UnitThreatSituation: 0 low, 1 above the tank, 2 tanking but losing it, 3 tanking.
+-- Same colors as Blizzard's GetThreatStatusColor, except 0 stays white (no threat worth showing).
+local THREAT_RGB = { [0] = { 1, 1, 1 }, { 1, 1, 0.47 }, { 1, 0.6, 0 }, { 1, 0, 0 } }
+-- Cache marker after painting a secret: it never equals a plain value, so the next plain one applies.
+local SECRET_MARK = {}
+-- Secret "100%" has no readable width: reserve this much at scale 1.
+local THREAT_SECRET_W = 36
+
+-- A step color curve maps a secret status to its color without Lua reading the status.
+local threatCurve -- nil: not built yet, false: not available on this client
+local function BuildThreatCurve()
+	local curve = C_CurveUtil.CreateColorCurve()
+	curve:SetType(Enum.LuaCurveType.Step)
+	for status = 0, 3 do
+		local rgb = THREAT_RGB[status]
+		curve:AddPoint(status, CreateColor(rgb[1], rgb[2], rgb[3], 1))
+	end
+	return curve
+end
+
+local function ThreatCurve()
+	if threatCurve == nil then
+		local ok, curve = pcall(BuildThreatCurve)
+		threatCurve = ok and curve or false
+	end
+	return threatCurve
+end
+
+-- Colors fs by a secret threat status. Never compares or indexes the secret: it only goes
+-- into Blizzard calls inside pcall. Returns false when no path took it (caller paints white).
+local function SecretThreatColor(fs, status)
+	local curve = ThreatCurve()
+	if curve then
+		local ok, r, g, b = pcall(curve.EvaluateUnpacked, curve, status)
+		if ok and pcall(fs.SetTextColor, fs, r, g, b) then
+			return true
+		end
+	end
+	if GetThreatStatusColor then
+		local ok, r, g, b = pcall(GetThreatStatusColor, status)
+		if ok and pcall(fs.SetTextColor, fs, r, g, b) then
+			return true
+		end
+	end
+	return false
+end
+
+local function HideThreat(f, plate)
+	Kit.ClearSlot(plate, "threat")
+	SetShownCached(f.threat, "_threatShown", f, false)
+	return false
+end
+
+-- The player's threat % on this mob, colored by threat status. Forever (12.0 rules) can make
+-- both secret, in instances or combat: then they go straight to SetFormattedText / the color
+-- curve inside pcall, with no comparison or arithmetic in Lua.
+local function PaintThreat(f, unit, plate)
+	if not pass.threatOn then
+		return HideThreat(f, plate)
+	end
+	local okS, status = pcall(UnitThreatSituation, "player", unit)
+	if not okS then
+		return HideThreat(f, plate)
+	end
+	local statusSecret = Secret(status)
+	-- Plain nil: not on this mob's threat list.
+	if not statusSecret and status == nil then
+		return HideThreat(f, plate)
+	end
+	local okD, _, _, pct = pcall(UnitDetailedThreatSituation, "player", unit)
+	if not okD then
+		return HideThreat(f, plate)
+	end
+	local pctSecret = Secret(pct)
+	if not pctSecret and type(pct) ~= "number" then
+		return HideThreat(f, plate)
+	end
+	local fs, scale = f.threat, pass.threatScale
+	if f._threatScale ~= scale then
+		f._threatScale = scale
+		fs:SetFont(STANDARD_TEXT_FONT, 12 * scale, "OUTLINE")
+	end
+	if pctSecret then
+		f._threatPct = SECRET_MARK
+		if not pcall(fs.SetFormattedText, fs, "%.0f%%", pct) then
+			pcall(fs.SetText, fs, pct)
+		end
+	else
+		pct = math.floor(pct + 0.5)
+		if f._threatPct ~= pct then
+			f._threatPct = pct
+			fs:SetFormattedText("%d%%", pct)
+		end
+	end
+	if statusSecret then
+		f._threatStatus = SECRET_MARK
+		if not SecretThreatColor(fs, status) then
+			fs:SetTextColor(1, 1, 1)
+		end
+	elseif f._threatStatus ~= status then
+		f._threatStatus = status
+		local rgb = THREAT_RGB[status] or THREAT_RGB[0]
+		fs:SetTextColor(rgb[1], rgb[2], rgb[3])
+	end
+	local width = THREAT_SECRET_W * scale
+	if not pctSecret then
+		local okW, w = pcall(fs.GetStringWidth, fs)
+		if okW and not Secret(w) and type(w) == "number" and w > 0 then
+			width = w
+		end
+	end
+	Kit.SetSlot(plate, "threat", fs, pass.threatPos, width, 12 * scale)
+	SetShownCached(fs, "_threatShown", f, true)
+	return true
+end
+
 local function Paint(unit, plate)
 	local f = Overlay(plate)
 	local uf = plate.UnitFrame
@@ -374,13 +502,14 @@ local function Paint(unit, plate)
 	-- stop the pips, which then froze at their pre-combat count.
 	local okName, nameShown = Kit.SafeCall(PaintName, f, unit, plate)
 	local okCps, cpsShown = Kit.SafeCall(PaintCps, f, unit, plate)
-	nameShown, cpsShown = okName and nameShown, okCps and cpsShown
+	local okThreat, threatShown = Kit.SafeCall(PaintThreat, f, unit, plate)
+	nameShown, cpsShown, threatShown = okName and nameShown, okCps and cpsShown, okThreat and threatShown
 	Kit.LayoutSlots(plate)
-	SetShownCached(f, "_shown", f, nameShown or cpsShown)
+	SetShownCached(f, "_shown", f, (nameShown or cpsShown or threatShown) and true or false)
 end
 
 local function Active()
-	return DB and (DB.name.enabled or (SHOW_CP_CLASS and DB.cps.enabled)) and true or false
+	return DB and (DB.name.enabled or (SHOW_CP_CLASS and DB.cps.enabled) or DB.threat.enabled) and true or false
 end
 
 local function UnitToken(plate)
@@ -396,6 +525,7 @@ local function HideOverlay(plate)
 	if f then
 		Kit.ClearSlot(plate, "target")
 		Kit.ClearSlot(plate, "pips")
+		Kit.ClearSlot(plate, "threat")
 		SetShownCached(f, "_shown", f, false)
 	end
 end
@@ -465,9 +595,11 @@ local function OnEvent(_, event, unit, powerType)
 			PaintAll()
 		end
 	elseif type(unit) == "string" and unit:find("^nameplate") then
-		-- UNIT_TARGET (ToT changed) and cast start/stop (bottom slots move past the cast bar).
+		-- UNIT_TARGET (ToT changed), threat list changes, and cast start/stop (bottom slots
+		-- move past the cast bar).
 		PaintUnit(unit)
-	elseif event ~= "UNIT_TARGET" and event:sub(1, 15) ~= "UNIT_SPELLCAST_" then
+	elseif event ~= "UNIT_TARGET" and event ~= "UNIT_THREAT_LIST_UPDATE" and event:sub(1, 15) ~= "UNIT_SPELLCAST_" then
+		-- Includes UNIT_THREAT_SITUATION_UPDATE (player only): status can change on every mob.
 		PaintAll()
 	end
 end
@@ -506,15 +638,22 @@ local function Reconfigure()
 			driver:RegisterEvent("UPDATE_SHAPESHIFT_FORM")
 		end
 	end
+	if DB.threat.enabled then
+		driver:RegisterEvent("UNIT_THREAT_LIST_UPDATE")
+		driver:RegisterUnitEvent("UNIT_THREAT_SITUATION_UPDATE", "player")
+	else
+		driver:UnregisterEvent("UNIT_THREAT_LIST_UPDATE")
+		driver:UnregisterEvent("UNIT_THREAT_SITUATION_UPDATE")
+	end
 	driver:SetScript("OnEvent", OnEvent)
 	driver:SetScript("OnUpdate", OnTick)
 	PaintAll()
 end
 
--- Options canvas (Esc > Options > AddOns). Canvas avoids Settings control
--- taint that triggers ADDON_ACTION_FORBIDDEN on IsUserOAuthed().
+-- Options (Esc > Options > AddOns): a short parent page, then one canvas per module
+-- (ToT, Combo points, Threat) and the launcher's Minimap page last. Canvas avoids Settings
+-- control taint that triggers ADDON_ACTION_FORBIDDEN on IsUserOAuthed().
 
-local canvas
 local widgets = {}
 
 local HasWowDropdown = Kit.HasWowDropdown
@@ -533,8 +672,9 @@ local function RefreshPosDropdown(drop)
 	end
 end
 
+-- Every page refreshes every widget: all pages are built together, so all widgets exist.
 local function RefreshCanvas()
-	if not canvas or not DB then
+	if not DB then
 		return
 	end
 	widgets.nameCheck:SetChecked(DB.name.enabled)
@@ -546,11 +686,14 @@ local function RefreshCanvas()
 	RefreshPosDropdown(widgets.cpsPos)
 	widgets.cpsScale:SetValue(CPScale() * 100)
 	widgets.cpsScaleLabel:SetText(string.format("%.0f%%", CPScale() * 100))
+	widgets.threatCheck:SetChecked(DB.threat.enabled)
+	RefreshPosDropdown(widgets.threatPos)
+	widgets.threatScale:SetValue(ThreatScale() * 100)
+	widgets.threatScaleLabel:SetText(string.format("%.0f%%", ThreatScale() * 100))
 end
 
 -- Rows match Quest Markers' options: ROW_H tall, label and control centered on one line.
 local ROW_H = 34
-local SECTION_GAP = 16
 local labelW, controlX = 160, 188
 
 local function AddRowLabel(parent, y, text)
@@ -636,93 +779,143 @@ local function AddScaleRow(parent, y, labelText, onValue)
 	return slider, valueFS, y - ROW_H
 end
 
-local function BuildCanvas()
-	canvas = CreateFrame("Frame")
-	canvas:Hide()
-	canvas.OnCommit = function() end
-	canvas.OnDefault = function() end
-	canvas.OnRefresh = RefreshCanvas
-	canvas:SetScript("OnShow", RefreshCanvas)
+local function NewCanvas()
+	local frame = CreateFrame("Frame")
+	frame:Hide()
+	frame.OnCommit = function() end
+	frame.OnDefault = function() end
+	frame.OnRefresh = RefreshCanvas
+	frame:SetScript("OnShow", RefreshCanvas)
+	return frame
+end
 
-	-- Label column as wide as the widest label, like Quest Markers.
-	do
-		local probe = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		local widest = 0
-		local texts = { L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE, L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE }
-		for i = 1, #texts do
-			probe:SetText(texts[i])
-			local sw = probe:GetStringWidth() or 0
-			if sw > widest then
-				widest = sw
-			end
+-- One label column for every page, as wide as the widest label, like Quest Markers.
+local function MeasureLabels(frame)
+	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	local widest = 0
+	local texts = {
+		L.TOT_NAME, L.TOT_POSITION, L.TOT_SCALE,
+		L.COMBO, L.COMBO_HIDE_ZERO, L.COMBO_POSITION, L.COMBO_SCALE,
+		L.THREAT, L.THREAT_POSITION, L.THREAT_SCALE,
+	}
+	for i = 1, #texts do
+		probe:SetText(texts[i])
+		local sw = probe:GetStringWidth() or 0
+		if sw > widest then
+			widest = sw
 		end
-		probe:Hide()
-		if widest > 1 then
-			labelW = math.ceil(widest + 8)
-		end
-		controlX = 16 + labelW + 12
 	end
+	probe:Hide()
+	if widest > 1 then
+		labelW = math.ceil(widest + 8)
+	end
+	controlX = 16 + labelW + 12
+end
 
-	local y = -16
-	y = AddSectionHeader(canvas, y, L.SECTION_TOT)
-	widgets.nameCheck, y = AddCheckRow(canvas, y, L.TOT_NAME, function(self)
+local function BuildParentCanvas()
+	local frame = NewCanvas()
+	local blurb = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	blurb:SetPoint("TOPLEFT", 16, -16)
+	blurb:SetWidth(480)
+	blurb:SetJustifyH("LEFT")
+	blurb:SetText(L.OPTIONS_BLURB)
+	MeasureLabels(frame)
+	return frame
+end
+
+local function BuildTotCanvas()
+	local frame = NewCanvas()
+	local y = AddSectionHeader(frame, -16, L.SECTION_TOT)
+	widgets.nameCheck, y = AddCheckRow(frame, y, L.TOT_NAME, function(self)
 		DB.name.enabled = self:GetChecked() and true or false
 		Reconfigure()
 	end)
-	widgets.namePos, y = AddPosDropdown(canvas, y, L.TOT_POSITION, function()
+	widgets.namePos, y = AddPosDropdown(frame, y, L.TOT_POSITION, function()
 		return ValidPos(DB.name.position) or "BOTTOMRIGHT"
 	end, function(pos)
 		DB.name.position = pos
 		Reconfigure()
 	end)
-	widgets.nameScale, widgets.nameScaleLabel, y = AddScaleRow(canvas, y, L.TOT_SCALE, function(scale)
+	widgets.nameScale, widgets.nameScaleLabel = AddScaleRow(frame, y, L.TOT_SCALE, function(scale)
 		DB.name.scale = scale
 		Reconfigure()
 	end)
+	return frame
+end
 
-	-- Always show combo options (pips still only render for Rogue/Druid).
-	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_COMBO)
-	widgets.cpsCheck, y = AddCheckRow(canvas, y, L.COMBO, function(self)
+-- Always show combo options (pips still only render for Rogue/Druid).
+local function BuildComboCanvas()
+	local frame = NewCanvas()
+	local y = AddSectionHeader(frame, -16, L.SECTION_COMBO)
+	widgets.cpsCheck, y = AddCheckRow(frame, y, L.COMBO, function(self)
 		DB.cps.enabled = self:GetChecked() and true or false
 		Reconfigure()
 	end)
-	widgets.cpsHideAtZero, y = AddCheckRow(canvas, y, L.COMBO_HIDE_ZERO, function(self)
+	widgets.cpsHideAtZero, y = AddCheckRow(frame, y, L.COMBO_HIDE_ZERO, function(self)
 		DB.cps.hideAtZero = self:GetChecked() and true or false
 		Reconfigure()
 	end)
-	widgets.cpsPos, y = AddPosDropdown(canvas, y, L.COMBO_POSITION, function()
+	widgets.cpsPos, y = AddPosDropdown(frame, y, L.COMBO_POSITION, function()
 		return ValidPos(DB.cps.position) or "BOTTOMLEFT"
 	end, function(pos)
 		DB.cps.position = pos
 		Reconfigure()
 	end)
-	widgets.cpsScale, widgets.cpsScaleLabel, y = AddScaleRow(canvas, y, L.COMBO_SCALE, function(scale)
+	widgets.cpsScale, widgets.cpsScaleLabel = AddScaleRow(frame, y, L.COMBO_SCALE, function(scale)
 		DB.cps.scale = scale
 		Reconfigure()
 	end)
-
-	return canvas
+	return frame
 end
 
-local optionsCategory
+local function BuildThreatCanvas()
+	local frame = NewCanvas()
+	local y = AddSectionHeader(frame, -16, L.SECTION_THREAT)
+	widgets.threatCheck, y = AddCheckRow(frame, y, L.THREAT, function(self)
+		DB.threat.enabled = self:GetChecked() and true or false
+		Reconfigure()
+	end)
+	widgets.threatPos, y = AddPosDropdown(frame, y, L.THREAT_POSITION, function()
+		return ValidPos(DB.threat.position) or "TOPRIGHT"
+	end, function(pos)
+		DB.threat.position = pos
+		Reconfigure()
+	end)
+	widgets.threatScale, widgets.threatScaleLabel, y = AddScaleRow(frame, y, L.THREAT_SCALE, function(scale)
+		DB.threat.scale = scale
+		Reconfigure()
+	end)
+	local note = frame:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	note:SetPoint("TOPLEFT", 16, y - 4)
+	note:SetWidth(480)
+	note:SetJustifyH("LEFT")
+	note:SetText(L.THREAT_NOTE)
+	return frame
+end
+
+local optionsCategory, firstModuleCategory
 
 local function RegisterOptions()
-	local frame = BuildCanvas()
-	local category, layout = Settings.RegisterCanvasLayoutCategory(frame, L.OPTIONS_TITLE)
+	local parent, layout = Settings.RegisterCanvasLayoutCategory(BuildParentCanvas(), L.OPTIONS_TITLE)
 	if layout and layout.AddAnchorPoint then
 		layout:AddAnchorPoint("TOPLEFT", 10, -10)
 		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
 	end
-	Settings.RegisterAddOnCategory(category)
-	PandiaLauncher.PandiaNameplates.RegisterSubcategory(category)
-	optionsCategory = category
+	Settings.RegisterAddOnCategory(parent)
+	-- Module order is fixed; the launcher's Minimap page always comes last.
+	firstModuleCategory = Settings.RegisterCanvasLayoutSubcategory(parent, BuildTotCanvas(), L.SECTION_TOT)
+	Settings.RegisterCanvasLayoutSubcategory(parent, BuildComboCanvas(), L.SECTION_COMBO)
+	Settings.RegisterCanvasLayoutSubcategory(parent, BuildThreatCanvas(), L.SECTION_THREAT)
+	PandiaLauncher.PandiaNameplates.RegisterSubcategory(parent)
+	optionsCategory = parent
 end
 
 function PandiaNameplates_OnAddonCompartmentClick()
-	if InCombatLockdown() or not optionsCategory then
+	local category = firstModuleCategory or optionsCategory
+	if InCombatLockdown() or not category then
 		return
 	end
-	Settings.OpenToCategory(optionsCategory:GetID())
+	Settings.OpenToCategory(category:GetID())
 end
 
 local loader = CreateFrame("Frame")

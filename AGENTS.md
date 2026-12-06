@@ -85,7 +85,7 @@ Offline, no WoW client. CI job **tests / toast-logic** runs:
 - `lua tests/quest_logic_test.lua` — tooltip work state and hostile vs friendly mark decision
 - `lua tests/custom_npcs_test.lua` — custom NPC IDs from GUIDs, typed IDs / Wowhead links, list sorting, tracked-NPC decision
 - `lua tests/quest_links_test.lua` — status text placement after quest links (with/without `|r`)
-- `lua tests/plate_slots_test.lua` — nameplate slot layout: every position combination stays clear
+- `lua tests/plate_slots_test.lua` — nameplate slot layout (target, pips, threat, progress): every position combination stays clear
 - `lua tests/chat_history_test.lua` — history escape/serialize round trip, V1 blobs, trimming
 - `lua tests/smoke_test.lua` — loads all four addons against `tests/wow_mock.lua`, fires login/nameplate/quest/combat events and frame ticks, pokes every options checkbox/slider, and checks behaviour plus API call budgets (`-v` prints call counts). A mock, not the client: still `/reload` in game.
 
