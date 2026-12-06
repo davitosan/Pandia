@@ -19,7 +19,7 @@ local FindUnitByGUID = ns.FindUnitByGUID
 local PlateToken = ns.PlateToken
 local PlateTokenForGUID = ns.PlateTokenForGUID
 local CurrentPlates = ns.CurrentPlates
-local ContextAllowed = ns.ContextAllowed
+local ScanAllowed = ns.ScanAllowed
 local RaidIconPath = ns.RaidIconPath
 local Secret = PandiaQuestMarkersQuestLogic.Secret
 local DB
@@ -650,7 +650,7 @@ local function ApplyToastPortrait(btn, kind, unit)
 end
 
 local function UpdateActiveTargetToast()
-	if not DB or not DB.clickMark or not ContextAllowed() then
+	if not DB or not DB.clickMark or not ScanAllowed() then
 		toastPaused = false
 		HideClickMarkToast()
 		return

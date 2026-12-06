@@ -65,6 +65,13 @@ check("sorted 3", sorted[3].name, "Zed")
 check("unnamed last", sorted[4].id, 1412)
 check("sorted empty", #M.Sorted(nil), 0)
 
+-- Any enabled ---------------------------------------------------------------
+check("any enabled: nil", M.AnyEnabled(nil), false)
+check("any enabled: empty", M.AnyEnabled({}), false)
+check("any enabled: only disabled", M.AnyEnabled({ [5] = { enabled = false } }), false)
+check("any enabled: one on", M.AnyEnabled({ [5] = { enabled = false }, [6] = {} }), true)
+check("any enabled: bad entries", M.AnyEnabled({ x = {}, [7] = true }), false)
+
 -- Decision -------------------------------------------------------------------
 local d = M.Apply({ ok = false, related = false, reason = "not_related" }, false)
 check("custom marks", d.ok, true)

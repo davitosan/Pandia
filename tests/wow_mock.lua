@@ -510,7 +510,7 @@ function SetPortraitTexture(tex)
 end
 function IsInInstance()
 	count("IsInInstance")
-	return false, "none"
+	return W.instanceType ~= nil, W.instanceType or "none"
 end
 function IsInRaid()
 	count("IsInRaid")
@@ -521,7 +521,7 @@ function GetNumGroupMembers()
 end
 function IsInGroup()
 	count("IsInGroup")
-	return false
+	return W.inGroup or false
 end
 -- Distinct color per class so tests can tell which class colored a name.
 local CLASS_RGB = { MAGE = { 0.25, 0.78, 0.92 }, PALADIN = { 0.96, 0.55, 0.73 }, PRIEST = { 1, 1, 1 } }
