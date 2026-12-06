@@ -236,9 +236,9 @@ do
 	W.units.nameplate1target = { guid = "Player-1-D", name = "Dave", player = true, class = "DRUID" }
 	run("first point", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
 	check("one pip", lit() == 1, lit())
-	local kit = PandiaKit.PandiaNameplates
-	local realSetSlot = kit.SetSlot
-	kit.SetSlot = function(plate, key, ...)
+	local kit = PandiaPlateSlots
+	local realSetSlot = kit.Set
+	kit.Set = function(plate, key, ...)
 		if key == "target" then
 			error("attempt to perform boolean test on a secret value")
 		end
@@ -247,7 +247,7 @@ do
 	W.units.nameplate1.cp = 3
 	run("points with a secret ToT", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
 	check("pips update past a secret target name", lit() == 3, lit())
-	kit.SetSlot = realSetSlot
+	kit.Set = realSetSlot
 	W.units.nameplate1target = nil
 	run("remove scarab", W.RemovePlate, "nameplate1")
 end

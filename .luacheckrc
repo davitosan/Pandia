@@ -10,7 +10,7 @@ globals = {
 	"PandiaChatDB", "PandiaChatHistoryDB", "PandiaNameplatesDB", "PandiaQuestLinksDB", "PandiaQuestMarkersDB",
 	"PandiaChat_OnAddonCompartmentClick", "PandiaNameplates_OnAddonCompartmentClick",
 	"PandiaQuestLinks_OnAddonCompartmentClick", "PandiaQuestMarkers_OnAddonCompartmentClick",
-	"PandiaLauncher", "PandiaKit", "PandiaChatHistory", "PandiaChatHistoryCodec",
+	"PandiaLauncher", "PandiaKit", "PandiaPlateSlots", "PandiaChatHistory", "PandiaChatHistoryCodec",
 	"PandiaQuestLinksLinkLogic", "PandiaQuestMarkersQuestLogic", "PandiaQuestMarkersToastLogic", "PandiaQuestMarkersCustomLogic",
 	"PandiaChatLocale", "PandiaNameplatesLocale", "PandiaQuestLinksLocale", "PandiaQuestMarkersLocale",
 	-- test stubs

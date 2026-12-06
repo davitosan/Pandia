@@ -4,6 +4,8 @@
 
 local L = PandiaNameplatesLocale
 local Kit = PandiaKit.PandiaNameplates
+-- Shared with Quest Markers; the newest loaded copy upgrades this table in place.
+local Slots = PandiaPlateSlots
 local MAX_CP = 5
 local _, PLAYER_CLASS = UnitClass("player")
 local SHOW_CP_CLASS = PLAYER_CLASS == "ROGUE" or PLAYER_CLASS == "DRUID"
@@ -28,6 +30,9 @@ local POS_LABEL = {
 }
 
 local PIP_STEP = 24
+
+-- Slot stacking order, closest to the bar first (Quest Markers' progress is 40).
+local ORDER_PIPS, ORDER_THREAT, ORDER_TARGET = 10, 20, 30
 
 -- "nameplate3" -> "nameplate3target", built once per token.
 local TOT_TOKEN = setmetatable({}, {
@@ -300,7 +305,7 @@ end
 
 local function PaintName(f, unit, plate)
 	if not pass.nameOn then
-		Kit.ClearSlot(plate, "target")
+		Slots.Clear(plate, "target")
 		SetShownCached(f.name, "_nameShown", f, false)
 		return false
 	end
@@ -308,7 +313,7 @@ local function PaintName(f, unit, plate)
 	-- Avoid comparing unit names (can be secret on Forever); SetText accepts them.
 	local okName, name, second = pcall(UnitFullName, tot)
 	if not okName or (not Secret(name) and name == nil) then
-		Kit.ClearSlot(plate, "target")
+		Slots.Clear(plate, "target")
 		SetShownCached(f.name, "_nameShown", f, false)
 		return false
 	end
@@ -328,7 +333,7 @@ local function PaintName(f, unit, plate)
 	if not okWidth or Secret(width) or type(width) ~= "number" then
 		width = 133
 	end
-	Kit.SetSlot(plate, "target", f.name, pass.namePos, width, 12 * pass.nameScale)
+	Slots.Set(plate, "target", f.name, pass.namePos, width, 12 * pass.nameScale, 1, ORDER_TARGET)
 	-- Class color only for player ToTs. Pets / NPCs / unknown class stay white.
 	if not ApplyClassColor(f.name, tot) then
 		f.name:SetTextColor(1, 1, 1)
@@ -345,7 +350,7 @@ local function PaintCps(f, unit, plate)
 	-- Points > 0 always; empty pips only in cat form when hideAtZero is off.
 	local showCps = cp ~= nil and (cp > 0 or pass.catForm)
 	if not showCps then
-		Kit.ClearSlot(plate, "pips")
+		Slots.Clear(plate, "pips")
 		SetShownCached(f.cps, "_cpShown", f, false)
 		return false
 	end
@@ -356,7 +361,7 @@ local function PaintCps(f, unit, plate)
 		LayoutCps(f, vertical)
 	end
 	local long, short = (MAX_CP * PIP_STEP - 4) * pass.cpsScale, 20 * pass.cpsScale
-	Kit.SetSlot(plate, "pips", f.cps, pos, vertical and short or long, vertical and long or short, pass.cpsScale)
+	Slots.Set(plate, "pips", f.cps, pos, vertical and short or long, vertical and long or short, pass.cpsScale, ORDER_PIPS)
 	if f._cpScale ~= pass.cpsScale then
 		f._cpScale = pass.cpsScale
 		f.cps:SetScale(pass.cpsScale)
@@ -420,7 +425,7 @@ local function SecretThreatColor(fs, status)
 end
 
 local function HideThreat(f, plate)
-	Kit.ClearSlot(plate, "threat")
+	Slots.Clear(plate, "threat")
 	SetShownCached(f.threat, "_threatShown", f, false)
 	return false
 end
@@ -483,7 +488,7 @@ local function PaintThreat(f, unit, plate)
 			width = w
 		end
 	end
-	Kit.SetSlot(plate, "threat", fs, pass.threatPos, width, 12 * scale)
+	Slots.Set(plate, "threat", fs, pass.threatPos, width, 12 * scale, 1, ORDER_THREAT)
 	SetShownCached(fs, "_threatShown", f, true)
 	return true
 end
@@ -504,7 +509,7 @@ local function Paint(unit, plate)
 	local okCps, cpsShown = Kit.SafeCall(PaintCps, f, unit, plate)
 	local okThreat, threatShown = Kit.SafeCall(PaintThreat, f, unit, plate)
 	nameShown, cpsShown, threatShown = okName and nameShown, okCps and cpsShown, okThreat and threatShown
-	Kit.LayoutSlots(plate)
+	Slots.Layout(plate)
 	SetShownCached(f, "_shown", f, (nameShown or cpsShown or threatShown) and true or false)
 end
 
@@ -523,9 +528,9 @@ end
 local function HideOverlay(plate)
 	local f = plate and overlays[plate]
 	if f then
-		Kit.ClearSlot(plate, "target")
-		Kit.ClearSlot(plate, "pips")
-		Kit.ClearSlot(plate, "threat")
+		Slots.Clear(plate, "target")
+		Slots.Clear(plate, "pips")
+		Slots.Clear(plate, "threat")
 		SetShownCached(f, "_shown", f, false)
 	end
 end

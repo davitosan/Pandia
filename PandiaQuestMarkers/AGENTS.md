@@ -28,7 +28,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - Context off (Solo / Group / Raid / PvP checkbox, or the current instance does not match): hide quest icons and quest toast rows. Turning the context back on scans again. Tracked custom NPCs ignore the context (see Custom NPCs).
 - World objects: `TooltipDataProcessor` post-call, plus `GetWorldCursor` on mouseover and the 0.4s scan. Do not poll the cursor from `OnUpdate`. Wrap handlers in `pcall`.
 - No `COMBAT_LOG_EVENT_UNFILTERED` — free icons via dead unit / nameplate removed.
-- Plate progress (`plate.PandiaQuestProgress`): own frame on the nameplate with every open count on the mob side by side, each with an inline sword (kill) or bag (collect) icon, placed by the shared slot layout (`Kit.SetSlot` / `Kit.LayoutSlots`, key `progress`). Do not write into Blizzard's name text: it cuts at the bar's width. The kind comes from `C_QuestLog.GetQuestObjectives`; no icon when the objective cannot be matched.
+- Plate progress (`plate.PandiaQuestProgress`): own frame on the nameplate with every open count on the mob side by side, each with an inline sword (kill) or bag (collect) icon, placed by the shared slot layout (`Slots.Set` / `Slots.Layout` from `PandiaPlateSlots.lua`, key `progress`, order 40). Do not write into Blizzard's name text: it cuts at the bar's width. The kind comes from `C_QuestLog.GetQuestObjectives`; no icon when the objective cannot be matched.
 
 ## Custom NPCs
 
@@ -69,7 +69,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 
 ## Cross-addon
 
-- `plate.PandiaQuestMark` and `plate.PandiaSlots` are shared with Nameplates through the slot layout in `PandiaKit.lua`.
+- `plate.PandiaQuestMark` and `plate.PandiaSlots` are shared with Nameplates through the slot layout in `PandiaPlateSlots.lua` (versioned global, newest copy wins; bump its `VERSION` on any change).
 
 ## Do not
 

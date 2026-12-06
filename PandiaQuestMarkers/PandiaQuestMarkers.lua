@@ -5,6 +5,10 @@
 local ADDON, ns = ...
 local L = PandiaQuestMarkersLocale
 local Kit = PandiaKit[ADDON]
+-- Shared with Nameplates; the newest loaded copy upgrades this table in place.
+local Slots = PandiaPlateSlots
+-- Slot stacking order: outside Nameplates' pips (10), threat (20) and target name (30).
+local SLOT_ORDER_PROGRESS = 40
 local QuestLogic = PandiaQuestMarkersQuestLogic
 local CustomLogic = PandiaQuestMarkersCustomLogic
 local DB
@@ -805,8 +809,8 @@ local function HideProgress(plate)
 	local f = plate.PandiaQuestProgress
 	if f and f:IsShown() then
 		f:Hide()
-		Kit.ClearSlot(plate, "progress")
-		Kit.SafeCall(Kit.LayoutSlots, plate)
+		Slots.Clear(plate, "progress")
+		Kit.SafeCall(Slots.Layout, plate)
 	end
 end
 
@@ -837,8 +841,8 @@ local function ShowProgress(plate, text)
 		f:SetFrameLevel(level)
 	end
 	local pos = PROGRESS_VALID[DB.plateProgressPos] and DB.plateProgressPos or "BOTTOM"
-	Kit.SetSlot(plate, "progress", f, pos, f.shownWidth, PROGRESS_H)
-	Kit.SafeCall(Kit.LayoutSlots, plate)
+	Slots.Set(plate, "progress", f, pos, f.shownWidth, PROGRESS_H, 1, SLOT_ORDER_PROGRESS)
+	Kit.SafeCall(Slots.Layout, plate)
 	f:Show()
 end
 
