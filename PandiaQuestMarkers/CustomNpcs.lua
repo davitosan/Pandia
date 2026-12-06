@@ -24,7 +24,11 @@ end
 
 local function Changed()
 	ns.InvalidateDecisions()
-	if ns.ApplyContextGate() then
+	-- The list decides whether scanning stays on while the context is off.
+	ns.InvalidateContext()
+	local allowed = ns.ApplyContextGate()
+	ns.UpdateTicker(allowed)
+	if allowed then
 		ns.ScanVisible()
 	end
 	if RefreshList then
@@ -98,7 +102,7 @@ end
 ns.TrackUnit = TrackUnit
 
 -- Unit right-click menu ---------------------------------------------------------
--- Target, focus and boss frames. Players and secret guids (instances) get no entry.
+-- Target, focus and boss frames. Players and secret guids get no entry.
 local MENU_TAGS = { MENU_UNIT_TARGET = "target", MENU_UNIT_FOCUS = "focus", MENU_UNIT_BOSS = false }
 
 local function AddMenuEntry(tag, fallbackUnit)

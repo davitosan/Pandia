@@ -25,7 +25,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - `UnitIsTapDenied`: when option **Skip mobs tagged by others** is on (default), skip (and drop) mobs tagged by someone outside the group; free or group-tagged stay eligible. Re-check on `UNIT_FACTION`.
 - Debug chat output has no option (removed from the UI). To turn it on for troubleshooting, set `["debug"] = true` in `WTF/Account/<account>/SavedVariables/PandiaQuestMarkers.lua` with the game closed.
 - Secret/missing tooltip → `uncertain`: **hold** existing marks and sound-only detects; do not `ForgetGUID` (that re-arms detect sound).
-- Context off (Solo / Group / Raid / PvP checkbox, or the current instance does not match): hide plate icons and the toast. Turning the context back on scans again.
+- Context off (Solo / Group / Raid / PvP checkbox, or the current instance does not match): hide quest icons and quest toast rows. Turning the context back on scans again. Tracked custom NPCs ignore the context (see Custom NPCs).
 - World objects: `TooltipDataProcessor` post-call, plus `GetWorldCursor` on mouseover and the 0.4s scan. Do not poll the cursor from `OnUpdate`. Wrap handlers in `pcall`.
 - No `COMBAT_LOG_EVENT_UNFILTERED` — free icons via dead unit / nameplate removed.
 - Plate progress (`plate.PandiaQuestProgress`): own frame on the nameplate with every open count on the mob side by side, each with an inline sword (kill) or bag (collect) icon, placed by the shared slot layout (`Kit.SetSlot` / `Kit.LayoutSlots`, key `progress`). Do not write into Blizzard's name text: it cuts at the bar's width. The kind comes from `C_QuestLog.GetQuestObjectives`; no icon when the objective cannot be matched.
@@ -34,7 +34,8 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 
 - `DB.customNpcs[npcID] = { name, enabled }`, account-wide. Matched by NPC ID (GUID field 6, `Creature`/`Vehicle` only), never by name.
 - `ComputeDecision` checks the list before giving up on "not related": a tracked NPC is `ok` (reason `custom`) whatever its quest state, keeping questID/progress when it also has a quest. **Skip mobs tagged by others** still applies. Everything after the decision (icons, 8-icon cap, sound, toast, death release) is the quest path unchanged.
-- Inside instances the GUID is secret (`UnitGUIDSafe` → nil), so custom NPCs are not matched there. A name fallback cannot work either: names are secret too, and marks/toast rows are keyed by guid.
+- Instances: Forever does **not** hide NPC GUIDs from addons inside dungeons (checked in game, 2026-12), despite the 12.0 retail notes. So custom NPCs match there through the same `UnitGUIDSafe` path. If a guid is ever secret, it is nil and simply not matched; do not add a name fallback (names can be secret too, and marks/toast rows are keyed by guid).
+- Custom NPCs ignore the Solo / Group / Raid / PvP context. `ScanAllowed()` (context on, or any enabled entry via `CustomLogic.AnyEnabled`) gates the ticker, scan, nameplate events and toast. `ContextAllowed()` still gates quest marking and world objects: with the context off, `QuestMarkDecision` returns the shared read-only `CONTEXT_OFF` decision for every non-tracked guid before any tooltip scan.
 - List changes call `InvalidateDecisions()` and rescan, so removed NPCs drop their marks on the next pass.
 - Add points: unit menu (`MENU_UNIT_TARGET`, `MENU_UNIT_FOCUS`, `MENU_UNIT_BOSS`; no entry for players or secret guids), options "Add current target", typed ID or Wowhead `npc=` link. No slash command.
 
@@ -42,7 +43,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 
 - Quest decisions are cached per guid (`QuestMarkDecision`, ≤1s, wiped on quest-log / faction / tap-option changes). Do not call `C_TooltipInfo.GetUnit` outside `ComputeDecision`.
 - Find units by guid through the nameplate map (`tokenByGuid`, kept by `NAME_PLATE_UNIT_*` and each scan); `CurrentPlates()` fetches `GetNamePlates` once per frame.
-- Context (solo/group/raid/pvp) is cached and recomputed on `PLAYER_ENTERING_WORLD`, zone, roster and option changes. The 0.4s ticker only runs while the context allows marking.
+- Context (solo/group/raid/pvp) and the custom-only flag are cached and recomputed on `PLAYER_ENTERING_WORLD`, zone, roster, option and custom-list changes. The 0.4s ticker only runs while `ScanAllowed()`.
 - Quest-log / roster bursts set flags for the next tick; `UNIT_FACTION` only matters for nameplate / target / mouseover tokens.
 - Per-guid tables (`sounded`, `heard`, `suppressed`, …) are pruned after 5 minutes unseen.
 - The toast skips unchanged shell layout, secure attributes and portraits.

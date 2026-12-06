@@ -353,6 +353,20 @@ do
 	check("same npc id marked", marked(2))
 	check("other npc not marked", not marked(3))
 	check("yeti on toast", toastShows("Rare Yeti"))
+	-- Dungeon group with "Group" off (the default): tracked NPCs only, no quest mobs.
+	questMob("nameplate5", "Dungeon Kobold", "Creature-0-1-1-1-779-0D", 53)
+	W.inGroup, W.instanceType = true, "party"
+	run("enter dungeon group", W.Fire, "GROUP_ROSTER_UPDATE")
+	run("tick in dungeon", W.Frames, 10, 0.05)
+	check("tracked yeti marked in dungeon group", marked(1) and marked(2))
+	check("quest mob not marked with group off", not marked(5))
+	check("yeti on toast in dungeon", toastShows("Rare Yeti"))
+	check("quest mob not on toast with group off", not toastShows("Dungeon Kobold"))
+	W.inGroup, W.instanceType = nil, nil
+	run("leave dungeon group", W.Fire, "GROUP_ROSTER_UPDATE")
+	run("tick after leaving group", W.Frames, 10, 0.05)
+	check("quest mob marked again solo", marked(5))
+	run("cleanup dungeon kobold", W.RemovePlate, "nameplate5")
 	buttons = openMenu("MENU_UNIT_TARGET", "nameplate1")
 	check("menu offers untrack", #buttons == 1 and buttons[1].text == PandiaQuestMarkersLocale.CUSTOM_MENU_UNTRACK)
 	W.units.nameplate4target = { guid = "Player-1-Q", name = "Hero", player = true }

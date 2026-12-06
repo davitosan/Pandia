@@ -190,6 +190,9 @@ end
 -- Cached: recomputed only after PLAYER_ENTERING_WORLD, zone, roster, or option changes
 -- (it was three API calls on every rendered frame).
 local contextCache
+-- Tracked custom NPCs keep the scan running when the context is off (for example a dungeon
+-- group with "Group" unchecked); only they are marked then. Cached with the context.
+local customOnlyCache
 
 local function ContextAllowed()
 	if contextCache == nil then
@@ -198,8 +201,23 @@ local function ContextAllowed()
 	return contextCache
 end
 
+-- True when anything may be marked: the full context, or tracked custom NPCs only.
+local function ScanAllowed()
+	if ContextAllowed() then
+		return true
+	end
+	if customOnlyCache == nil then
+		if not DB then
+			return false
+		end
+		customOnlyCache = CustomLogic.AnyEnabled(DB.customNpcs)
+	end
+	return customOnlyCache
+end
+
 local function InvalidateContext()
 	contextCache = nil
+	customOnlyCache = nil
 end
 
 local function UnitGUIDSafe(unit)
@@ -309,8 +327,12 @@ local function SkipTapDenied(unit)
 	return DB and DB.skipTapDenied ~= false and UnitTapDenied(unit) or false
 end
 
--- Tracked custom NPC entry for this guid, or nil. Inside instances the guid is secret, so
--- UnitGUIDSafe already returned nil and nothing is matched.
+-- Tracked custom NPC entry for this guid, or nil. Works inside instances: Forever does not hide
+-- NPC GUIDs there (checked in a dungeon, 2026-12). A secret guid is nil here and matches nothing.
+local function IsTrackedGUID(guid)
+	return guid ~= nil and DB ~= nil and CustomLogic.Tracked(DB.customNpcs, CustomLogic.NpcIdFromGUID(guid)) ~= nil
+end
+
 local function CustomEntry(guid, unit)
 	local entry = DB and CustomLogic.Tracked(DB.customNpcs, CustomLogic.NpcIdFromGUID(guid))
 	-- Typed in by ID: learn the name the first time the NPC is seen, for the options list.
@@ -389,11 +411,18 @@ local function ExpireDecisions(now)
 	end
 end
 
+-- Shared and read-only: returned for every non-custom unit while the context is off.
+local CONTEXT_OFF = EarlyDecision("context_off")
+
 local function QuestMarkDecision(unit)
 	if type(unit) ~= "string" or unit == "" then
 		return EarlyDecision("bad_unit")
 	end
 	local guid = UnitGUIDSafe(unit)
+	-- Context off: only tracked custom NPCs, and no tooltip scan for anything else.
+	if not ContextAllowed() and not IsTrackedGUID(guid) then
+		return CONTEXT_OFF
+	end
 	if guid then
 		local cached = decisionCache[guid]
 		if cached then
@@ -886,20 +915,24 @@ end
 -- Tracks the last applied context so turning marking off hides icons already on plates.
 local contextOpen = false
 
+local contextFull = false
+
+-- True while anything may be marked (see ScanAllowed). Dropping from the full context to
+-- custom-only hides every icon; the next scan puts tracked NPCs back.
 local function ApplyContextGate()
-	local allowed = ContextAllowed()
-	if allowed then
-		contextOpen = true
-		return true
-	end
-	if contextOpen then
-		contextOpen = false
+	local full = ContextAllowed()
+	local allowed = full or ScanAllowed()
+	if contextOpen and ((not allowed) or (contextFull and not full)) then
 		HideAllPlateIcons()
 	end
-	return false
+	contextOpen = allowed
+	contextFull = full
+	return allowed
 end
 ns.ApplyContextGate = ApplyContextGate
 ns.ContextAllowed = ContextAllowed
+ns.ScanAllowed = ScanAllowed
+ns.InvalidateContext = InvalidateContext
 
 -- guid <-> nameplate token, kept by NAME_PLATE_UNIT_ADDED/REMOVED and refreshed by each scan.
 -- Replaces a pcall(UnitGUID) over every plate for each lookup.
@@ -1113,7 +1146,7 @@ end
 
 local function ConsiderUnit(unit, source)
 	source = source or "nameplate"
-	if not ContextAllowed() then
+	if not ScanAllowed() then
 		return
 	end
 	local guid = UnitGUIDSafe(unit)
@@ -1218,7 +1251,7 @@ local function ConsiderUnit(unit, source)
 end
 
 local function ScanVisible()
-	if not DB or not ContextAllowed() then
+	if not DB or not ScanAllowed() then
 		return
 	end
 	ConsiderUnit("mouseover", "mouseover")
@@ -1242,7 +1275,9 @@ ns.ScanVisible = ScanVisible
 local function SetContextFlag(key, checked)
 	DB[key] = checked and true or false
 	InvalidateContext()
-	if ApplyContextGate() then
+	local allowed = ApplyContextGate()
+	ns.UpdateTicker(allowed)
+	if allowed then
 		ScanVisible()
 	end
 end
@@ -1340,7 +1375,7 @@ local function OnTick(_, dt)
 	ScanVisible()
 end
 
--- The 0.4s scan only runs while the context allows marking.
+-- The 0.4s scan only runs while the context allows marking, or custom NPCs are tracked.
 local function UpdateTicker(allowed)
 	if allowed then
 		if not events:GetScript("OnUpdate") then
@@ -1351,6 +1386,7 @@ local function UpdateTicker(allowed)
 		events:SetScript("OnUpdate", nil)
 	end
 end
+ns.UpdateTicker = UpdateTicker
 
 local function IsWatchedUnit(unit)
 	return type(unit) == "string" and (unit:find("^nameplate") or unit == "target" or unit == "mouseover")

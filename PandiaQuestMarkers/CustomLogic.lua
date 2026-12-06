@@ -34,6 +34,20 @@ function M.Tracked(list, npcID)
 	return entry
 end
 
+-- True when at least one entry is enabled: tracked NPCs keep scanning on while the
+-- Solo / Group / Raid / PvP context is off.
+function M.AnyEnabled(list)
+	if type(list) ~= "table" then
+		return false
+	end
+	for id, entry in pairs(list) do
+		if type(id) == "number" and type(entry) == "table" and entry.enabled ~= false then
+			return true
+		end
+	end
+	return false
+end
+
 -- npcID typed by the player: "12345", "  12345 ", or a link such as ".../npc=12345/name".
 function M.ParseInput(text)
 	if type(text) ~= "string" then
