@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.10
 
 - Addon list description (Notes) updated in every language to cover the 1.0.9 features
 
