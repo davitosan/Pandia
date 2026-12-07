@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.9
 
 - Quest progress on nameplates shares one layout with Pandia Nameplates, so it stays clear of new Nameplates elements such as threat %, even when the two addons are on different versions (from this release on)
 - Track your own NPCs: right-click a target or focus frame and pick "Track with Pandia Quest Markers", or add an NPC ID / Wowhead link on the new Custom NPCs options page. Tracked NPCs are marked like quest mobs (same icons, sound and click-to-mark toast), even without a quest

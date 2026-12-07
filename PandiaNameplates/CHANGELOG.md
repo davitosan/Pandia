@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.9
 
 - New Threat module: your threat % on each mob that has you on its threat list, on its nameplate. Yellow when you are above the tank, orange when you are tanking but about to lose it, red when you are tanking. Pick its position and scale, or turn it off
 - Options are split into one page per module: Target-of-target, Threat, Combo points, then Minimap
