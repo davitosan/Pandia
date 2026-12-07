@@ -10,7 +10,7 @@ Append colored, configurable status text after `|Hquest:…|h` chat links (faile
 
 - `PandiaQuestLinks.toc` — Forever load gate, `PandiaQuestLinksDB`, compartment hook
 - `LinkLogic.lua` — pure link annotation (`PandiaQuestLinksLinkLogic`); covered by `../tests/quest_links_test.lua`
-- `PandiaQuestLinks.lua` — chat filter, options canvas, color picker
+- `PandiaQuestLinks.lua` — chat filter, options pages (parent blurb, Status text, then the launcher's Minimap), color picker
 - `Locales.lua` → `PandiaQuestLinksLocale`
 
 ## Forever / API notes

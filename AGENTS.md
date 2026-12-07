@@ -70,6 +70,7 @@ Unrelated local WIP: leave it unstaged or on its own branch — do not fold it i
 - Wrap secret-prone calls in `pcall`, but use `Kit.SafeCall` around whole handlers so real bugs still reach BugSack (errors mentioning "secret" stay silent).
 - Hot paths: no per-frame API calls (throttle first, then work), no tables/closures created per tick, and remember what was applied to a frame so repeats skip `SetFont`/`SetPoint`/`SetAttribute`.
 - Options: custom canvas via `Settings.RegisterCanvasLayoutCategory` (avoids Settings control taint); register with `C_Timer.After(0, …)` off `ADDON_LOADED`.
+- Options layout (Nameplates, Quest Markers, Quest Links): a short parent page (a blurb naming the pages), then one canvas subcategory per feature, each opening with `Kit.AddSectionHeader` named like the page; the launcher's Minimap page is last. Rows are 34px tall with the label column as wide as the widest localized label. The compartment opens the first feature page. `tests/smoke_test.lua` checks each addon's page order.
 - Minimap options: `Launcher.lua` registers a **Minimap** subcategory under each addon's category (`RegisterSubcategory`).
 - Addon compartment → `Pandia*_OnAddonCompartmentClick` → open category by `GetID()`; block in combat.
 - No slash commands in these addons (options UI only).

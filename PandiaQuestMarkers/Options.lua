@@ -15,7 +15,6 @@ local ApplyContextGate = ns.ApplyContextGate
 local ScanVisible = ns.ScanVisible
 local DB
 
-local canvas
 local widgets = {}
 
 local HasWowDropdown = Kit.HasWowDropdown
@@ -31,8 +30,9 @@ local function RefreshDropdown(drop)
 	end
 end
 
+-- Every page refreshes every widget: all pages are built together, so all widgets exist.
 local function RefreshCanvas()
-	if not canvas or not DB then
+	if not widgets.solo or not DB then
 		return
 	end
 	widgets.solo:SetChecked(DB.solo)
@@ -65,8 +65,10 @@ end
 -- Every row is ROW_H tall with label and control centered on the same line.
 local ROW_H = 34
 local SECTION_GAP = 16
+-- One label column for every page, as wide as the widest label (MeasureLabels).
+local labelW, controlX = 240, 268
 
-local function AddRowLabel(parent, y, text, labelW)
+local function AddRowLabel(parent, y, text)
 	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	label:SetPoint("LEFT", parent, "TOPLEFT", 16, y - 16)
 	label:SetWidth(labelW)
@@ -75,16 +77,16 @@ local function AddRowLabel(parent, y, text, labelW)
 	label:SetText(text)
 end
 
-local function AddCheckRow(parent, y, labelText, onClick, labelW, controlX)
-	AddRowLabel(parent, y, labelText, labelW)
+local function AddCheckRow(parent, y, labelText, onClick)
+	AddRowLabel(parent, y, labelText)
 	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	check:SetPoint("TOPLEFT", controlX, y)
 	check:SetScript("OnClick", onClick)
 	return check, y - ROW_H
 end
 
-local function AddChoiceDropdown(parent, y, labelText, keys, getKey, setKey, labelFn, labelW, controlX)
-	AddRowLabel(parent, y, labelText, labelW)
+local function AddChoiceDropdown(parent, y, labelText, keys, getKey, setKey, labelFn)
+	AddRowLabel(parent, y, labelText)
 
 	if HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
@@ -149,8 +151,8 @@ local function SoundWhenSummary()
 	return table.concat(parts, ", ")
 end
 
-local function AddMultiCheckboxDropdown(parent, y, labelText, keys, labelFn, isOn, setOn, summaryFn, labelW, controlX)
-	AddRowLabel(parent, y, labelText, labelW)
+local function AddMultiCheckboxDropdown(parent, y, labelText, keys, labelFn, isOn, setOn, summaryFn)
+	AddRowLabel(parent, y, labelText)
 
 	if HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
@@ -207,69 +209,95 @@ local function AddMultiCheckboxDropdown(parent, y, labelText, keys, labelFn, isO
 	return btn, y - ROW_H
 end
 
-local function BuildCanvas()
-	canvas = CreateFrame("Frame")
-	canvas:Hide()
-	canvas.OnCommit = function() end
-	canvas.OnDefault = function() end
-	canvas.OnRefresh = RefreshCanvas
-	canvas:SetScript("OnShow", RefreshCanvas)
+local function NewCanvas()
+	local frame = CreateFrame("Frame")
+	frame:Hide()
+	frame.OnCommit = function() end
+	frame.OnDefault = function() end
+	frame.OnRefresh = RefreshCanvas
+	frame:SetScript("OnShow", RefreshCanvas)
+	return frame
+end
 
-	local y = -16
-	local labelW = 240
-	do
-		local probe = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		local widest = 0
-		local texts = { L.CLICK_MARK, L.SKIP_TAP_DENIED, L.PLATE_PROGRESS, L.PLATE_PROGRESS_SHOW, L.PLATE_PROGRESS_POS, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL }
-		for i = 1, #texts do
-			probe:SetText(texts[i])
-			local sw = probe:GetStringWidth() or 0
-			if sw > widest then
-				widest = sw
-			end
-		end
-		probe:Hide()
-		if widest > 1 then
-			labelW = math.ceil(widest + 8)
+local function MeasureLabels(frame)
+	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	local widest = 0
+	local texts = {
+		L.CLICK_MARK, L.SKIP_TAP_DENIED,
+		L.PLATE_PROGRESS, L.PLATE_PROGRESS_SHOW, L.PLATE_PROGRESS_POS,
+		L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL,
+	}
+	for i = 1, #texts do
+		probe:SetText(texts[i])
+		local sw = probe:GetStringWidth() or 0
+		if sw > widest then
+			widest = sw
 		end
 	end
-	local controlX = 16 + labelW + 12
-	y = AddSectionHeader(canvas, y, L.SECTION_CONTEXT)
-	widgets.solo = AddLabeledCheck(canvas, 16, y, L.CTX_SOLO, function(self)
+	probe:Hide()
+	if widest > 1 then
+		labelW = math.ceil(widest + 8)
+	end
+	controlX = 16 + labelW + 12
+end
+
+local function BuildParentCanvas()
+	local frame = NewCanvas()
+	local blurb = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	blurb:SetPoint("TOPLEFT", 16, -16)
+	blurb:SetWidth(480)
+	blurb:SetJustifyH("LEFT")
+	blurb:SetText(L.OPTIONS_BLURB)
+	MeasureLabels(frame)
+	return frame
+end
+
+local function BuildMarkingCanvas()
+	local frame = NewCanvas()
+	local y = AddSectionHeader(frame, -16, L.SECTION_MARKING)
+	local caption = frame:CreateFontString(nil, "ARTWORK", "GameFontNormal")
+	caption:SetPoint("TOPLEFT", 16, y)
+	caption:SetText(L.SECTION_CONTEXT)
+	y = y - 18
+	widgets.solo = AddLabeledCheck(frame, 16, y, L.CTX_SOLO, function(self)
 		SetContextFlag("solo", self:GetChecked())
 	end)
-	widgets.group = AddLabeledCheck(canvas, 140, y, L.CTX_GROUP, function(self)
+	widgets.group = AddLabeledCheck(frame, 140, y, L.CTX_GROUP, function(self)
 		SetContextFlag("group", self:GetChecked())
 	end)
-	widgets.raid = AddLabeledCheck(canvas, 264, y, L.CTX_RAID, function(self)
+	widgets.raid = AddLabeledCheck(frame, 264, y, L.CTX_RAID, function(self)
 		SetContextFlag("raid", self:GetChecked())
 	end)
-	widgets.pvp = AddLabeledCheck(canvas, 388, y, L.CTX_PVP, function(self)
+	widgets.pvp = AddLabeledCheck(frame, 388, y, L.CTX_PVP, function(self)
 		SetContextFlag("pvp", self:GetChecked())
 	end)
-	y = y - ROW_H
-	widgets.clickMark, y = AddCheckRow(canvas, y, L.CLICK_MARK, function(self)
+	y = y - ROW_H - SECTION_GAP / 2
+	widgets.clickMark, y = AddCheckRow(frame, y, L.CLICK_MARK, function(self)
 		DB.clickMark = self:GetChecked() and true or false
 		if not DB.clickMark then
 			HideClickMarkToast()
 		end
-	end, labelW, controlX)
-	widgets.skipTapDenied, y = AddCheckRow(canvas, y, L.SKIP_TAP_DENIED, function(self)
+	end)
+	widgets.skipTapDenied = AddCheckRow(frame, y, L.SKIP_TAP_DENIED, function(self)
 		DB.skipTapDenied = self:GetChecked() and true or false
 		ns.InvalidateDecisions()
 		if ApplyContextGate() then
 			ScanVisible()
 		end
-	end, labelW, controlX)
+	end)
+	return frame
+end
 
-	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_PROGRESS)
-	widgets.plateProgress, y = AddCheckRow(canvas, y, L.PLATE_PROGRESS, function(self)
+local function BuildProgressCanvas()
+	local frame = NewCanvas()
+	local y = AddSectionHeader(frame, -16, L.SECTION_PROGRESS)
+	widgets.plateProgress, y = AddCheckRow(frame, y, L.PLATE_PROGRESS, function(self)
 		DB.plateProgress = self:GetChecked() and true or false
 		if ApplyContextGate() then
 			ScanVisible()
 		end
-	end, labelW, controlX)
-	widgets.plateProgressShow, y = AddChoiceDropdown(canvas, y, L.PLATE_PROGRESS_SHOW, ns.PROGRESS_SHOW, function()
+	end)
+	widgets.plateProgressShow, y = AddChoiceDropdown(frame, y, L.PLATE_PROGRESS_SHOW, ns.PROGRESS_SHOW, function()
 		return L["SHOW_" .. tostring(DB.plateProgressShow)] and DB.plateProgressShow or "all"
 	end, function(show)
 		DB.plateProgressShow = show
@@ -279,8 +307,8 @@ local function BuildCanvas()
 		end
 	end, function(show)
 		return L["SHOW_" .. show]
-	end, labelW, controlX)
-	widgets.plateProgressPos, y = AddChoiceDropdown(canvas, y, L.PLATE_PROGRESS_POS, ns.PROGRESS_POSITIONS, function()
+	end)
+	widgets.plateProgressPos = AddChoiceDropdown(frame, y, L.PLATE_PROGRESS_POS, ns.PROGRESS_POSITIONS, function()
 		return L["POS_" .. tostring(DB.plateProgressPos)] and DB.plateProgressPos or "BOTTOM"
 	end, function(pos)
 		DB.plateProgressPos = pos
@@ -289,13 +317,17 @@ local function BuildCanvas()
 		end
 	end, function(pos)
 		return L["POS_" .. pos]
-	end, labelW, controlX)
+	end)
+	return frame
+end
 
-	y = AddSectionHeader(canvas, y - SECTION_GAP, L.SECTION_SOUND)
-	widgets.sound, y = AddCheckRow(canvas, y, L.SOUND_ENABLE, function(self)
+local function BuildSoundCanvas()
+	local frame = NewCanvas()
+	local y = AddSectionHeader(frame, -16, L.SECTION_SOUND)
+	widgets.sound, y = AddCheckRow(frame, y, L.SOUND_ENABLE, function(self)
 		DB.sound = self:GetChecked() and true or false
-	end, labelW, controlX)
-	widgets.soundWhen, y = AddMultiCheckboxDropdown(canvas, y, L.SOUND_WHEN, SOUND_WHEN_KEYS, function(key)
+	end)
+	widgets.soundWhen, y = AddMultiCheckboxDropdown(frame, y, L.SOUND_WHEN, SOUND_WHEN_KEYS, function(key)
 		return SOUND_WHEN_LABEL[key]()
 	end, function(key)
 		DB.soundWhen = DB.soundWhen or Defaults().soundWhen
@@ -303,54 +335,58 @@ local function BuildCanvas()
 	end, function(key, on)
 		DB.soundWhen = DB.soundWhen or Defaults().soundWhen
 		DB.soundWhen[key] = on and true or false
-	end, SoundWhenSummary, labelW, controlX)
+	end, SoundWhenSummary)
 
 	local soundY = y
-	widgets.soundKey, y = AddChoiceDropdown(canvas, y, L.SOUND, SOUND_KEYS, function()
+	widgets.soundKey, y = AddChoiceDropdown(frame, y, L.SOUND, SOUND_KEYS, function()
 		return SOUND_ID[DB.soundKey] and DB.soundKey or "friend"
 	end, function(key)
 		DB.soundKey = key
 	end, function(key)
 		return SOUND_LABEL[key]()
-	end, labelW, controlX)
-	local preview = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
+	end)
+	local preview = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
 	preview:SetSize(90, 22)
-	preview:SetPoint("LEFT", canvas, "TOPLEFT", controlX + 188, soundY - 16)
+	preview:SetPoint("LEFT", frame, "TOPLEFT", controlX + 188, soundY - 16)
 	preview:SetText(L.SOUND_PREVIEW)
 	preview:SetScript("OnClick", PlayConfiguredSound)
 	widgets.soundPreview = preview
 
-	widgets.soundChannel, y = AddChoiceDropdown(canvas, y, L.SOUND_CHANNEL, CHANNELS, function()
+	widgets.soundChannel = AddChoiceDropdown(frame, y, L.SOUND_CHANNEL, CHANNELS, function()
 		return CHANNEL_LABEL[DB.soundChannel] and DB.soundChannel or "SFX"
 	end, function(key)
 		DB.soundChannel = key
 	end, function(key)
 		return CHANNEL_LABEL[key]()
-	end, labelW, controlX)
-
-	return canvas
+	end)
+	return frame
 end
 
-local optionsCategory
+local optionsCategory, firstModuleCategory
 
+-- Same layout as Pandia Nameplates: a short parent page, one page per feature,
+-- then Custom NPCs and the launcher's Minimap page last.
 local function RegisterOptions()
-	local frame = BuildCanvas()
-	local category, layout = Settings.RegisterCanvasLayoutCategory(frame, L.OPTIONS_TITLE)
+	local parent, layout = Settings.RegisterCanvasLayoutCategory(BuildParentCanvas(), L.OPTIONS_TITLE)
 	if layout and layout.AddAnchorPoint then
 		layout:AddAnchorPoint("TOPLEFT", 10, -10)
 		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
 	end
-	Settings.RegisterAddOnCategory(category)
-	ns.RegisterCustomOptions(category)
-	PandiaLauncher.PandiaQuestMarkers.RegisterSubcategory(category)
-	optionsCategory = category
+	Settings.RegisterAddOnCategory(parent)
+	firstModuleCategory = Settings.RegisterCanvasLayoutSubcategory(parent, BuildMarkingCanvas(), L.SECTION_MARKING)
+	Settings.RegisterCanvasLayoutSubcategory(parent, BuildProgressCanvas(), L.SECTION_PROGRESS)
+	Settings.RegisterCanvasLayoutSubcategory(parent, BuildSoundCanvas(), L.SECTION_SOUND)
+	ns.RegisterCustomOptions(parent)
+	PandiaLauncher.PandiaQuestMarkers.RegisterSubcategory(parent)
+	optionsCategory = parent
 end
 
 function PandiaQuestMarkers_OnAddonCompartmentClick()
-	if InCombatLockdown() or not optionsCategory then
+	local category = firstModuleCategory or optionsCategory
+	if InCombatLockdown() or not category then
 		return
 	end
-	Settings.OpenToCategory(optionsCategory:GetID())
+	Settings.OpenToCategory(category:GetID())
 end
 
 function ns.OptionsOnDBReady(db)
