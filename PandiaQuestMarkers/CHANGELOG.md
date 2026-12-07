@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Options are split into one page per feature, like Pandia Nameplates: Marking, Nameplate progress, Sound, Custom NPCs, then Minimap
 - Quest progress on nameplates shares one layout with Pandia Nameplates, so it stays clear of new Nameplates elements such as threat %, even when the two addons are on different versions (from this release on)
 - Track your own NPCs: right-click a target or focus frame and pick "Track with Pandia Quest Markers", or add an NPC ID / Wowhead link on the new Custom NPCs options page. Tracked NPCs are marked like quest mobs (same icons, sound and click-to-mark toast), even without a quest
 - Custom NPCs are matched by NPC ID and saved for the whole account. They work in the open world only: the game hides NPC IDs and names from addons inside instances, and the right-click menu says so there

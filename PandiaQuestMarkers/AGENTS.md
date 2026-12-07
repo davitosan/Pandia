@@ -15,7 +15,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 - `CustomNpcs.lua` — custom NPC add/remove, unit right-click menu entry (`Menu.ModifyMenu`), "Custom NPCs" options subpage
 - `PandiaQuestMarkers.lua` — marking state, quest decisions, plate icons, scanning, events (exports helpers on `ns`)
 - `Toast.lua` — click-to-mark toast (secure rows, shells)
-- `Options.lua` — settings canvas
+- `Options.lua` — options pages: a parent page (blurb), then Marking, Nameplate progress, Sound; `CustomNpcs.lua` adds Custom NPCs and the launcher adds Minimap last. The compartment opens Marking
 - `Locales.lua` → `PandiaQuestMarkersLocale`
 
 ## Quest / tooltip logic
@@ -59,7 +59,7 @@ Raid-target-style icons on quest-related nameplates; optional detect sound; clic
 
 ## Options
 
-- Row labels take the width of the widest localized string (`GetStringWidth` + padding). Controls sit to the right of that. Do not freeze the label column at 140px.
+- Row labels take the width of the widest localized string (`GetStringWidth` + padding). Controls sit to the right of that. Do not freeze the label column at 140px. One label column is shared by every page (`MeasureLabels` on the parent page), so add new row labels to its list.
 
 ## Sound
 
