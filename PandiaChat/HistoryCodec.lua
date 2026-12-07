@@ -2,7 +2,7 @@
 PandiaChatHistoryCodec = PandiaChatHistoryCodec or {}
 local M = PandiaChatHistoryCodec
 
-M.VERSION = 2
+M.VERSION = 3
 
 local ESC = { ["\\"] = "\\\\", ["\n"] = "\\n", ["\r"] = "\\r", ["\t"] = "\\t" }
 local UNESC = { n = "\n", r = "\r", t = "\t", ["\\"] = "\\" }
@@ -41,6 +41,65 @@ function M.HexToColor(hex)
 	return tonumber(r, 16) / 255, tonumber(g, 16) / 255, tonumber(b, 16) / 255
 end
 
+-- Battle.net names ------------------------------------------------------------------
+-- Chat shows a Battle.net friend's name as a Kstring such as "|Kq2|k", and BNplayer links
+-- carry the friend's bnetAccountID. Both are temporary IDs for this session only, so a saved
+-- line replayed next session names whichever friend got that ID now. Saved lines store the
+-- friend's BattleTag between MARK bytes instead and get a fresh Kstring/ID on restore.
+local MARK = "\001"
+M.MARK = MARK
+local KSTRING = "|K%a%d+|k"
+local MARKED = MARK .. "([^" .. MARK .. "]*)" .. MARK
+
+-- lookup(kstring) -> battleTag or nil. Unknown Kstrings become an empty mark (shown as unknown).
+function M.StabilizeBNet(text, lookup)
+	if type(text) ~= "string" or not text:find("|K", 1, true) then
+		return text
+	end
+	return (text:gsub(KSTRING, function(k)
+		local tag = lookup and lookup(k)
+		if type(tag) ~= "string" or tag:find("[|:" .. MARK .. "]") then
+			tag = ""
+		end
+		return MARK .. tag .. MARK
+	end))
+end
+
+-- "Name#1234" -> "Name"
+function M.ShortTag(tag)
+	return (tag:gsub("#%d+$", ""))
+end
+
+-- resolve(battleTag) -> kstring, bnetAccountID for the current session, or nil.
+-- Unresolved friends show their BattleTag name (or `unknown`) and lose the BNplayer link,
+-- so clicking a restored name never whispers someone else.
+function M.ResolveBNet(text, resolve, unknown)
+	if type(text) ~= "string" or not text:find(MARK, 1, true) then
+		return text
+	end
+	unknown = unknown or "?"
+	local function Plain(tag)
+		if tag == "" then
+			return unknown
+		end
+		local k = resolve and resolve(tag)
+		return k or M.ShortTag(tag)
+	end
+	text = text:gsub("|HBNplayer:([^|]*)|h(.-)|h", function(data, display)
+		local tag, rest = data:match("^" .. MARKED .. ":[^:]*(.*)$")
+		local k, id
+		if tag and tag ~= "" and resolve then
+			k, id = resolve(tag)
+		end
+		if not (k and id) then
+			return (display:gsub(MARKED, Plain))
+		end
+		rest = rest:gsub(MARKED, Plain)
+		return "|HBNplayer:" .. k .. ":" .. tostring(id) .. rest .. "|h" .. display:gsub(MARKED, Plain) .. "|h"
+	end)
+	return (text:gsub(MARKED, Plain))
+end
+
 -- buffers: { [frameName] = { {text, r, g, b}, ... } }. Only the newest `cap` lines per frame
 -- are written. skip(entry) -> true drops an entry (e.g. secret values).
 function M.Serialize(buffers, cap, skip)
@@ -67,7 +126,8 @@ function M.Serialize(buffers, cap, skip)
 	return table.concat(parts, "\n")
 end
 
--- Reads V1 ("r\tg\tb\ttext" floats) and V2 ("rrggbb\ttext").
+-- Reads V1 ("r\tg\tb\ttext" floats), V2 and V3 ("rrggbb\ttext"). Before V3, Battle.net
+-- Kstrings were saved raw; their IDs are stale, so they become unknown marks.
 function M.Deserialize(str)
 	local out = {}
 	if type(str) ~= "string" or str == "" then
@@ -88,12 +148,16 @@ function M.Deserialize(str)
 				local hex, text = line:match("^(%x%x%x%x%x%x)\t(.*)$")
 				if hex then
 					local r, g, b = M.HexToColor(hex)
-					list[#list + 1] = { M.Unescape(text), r, g, b }
+					text = M.Unescape(text)
+					if version < 3 then
+						text = M.StabilizeBNet(text)
+					end
+					list[#list + 1] = { text, r, g, b }
 				end
 			else
 				local r, g, b, text = line:match("^([%d%.]+)\t([%d%.]+)\t([%d%.]+)\t(.*)$")
 				if r then
-					list[#list + 1] = { M.Unescape(text), tonumber(r) or 1, tonumber(g) or 1, tonumber(b) or 1 }
+					list[#list + 1] = { M.StabilizeBNet(M.Unescape(text)), tonumber(r) or 1, tonumber(g) or 1, tonumber(b) or 1 }
 				end
 			end
 		end

@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Saved chat history now shows the right Battle.net friend on restored whispers. The game gives friends a new temporary ID each session, so older history could name a different friend; history now remembers the BattleTag and looks the friend up again. Battle.net names in history saved before this fix show as Unknown
+
 ## 1.0.8
 
 - No changes in this addon; version matches the other Pandia addons

@@ -67,6 +67,68 @@ local function SkipEntry(e)
 	return IsSecret(e[1]) or IsSecret(e[2]) or IsSecret(e[3]) or IsSecret(e[4])
 end
 
+-- Battle.net names (see HistoryCodec StabilizeBNet). Kstrings are fixed for the session,
+-- so each one is looked up once.
+local tagByKString = {}
+
+local function ForEachBNetFriend(fn)
+	if not (C_BattleNet and C_BattleNet.GetFriendAccountInfo and BNGetNumFriends) then
+		return
+	end
+	local ok, n = pcall(BNGetNumFriends)
+	if not ok or type(n) ~= "number" or IsSecret(n) then
+		return
+	end
+	for i = 1, n do
+		local okInfo, info = pcall(C_BattleNet.GetFriendAccountInfo, i)
+		if okInfo and type(info) == "table" and fn(info) then
+			return
+		end
+	end
+end
+
+local function Readable(v)
+	return type(v) == "string" and v ~= "" and not IsSecret(v)
+end
+
+local function BattleTagForKString(k)
+	local tag = tagByKString[k]
+	if tag ~= nil then
+		return tag or nil
+	end
+	ForEachBNetFriend(function(info)
+		if Readable(info.accountName) and Readable(info.battleTag) and info.accountName == k then
+			tag = info.battleTag
+			return true
+		end
+	end)
+	tagByKString[k] = tag or false
+	return tag
+end
+
+-- One friend scan per restore, only when a saved line names a Battle.net friend.
+local friendsByTag
+
+local function ResolveBattleTag(tag)
+	if not friendsByTag then
+		friendsByTag = {}
+		ForEachBNetFriend(function(info)
+			if Readable(info.battleTag) and Readable(info.accountName) and type(info.bnetAccountID) == "number" then
+				friendsByTag[info.battleTag] = info
+			end
+		end)
+	end
+	local info = friendsByTag[tag]
+	if info then
+		return info.accountName, info.bnetAccountID
+	end
+end
+
+local function UnknownName()
+	local s = _G.UNKNOWNOBJECT
+	return type(s) == "string" and s ~= "" and s or "?"
+end
+
 local function EnsureLib()
 	if LibDeflate then
 		return true
@@ -166,6 +228,10 @@ local function Append(frame, text, r, g, b)
 		list = {}
 		buffers[name] = list
 	end
+	-- The line is on screen already; only the saved copy swaps Kstrings for BattleTags.
+	if text:find("|K", 1, true) then
+		text = Codec.StabilizeBNet(text, BattleTagForKString)
+	end
 	list[#list + 1] = { text, tonumber(r) or 1, tonumber(g) or 1, tonumber(b) or 1 }
 	if #list > cap + TRIM_SLACK then
 		Codec.TrimList(list, cap)
@@ -203,16 +269,19 @@ function M.Restore()
 	if not db or not db.historyEnabled then
 		return
 	end
+	friendsByTag = nil
+	local unknown = UnknownName()
 	for name, list in pairs(buffers) do
 		local frame = _G[name]
 		if frame and not IsCombatLogFrame(frame) then
 			HookFrame(frame)
 			for i = 1, #list do
 				local e = list[i]
-				ShowOnly(frame, e[1], e[2], e[3], e[4])
+				ShowOnly(frame, Codec.ResolveBNet(e[1], ResolveBattleTag, unknown), e[2], e[3], e[4])
 			end
 		end
 	end
+	friendsByTag = nil
 end
 
 -- Trim only; PLAYER_LOGOUT flushes. (Compressing here made slider drags hitch.)

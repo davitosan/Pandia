@@ -553,18 +553,46 @@ for i = 1, 1500 do
 end
 ChatFrame1:AddMessage(W.SECRET, 1, 1, 1)
 ChatFrame2:AddMessage("combat log line", 1, 1, 1)
+-- Battle.net whisper: this session Alice is ID 2, Bob is ID 5.
+local bnFriends = {
+	{ bnetAccountID = 2, accountName = "|Kq2|k", battleTag = "Alice#1" },
+	{ bnetAccountID = 5, accountName = "|Kq5|k", battleTag = "Bob#2" },
+}
+BNGetNumFriends = function()
+	return #bnFriends
+end
+C_BattleNet = C_BattleNet or {}
+C_BattleNet.GetFriendAccountInfo = function(i)
+	return bnFriends[i]
+end
+ChatFrame3:AddMessage("|HBNplayer:|Kq2|k:2:0:BN_WHISPER:|Kq2|k|h[|Kq2|k]|h whispers: hi", 0, 1, 1)
 run("PLAYER_LOGOUT", W.Fire, "PLAYER_LOGOUT")
 local store = PandiaChatHistoryDB
 check("history saved", store and type(store.blob) == "string" and #store.blob > 0)
-check("history version 2", store and store.version == 2, store and store.version)
+check("history version 3", store and store.version == 3, store and store.version)
 -- Reload: restore into a fresh frame and check the newest lines come back.
 ChatFrame1._messages = {}
+ChatFrame3._messages = {}
+-- Next session the IDs swap: the restored whisper must still name Alice.
+bnFriends[1].bnetAccountID, bnFriends[1].accountName = 5, "|Kq5|k"
+bnFriends[2].bnetAccountID, bnFriends[2].accountName = 2, "|Kq2|k"
 run("reload history", PandiaChatHistory.OnAddonLoaded)
 run("restore history", PandiaChatHistory.OnLogin)
 run("timers after restore", W.FlushTimers)
 local msgs = ChatFrame1._messages or {}
 check("restored cap lines + break", #msgs == PandiaChatDB.historyCap + 1, #msgs)
 check("restored newest line", msgs[#msgs - 1] == "line 1500", msgs[#msgs - 1])
+local bnLine
+for _, m in ipairs(ChatFrame3._messages or {}) do
+	if m:find("whispers", 1, true) then
+		bnLine = m
+	end
+end
+check(
+	"restored Battle.net sender",
+	bnLine == "|HBNplayer:|Kq5|k:5:0:BN_WHISPER:|Kq5|k|h[|Kq5|k]|h whispers: hi",
+	bnLine
+)
 
 -- Errors reported through SafeCall
 if W.errors then
