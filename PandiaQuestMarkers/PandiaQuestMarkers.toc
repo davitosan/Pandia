@@ -12,17 +12,17 @@
 ## Title-ruRU: Pandia Quest Markers
 ## Title-zhCN: Pandia Quest Markers
 ## Title-zhTW: Pandia Quest Markers
-## Notes: Shows raid-target icons on quest-related nameplates; optional sound for new detections.
-## Notes-deDE: Zeigt Schlachtzugsymbole auf questbezogenen Namensplaketten; optionaler Sound bei neuen Funden.
-## Notes-esES: Muestra iconos de marca en placas de nombre de misión; sonido opcional al detectar nuevos.
-## Notes-esMX: Muestra iconos de marca en placas de nombre de misión; sonido opcional al detectar nuevos.
-## Notes-frFR: Affiche des icônes de marque sur les barres de nom liées aux quêtes; son optionnel à la détection.
-## Notes-itIT: Mostra icone di marca sulle nameplate legate alle missioni; suono opzionale alle nuove rilevazioni.
-## Notes-koKR: 퀘스트 관련 이름표에 공격대 징표를 표시하고, 새로 감지될 때 선택적 소리를 재생합니다.
-## Notes-ptBR: Mostra ícones de marca em placas de nome de missão; som opcional ao detectar novos.
-## Notes-ruRU: Показывает рейдовые метки на индикаторах заданий; опциональный звук при новых обнаружениях.
-## Notes-zhCN: 在任务相关姓名板上显示团队标记；检测到新目标时可播放音效。
-## Notes-zhTW: 在任務相關名條上顯示團隊標記；偵測到新目標時可播放音效。
+## Notes: Raid-target icons and quest progress on quest mob nameplates, plus NPCs you track yourself; click-to-mark toast and optional sound.
+## Notes-deDE: Schlachtzugsymbole und Questfortschritt auf Namensplaketten von Questgegnern, plus selbst verfolgte NPCs; Klick-zum-Markieren-Hinweis und optionaler Sound.
+## Notes-esES: Iconos de marca y progreso de misión en las placas de enemigos de misión, más los PNJ que sigas; aviso de marcar al hacer clic y sonido opcional.
+## Notes-esMX: Iconos de marca y progreso de misión en las placas de enemigos de misión, más los PNJ que sigas; aviso de marcar al hacer clic y sonido opcional.
+## Notes-frFR: Icônes de marque et progression de quête sur les barres des monstres de quête, plus les PNJ que vous suivez; fenêtre de marquage au clic et son optionnel.
+## Notes-itIT: Icone di marca e progresso missione sulle nameplate dei mostri di missione, più i PNG che segui; avviso clicca-per-marcare e suono opzionale.
+## Notes-koKR: 퀘스트 몬스터 이름표에 공격대 징표와 퀘스트 진행도를 표시하고, 직접 추적하는 NPC도 표시합니다. 클릭 징표 지정 창과 선택적 소리.
+## Notes-ptBR: Ícones de marca e progresso de missão nas placas de inimigos de missão, mais os PNJs que você rastreia; aviso de clicar para marcar e som opcional.
+## Notes-ruRU: Рейдовые метки и прогресс заданий на индикаторах мобов для заданий, а также отслеживаемые вами NPC; окно меток по клику и звук по желанию.
+## Notes-zhCN: 在任务怪物姓名板上显示团队标记和任务进度，也可追踪自定义NPC；点击标记提示和可选音效。
+## Notes-zhTW: 在任務怪物名條上顯示團隊標記與任務進度，也可追蹤自訂NPC；點擊標記提示與可選音效。
 ## Author: Ashtar Senior
 ## Version: 1.0.9
 ## X-Curse-Project-ID: 1813544

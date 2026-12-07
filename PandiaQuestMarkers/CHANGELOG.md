@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Addon list description (Notes) updated in every language to cover the 1.0.9 features
+
 ## 1.0.9
 
 - Options are split into one page per feature, like Pandia Nameplates: Marking, Nameplate progress, Sound, Custom NPCs, then Minimap
