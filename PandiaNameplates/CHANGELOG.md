@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Addon list description (Notes) updated in every language to cover the 1.0.9 features
+
 ## 1.0.9
 
 - New Threat module: your threat % on each mob that has you on its threat list, on its nameplate. Yellow when you are above the tank, orange when you are tanking but about to lose it, red when you are tanking. Pick its position and scale, or turn it off

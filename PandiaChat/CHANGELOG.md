@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Addon list description (Notes) updated in every language to cover the 1.0.9 features
+
 ## 1.0.9
 
 - Saved chat history now shows the right Battle.net friend on restored whispers. The game gives friends a new temporary ID each session, so older history could name a different friend; history now remembers the BattleTag and looks the friend up again. Battle.net names in history saved before this fix show as Unknown
