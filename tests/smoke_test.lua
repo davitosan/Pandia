@@ -29,14 +29,16 @@ local function objectiveLines(done)
 end
 
 local minimapPages = 0
-local nameplatePages = {}
+local pagesByAddon = {}
 local registerSub = Settings.RegisterCanvasLayoutSubcategory
 Settings.RegisterCanvasLayoutSubcategory = function(parent, frame, name)
 	if name == "Minimap" then
 		minimapPages = minimapPages + 1
 	end
-	if parent and parent.id == "Pandia Nameplates" then
-		nameplatePages[#nameplatePages + 1] = name
+	if parent then
+		local pages = pagesByAddon[parent.id] or {}
+		pagesByAddon[parent.id] = pages
+		pages[#pages + 1] = name
 	end
 	return registerSub(parent, frame, name)
 end
@@ -64,8 +66,14 @@ for _, addon in ipairs({ "PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "
 end
 run("timers after load", W.FlushTimers)
 check("Minimap options page per addon", minimapPages == 4, minimapPages)
-check("Nameplates: one page per module, Minimap last",
-	table.concat(nameplatePages, ",") == "Target-of-target,Threat,Combo points,Minimap", table.concat(nameplatePages, ","))
+-- Every addon with options: a parent page, one page per feature, Minimap last.
+local function checkPages(addon, want)
+	local got = table.concat(pagesByAddon[addon] or {}, ",")
+	check(addon .. ": one page per feature, Minimap last", got == want, got)
+end
+checkPages("Pandia Nameplates", "Target-of-target,Threat,Combo points,Minimap")
+checkPages("Pandia Quest Markers", "Marking,Nameplate progress,Sound,Custom NPCs,Minimap")
+checkPages("Pandia Quest Links", "Status text,Minimap")
 run("PLAYER_LOGIN", W.Fire, "PLAYER_LOGIN")
 run("PLAYER_ENTERING_WORLD", W.Fire, "PLAYER_ENTERING_WORLD")
 run("UPDATE_CHAT_WINDOWS", W.Fire, "UPDATE_CHAT_WINDOWS")

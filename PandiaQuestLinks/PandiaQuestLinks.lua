@@ -180,7 +180,8 @@ for _, event in ipairs({
 	ChatFrameUtil.AddMessageEventFilter(event, Filter)
 end
 
--- Settings canvas (Esc > Options > AddOns) ----------------------------------
+-- Options (Esc > Options > AddOns): same layout as the other Pandia addons, a short
+-- parent page, then the Status text page and the launcher's Minimap page last.
 
 local canvas
 local rows = {}
@@ -200,33 +201,74 @@ function RefreshCanvas()
 	end
 end
 
-local function BuildCanvas()
-	canvas = CreateFrame("Frame")
-	canvas:Hide()
-	canvas:SetScript("OnShow", RefreshCanvas)
+-- Rows match the other Pandia options: ROW_H tall, label and controls centered on one line.
+local ROW_H = 34
 
-	local hdrY = -16
-	local h1 = canvas:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	h1:SetPoint("TOPLEFT", 120, hdrY)
-	h1:SetText(L.COL_ENABLE)
-	local h2 = canvas:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	h2:SetPoint("TOPLEFT", 160, hdrY)
-	h2:SetText(L.COL_TEXT)
-	local h3 = canvas:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
-	h3:SetPoint("TOPLEFT", 360, hdrY)
-	h3:SetText(L.COL_COLOR)
+local function NewCanvas()
+	local frame = CreateFrame("Frame")
+	frame:Hide()
+	frame.OnCommit = function() end
+	frame.OnDefault = function() end
+	frame.OnRefresh = RefreshCanvas
+	frame:SetScript("OnShow", RefreshCanvas)
+	return frame
+end
 
-	local y = -36
+-- Label column as wide as the widest localized state label.
+local function MeasureLabels(frame)
+	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	local widest = 0
+	for _, key in ipairs(STATE_ORDER) do
+		probe:SetText(STATE_LABEL[key]())
+		local sw = probe:GetStringWidth() or 0
+		if sw > widest then
+			widest = sw
+		end
+	end
+	probe:Hide()
+	return math.max(100, math.ceil(widest + 8))
+end
+
+local function BuildParentCanvas()
+	local frame = NewCanvas()
+	local blurb = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	blurb:SetPoint("TOPLEFT", 16, -16)
+	blurb:SetWidth(480)
+	blurb:SetJustifyH("LEFT")
+	blurb:SetText(L.OPTIONS_BLURB)
+	return frame
+end
+
+local function BuildStatusCanvas()
+	canvas = NewCanvas()
+	local labelW = MeasureLabels(canvas)
+	local checkX = 16 + labelW + 12
+	local textX = checkX + 42
+	local swatchX = textX + 196
+	local previewX = swatchX + 40
+
+	local y = Kit.AddSectionHeader(canvas, -16, L.SECTION_STATUS)
+	local function ColumnHeader(x, text)
+		local h = canvas:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+		h:SetPoint("TOPLEFT", x, y)
+		h:SetText(text)
+	end
+	ColumnHeader(checkX + 2, L.COL_ENABLE)
+	ColumnHeader(textX, L.COL_TEXT)
+	ColumnHeader(swatchX, L.COL_COLOR)
+	y = y - 14
+
 	for _, key in ipairs(STATE_ORDER) do
 		local row = {}
 		local label = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		label:SetPoint("TOPLEFT", 16, y - 6)
-		label:SetWidth(100)
+		label:SetPoint("LEFT", canvas, "TOPLEFT", 16, y - 16)
+		label:SetWidth(labelW)
+		label:SetWordWrap(false)
 		label:SetJustifyH("LEFT")
 		label:SetText(STATE_LABEL[key]())
 
 		row.check = CreateFrame("CheckButton", nil, canvas, "UICheckButtonTemplate")
-		row.check:SetPoint("TOPLEFT", 118, y)
+		row.check:SetPoint("TOPLEFT", checkX, y)
 		row.check:SetScript("OnClick", function(self)
 			DB[key].enabled = self:GetChecked() and true or false
 			RefreshCanvas()
@@ -234,7 +276,7 @@ local function BuildCanvas()
 
 		row.text = CreateFrame("EditBox", nil, canvas, "InputBoxTemplate")
 		row.text:SetSize(180, 20)
-		row.text:SetPoint("TOPLEFT", 160, y - 2)
+		row.text:SetPoint("LEFT", canvas, "TOPLEFT", textX + 6, y - 16)
 		row.text:SetAutoFocus(false)
 		row.text:SetScript("OnEnterPressed", function(self)
 			DB[key].text = self:GetText() or ""
@@ -255,19 +297,20 @@ local function BuildCanvas()
 			tex:SetTexture("Interface\\ChatFrame\\ChatFrameColorSwatch")
 			swatch.tex = tex
 		end
-		swatch:SetPoint("TOPLEFT", 360, y)
+		swatch:SetPoint("LEFT", canvas, "TOPLEFT", swatchX, y - 16)
 		swatch:SetScript("OnClick", function(self)
 			OpenColorPicker(key, self)
 		end)
 		row.swatch = swatch
 
 		row.preview = canvas:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
-		row.preview:SetPoint("TOPLEFT", 400, y - 4)
-		row.preview:SetWidth(160)
+		row.preview:SetPoint("LEFT", canvas, "TOPLEFT", previewX, y - 16)
+		row.preview:SetWidth(180)
+		row.preview:SetWordWrap(false)
 		row.preview:SetJustifyH("LEFT")
 
 		rows[key] = row
-		y = y - 42
+		y = y - ROW_H
 	end
 
 	local reset = CreateFrame("Button", nil, canvas, "UIPanelButtonTemplate")
@@ -284,21 +327,26 @@ local function BuildCanvas()
 	return canvas
 end
 
-local optionsCategory
+local optionsCategory, firstModuleCategory
 
 local function RegisterOptions()
-	local frame = BuildCanvas()
-	local category = Settings.RegisterCanvasLayoutCategory(frame, L.OPTIONS_TITLE)
-	Settings.RegisterAddOnCategory(category)
-	PandiaLauncher.PandiaQuestLinks.RegisterSubcategory(category)
-	optionsCategory = category
+	local parent, layout = Settings.RegisterCanvasLayoutCategory(BuildParentCanvas(), L.OPTIONS_TITLE)
+	if layout and layout.AddAnchorPoint then
+		layout:AddAnchorPoint("TOPLEFT", 10, -10)
+		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
+	end
+	Settings.RegisterAddOnCategory(parent)
+	firstModuleCategory = Settings.RegisterCanvasLayoutSubcategory(parent, BuildStatusCanvas(), L.SECTION_STATUS)
+	PandiaLauncher.PandiaQuestLinks.RegisterSubcategory(parent)
+	optionsCategory = parent
 end
 
 function PandiaQuestLinks_OnAddonCompartmentClick()
-	if InCombatLockdown() or not optionsCategory then
+	local category = firstModuleCategory or optionsCategory
+	if InCombatLockdown() or not category then
 		return
 	end
-	Settings.OpenToCategory(optionsCategory:GetID())
+	Settings.OpenToCategory(category:GetID())
 end
 
 local loader = CreateFrame("Frame")
