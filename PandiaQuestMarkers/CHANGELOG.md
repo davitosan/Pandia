@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.9
 
 - Options are split into one page per feature, like Pandia Nameplates: Marking, Nameplate progress, Sound, Custom NPCs, then Minimap
 - Quest progress on nameplates shares one layout with Pandia Nameplates, so it stays clear of new Nameplates elements such as threat %, even when the two addons are on different versions (from this release on)

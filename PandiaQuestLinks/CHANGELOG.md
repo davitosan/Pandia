@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.9
 
 - Options follow the same layout as the other Pandia addons: a short main page, then a Status text page and Minimap
 
