@@ -44,7 +44,8 @@ Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have *
 - Never hook / save the combat-log frame.
 - Skip `issecretvalue` chat lines (Forever instance lockdown); do not compare or serialize them.
 - In-memory buffer while playing; compress only on `PLAYER_LOGOUT` (and when switching stores). Trimming never compresses.
-- SV format V2: one `rrggbb<TAB>escaped text` line per message. V1 (three float colors) still loads.
+- SV format V3: one `rrggbb<TAB>escaped text` line per message. V1 (three float colors) and V2 still load.
+- Battle.net names (`|Kq2|k` Kstrings) and `BNplayer` link IDs are session-only: never save them raw. Capture swaps each Kstring for the friend's BattleTag between `\001` marks (`Codec.StabilizeBNet`); restore looks the BattleTag up again and rebuilds the Kstring and link ID (`Codec.ResolveBNet`). Unknown friends lose the link. V1/V2 Kstrings load as unknown.
 - Do **not** write raw deflate bytes into SavedVariables — always `EncodeForPrint`.
 - Restore via `frame:AddMessage` with a restoring flag so the post-hook does not double-save.
 - After restore, inject one grey `SESSION_BREAK` line per chat window (not Combat Log), using the client chat timestamp format when timestamps are on. Saved into history so past reloads stay marked.
