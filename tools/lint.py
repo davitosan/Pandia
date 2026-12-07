@@ -7,7 +7,7 @@ Run from the repo root:  pip install lupa && python3 tools/lint.py
 2. No accidental globals: a file may only assign the globals listed in ALLOWED_GLOBAL_WRITES.
 3. No read of a global that the same file also defines as a local (a local used before it is
    declared, which silently reads nil at runtime).
-4. Shared files (Launcher.lua, PandiaKit.lua) are byte-identical in every addon.
+4. Shared files are byte-identical in every addon that ships them (see SHARED).
 5. Sources are UTF-8 without BOM (UTF-16 breaks the client loader).
 """
 import hashlib
@@ -19,7 +19,12 @@ from lupa import luajit21
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 ADDONS = ["PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers"]
-SHARED = ["Launcher.lua", "PandiaKit.lua"]
+# Shared file -> addons that must ship an identical copy.
+SHARED = {
+    "Launcher.lua": ADDONS,
+    "PandiaKit.lua": ADDONS,
+    "PandiaPlateSlots.lua": ["PandiaNameplates", "PandiaQuestMarkers"],
+}
 ALLOWED_GLOBAL_WRITES = {
     # SavedVariables
     "PandiaChatDB", "PandiaChatHistoryDB", "PandiaNameplatesDB", "PandiaQuestLinksDB", "PandiaQuestMarkersDB",
@@ -27,7 +32,7 @@ ALLOWED_GLOBAL_WRITES = {
     "PandiaChat_OnAddonCompartmentClick", "PandiaNameplates_OnAddonCompartmentClick",
     "PandiaQuestLinks_OnAddonCompartmentClick", "PandiaQuestMarkers_OnAddonCompartmentClick",
     # Module tables shared between files / tests
-    "PandiaLauncher", "PandiaKit", "PandiaChatHistory", "PandiaChatHistoryCodec",
+    "PandiaLauncher", "PandiaKit", "PandiaPlateSlots", "PandiaChatHistory", "PandiaChatHistoryCodec",
     "PandiaQuestLinksLinkLogic", "PandiaQuestMarkersQuestLogic", "PandiaQuestMarkersToastLogic", "PandiaQuestMarkersCustomLogic",
     "PandiaChatLocale", "PandiaNameplatesLocale", "PandiaQuestLinksLocale", "PandiaQuestMarkersLocale",
 }
@@ -96,16 +101,16 @@ def main():
                     problems.append(f"{rel}:{line}: assigns global '{name}' (missing 'local'?)")
                 if kind == "GET" and name in local_names:
                     problems.append(f"{rel}:{line}: reads global '{name}' but the file declares a local of that name (used before its declaration?)")
-    for shared in SHARED:
+    for shared, owners in SHARED.items():
         digests = {}
-        for addon in ADDONS:
+        for addon in owners:
             p = ROOT / addon / shared
             if p.exists():
                 digests[addon] = hashlib.sha256(p.read_bytes()).hexdigest()
             else:
-                problems.append(f"{addon}/{shared}: missing (shared file must exist in every addon)")
+                problems.append(f"{addon}/{shared}: missing (shared file must exist in {", ".join(owners)})")
         if len(set(digests.values())) > 1:
-            problems.append(f"{shared} differs between addons: copy one version to all four")
+            problems.append(f"{shared} differs between addons: copy one version to {", ".join(owners)}")
     for p in problems:
         print(p)
     if problems:

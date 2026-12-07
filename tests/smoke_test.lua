@@ -29,10 +29,14 @@ local function objectiveLines(done)
 end
 
 local minimapPages = 0
+local nameplatePages = {}
 local registerSub = Settings.RegisterCanvasLayoutSubcategory
 Settings.RegisterCanvasLayoutSubcategory = function(parent, frame, name)
 	if name == "Minimap" then
 		minimapPages = minimapPages + 1
+	end
+	if parent and parent.id == "Pandia Nameplates" then
+		nameplatePages[#nameplatePages + 1] = name
 	end
 	return registerSub(parent, frame, name)
 end
@@ -60,6 +64,8 @@ for _, addon in ipairs({ "PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "
 end
 run("timers after load", W.FlushTimers)
 check("Minimap options page per addon", minimapPages == 4, minimapPages)
+check("Nameplates: one page per module, Minimap last",
+	table.concat(nameplatePages, ",") == "Target-of-target,Threat,Combo points,Minimap", table.concat(nameplatePages, ","))
 run("PLAYER_LOGIN", W.Fire, "PLAYER_LOGIN")
 run("PLAYER_ENTERING_WORLD", W.Fire, "PLAYER_ENTERING_WORLD")
 run("UPDATE_CHAT_WINDOWS", W.Fire, "UPDATE_CHAT_WINDOWS")
@@ -230,9 +236,9 @@ do
 	W.units.nameplate1target = { guid = "Player-1-D", name = "Dave", player = true, class = "DRUID" }
 	run("first point", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
 	check("one pip", lit() == 1, lit())
-	local kit = PandiaKit.PandiaNameplates
-	local realSetSlot = kit.SetSlot
-	kit.SetSlot = function(plate, key, ...)
+	local kit = PandiaPlateSlots
+	local realSetSlot = kit.Set
+	kit.Set = function(plate, key, ...)
 		if key == "target" then
 			error("attempt to perform boolean test on a secret value")
 		end
@@ -241,9 +247,57 @@ do
 	W.units.nameplate1.cp = 3
 	run("points with a secret ToT", W.Fire, "UNIT_POWER_UPDATE", "player", "COMBO_POINTS")
 	check("pips update past a secret target name", lit() == 3, lit())
-	kit.SetSlot = realSetSlot
+	kit.Set = realSetSlot
 	W.units.nameplate1target = nil
 	run("remove scarab", W.RemovePlate, "nameplate1")
+end
+
+-- Threat %: shown per mob on your threat list, colored by status; secret values go straight
+-- to SetFormattedText and the color curve.
+do
+	local function threatFS()
+		local s = W.plates.nameplate1.PandiaSlots and W.plates.nameplate1.PandiaSlots.threat
+		if not (s and s.on and s.region._shown) then
+			return nil
+		end
+		return s.region
+	end
+	local function rgbIs(fs, r, g, b)
+		local c = fs and fs._color
+		return c and math.abs(c[1] - r) < 0.01 and math.abs(c[2] - g) < 0.01 and math.abs(c[3] - b) < 0.01
+	end
+	run("add threat mob", W.AddPlate, "nameplate1", { guid = "Creature-T1", name = "Ogre", hostile = true })
+	check("no threat list, no text", threatFS() == nil)
+	W.units.nameplate1.threat = { status = 3, pct = 100 }
+	run("UNIT_THREAT_LIST_UPDATE tanking", W.Fire, "UNIT_THREAT_LIST_UPDATE", "nameplate1")
+	local fs = threatFS()
+	check("tanking shows 100%", fs and fs._text == "100%", fs and fs._text)
+	check("tanking is red", rgbIs(fs, 1, 0, 0))
+	W.units.nameplate1.threat = { status = 1, pct = 87.6 }
+	run("UNIT_THREAT_SITUATION_UPDATE above tank", W.Fire, "UNIT_THREAT_SITUATION_UPDATE", "player")
+	fs = threatFS()
+	check("rounded percent", fs and fs._text == "88%", fs and fs._text)
+	check("above the tank is yellow", rgbIs(fs, 1, 1, 0.47))
+	W.units.nameplate1.threat = { status = 0, pct = 12 }
+	run("low threat tick", W.Frames, 12, 0.05)
+	check("low threat is white", rgbIs(threatFS(), 1, 1, 1))
+	W.units.nameplate1.threat = { status = 2, pct = 100, secret = true }
+	run("secret threat tick", W.Frames, 12, 0.05)
+	fs = threatFS()
+	check("secret percent passed through", fs and fs._text == "100%" and fs._textSecret, fs and fs._text)
+	check("secret status colored via curve", rgbIs(fs, 1, 0.6, 0) and fs._colorSecret)
+	W.units.nameplate1.threat = { status = 3, pct = 100 }
+	run("plain again", W.Frames, 12, 0.05)
+	fs = threatFS()
+	check("plain after secret repaints", fs and rgbIs(fs, 1, 0, 0) and not fs._textSecret)
+	PandiaNameplatesDB.threat.enabled = false
+	run("tick threat off", W.Frames, 12, 0.05)
+	check("option off hides threat", threatFS() == nil)
+	PandiaNameplatesDB.threat.enabled = true
+	W.units.nameplate1.threat = nil
+	run("left threat list", W.Frames, 12, 0.05)
+	check("off the list hides threat", threatFS() == nil)
+	run("remove threat mob", W.RemovePlate, "nameplate1")
 end
 
 -- Toast rows of mobs out of sight: gone when their quest completes, or after 15s, even while

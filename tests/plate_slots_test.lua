@@ -1,10 +1,12 @@
--- Offline tests for the nameplate slot layout in PandiaKit.lua. Run from repo root:
+-- Offline tests for the shared nameplate slot layout in PandiaPlateSlots.lua. Run from repo root:
 --   lua tests/plate_slots_test.lua
 
 local here = arg and arg[0] or "./plate_slots_test.lua"
 local dir = here:match("^(.*[/\\])") or ""
-assert(loadfile(dir .. "../PandiaQuestMarkers/PandiaKit.lua"))("Test")
-local K = PandiaKit.Test
+assert(loadfile(dir .. "../PandiaQuestMarkers/PandiaPlateSlots.lua"))("Test")
+local S = PandiaPlateSlots
+-- Orders the addons pass: Nameplates pips 10, threat 20, target 30; Quest Markers progress 40.
+local ORDER = { pips = 10, threat = 20, target = 30, progress = 40 }
 
 local fails = 0
 local function check(name, got, want)
@@ -16,7 +18,7 @@ local function check(name, got, want)
 end
 
 local POSITIONS = { "TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT" }
-local KEYS = { "target", "pips", "progress" }
+local KEYS = { "target", "pips", "threat", "progress" }
 local BAR_H = 13
 
 -- left, bottom, right, top with the bar's bottom left at 0, 0.
@@ -50,31 +52,34 @@ for _, env in ipairs(ENVS) do
 		for _, target in ipairs(POSITIONS) do
 			for _, pips in ipairs(POSITIONS) do
 				for _, progress in ipairs(POSITIONS) do
-					local side = pips == "LEFT" or pips == "RIGHT"
-					local slots = {
-						target = { on = true, pos = target, w = nameW, h = 12 },
-						pips = { on = true, pos = pips, w = side and 11 or 64, h = side and 64 or 11 },
-						progress = { on = true, pos = progress, w = 46, h = 14 },
-					}
-					K.StackSlots(slots, env)
-					combos = combos + 1
-					for i = 1, 3 do
-						local s = slots[KEYS[i]]
-						for j = i + 1, 3 do
-							local o = slots[KEYS[j]]
-							if s.side == o.side and overlap(s, o, env) then
-								clashes = clashes + 1
+					for _, threat in ipairs(POSITIONS) do
+						local side = pips == "LEFT" or pips == "RIGHT"
+						local slots = {
+							target = { on = true, order = ORDER.target, pos = target, w = nameW, h = 12 },
+							pips = { on = true, order = ORDER.pips, pos = pips, w = side and 11 or 64, h = side and 64 or 11 },
+							threat = { on = true, order = ORDER.threat, pos = threat, w = 30, h = 12 },
+							progress = { on = true, order = ORDER.progress, pos = progress, w = 46, h = 14 },
+						}
+						S.Stack(slots, env)
+						combos = combos + 1
+						for i = 1, #KEYS do
+							local s = slots[KEYS[i]]
+							for j = i + 1, #KEYS do
+								local o = slots[KEYS[j]]
+								if s.side == o.side and overlap(s, o, env) then
+									clashes = clashes + 1
+								end
 							end
-						end
-						local l, b, r, t = rect(s, env)
-						local clear = (s.side == "TOP" and b >= BAR_H + env.top) or (s.side == "BOTTOM" and t <= -env.bottom)
-							or (s.side == "LEFT" and r <= -env.left) or (s.side == "RIGHT" and l >= env.barW + env.right)
-						-- Debuffs: over them, or beside them.
-						if s.side == "TOP" and l < env.debuffW and r > 0 and b < BAR_H + env.top + env.debuffH then
-							clear = false
-						end
-						if not clear then
-							short = short + 1
+							local l, b, r, t = rect(s, env)
+							local clear = (s.side == "TOP" and b >= BAR_H + env.top) or (s.side == "BOTTOM" and t <= -env.bottom)
+								or (s.side == "LEFT" and r <= -env.left) or (s.side == "RIGHT" and l >= env.barW + env.right)
+							-- Debuffs: over them, or beside them.
+							if s.side == "TOP" and l < env.debuffW and r > 0 and b < BAR_H + env.top + env.debuffH then
+								clear = false
+							end
+							if not clear then
+								short = short + 1
+							end
 						end
 					end
 				end
@@ -82,17 +87,17 @@ for _, env in ipairs(ENVS) do
 		end
 	end
 end
-check("combinations covered", combos, 3 * 3 * 512)
+check("combinations covered", combos, 3 * 3 * 4096)
 check("no element overlaps another on its side", clashes, 0)
 check("every element clears Blizzard's", short, 0)
 
 local env = ENVS[1]
 local function place(a, b)
 	local slots = {
-		target = { on = true, pos = a, w = 60, h = 12 },
-		progress = { on = true, pos = b, w = 46, h = 14 },
+		target = { on = true, order = ORDER.target, pos = a, w = 60, h = 12 },
+		progress = { on = true, order = ORDER.progress, pos = b, w = 46, h = 14 },
 	}
-	K.StackSlots(slots, env)
+	S.Stack(slots, env)
 	return slots
 end
 check("opposite corners that fit share a row", place("BOTTOMLEFT", "BOTTOMRIGHT").progress.y, -2)
@@ -112,14 +117,43 @@ env = ENVS[1]
 -- A slot that is off takes no room.
 local slots = place("BOTTOM", "BOTTOM")
 slots.target.on = false
-K.StackSlots(slots, env)
+S.Stack(slots, env)
 check("hidden slot frees its room", slots.progress.y, -2)
 
 -- Order out from the bar: pips, target name, progress.
-local order = { pips = { on = true, pos = "RIGHT", w = 11, h = 64 }, target = { on = true, pos = "RIGHT", w = 60, h = 12 } }
-K.StackSlots(order, env)
+local order = { pips = { on = true, order = ORDER.pips, pos = "RIGHT", w = 11, h = 64 }, target = { on = true, order = ORDER.target, pos = "RIGHT", w = 60, h = 12 } }
+S.Stack(order, env)
 check("pips closest to the bar", order.pips.x, 4)
 check("target name past the pips", order.target.x, 18)
+
+-- Slots written by 1.0.8 copies carry no order: the known keys keep their old places.
+local legacy = {
+	progress = { on = true, pos = "BOTTOM", w = 46, h = 14 },
+	pips = { on = true, pos = "BOTTOM", w = 64, h = 11 },
+	target = { on = true, pos = "BOTTOM", w = 60, h = 12 },
+}
+S.Stack(legacy, env)
+check("legacy pips closest", legacy.pips.y, -2)
+check("legacy target next", legacy.target.y, -16)
+check("legacy progress outermost", legacy.progress.y, -31)
+-- A key this copy never heard of stacks by the order it carries.
+legacy.glow = { on = true, order = 5, pos = "BOTTOM", w = 64, h = 10 }
+S.Stack(legacy, env)
+check("new key with a low order goes first", legacy.glow.y, -2)
+check("others move out past it", legacy.pips.y, -15)
+
+-- Versioned global: an older or equal copy keeps the loaded one; a newer one upgrades the same
+-- table in place, so references held by callers see the new functions.
+local held, stack = PandiaPlateSlots, PandiaPlateSlots.Stack
+assert(loadfile(dir .. "../PandiaNameplates/PandiaPlateSlots.lua"))("Again")
+check("same version does not replace", PandiaPlateSlots == held and PandiaPlateSlots.Stack == stack, true)
+held.version = 0
+assert(loadfile(dir .. "../PandiaNameplates/PandiaPlateSlots.lua"))("Newer")
+check("newer copy upgrades in place", PandiaPlateSlots == held and held.version > 0 and held.Stack ~= stack, true)
+held.version = 999
+local before = held.Stack
+assert(loadfile(dir .. "../PandiaNameplates/PandiaPlateSlots.lua"))("Older")
+check("older copy leaves the newer one", held.Stack == before and held.version == 999, true)
 
 if fails > 0 then
 	print(fails .. " failed")

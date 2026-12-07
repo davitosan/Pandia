@@ -204,6 +204,18 @@ end
 function Frame:GetText()
 	return self._text
 end
+-- Takes secrets like the client: the text is kept (unwrapped) and flagged secret.
+function Frame:SetFormattedText(fmt, ...)
+	local args, secret = { ... }, nil
+	for i = 1, select("#", ...) do
+		if issecretvalue(args[i]) then
+			secret = true
+		end
+		args[i] = Unwrap(args[i])
+	end
+	self._text = string.format(fmt, unpack(args, 1, select("#", ...)))
+	self._textSecret = secret
+end
 function Frame:SetTextColor(r, g, b)
 	self._colorSecret = issecretvalue(r) or nil
 	self._color = { Unwrap(r), Unwrap(g), Unwrap(b) }
@@ -497,6 +509,64 @@ end
 function UnitChannelInfo()
 	return nil
 end
+-- unit.threat = { status = 0..3, pct = 0..100, secret = bool }. Secret threat returns secrets
+-- that still carry the value, as Forever does when threat values are restricted.
+local function Threat(mob)
+	local u = U(mob)
+	local t = u and u.threat
+	if not t then
+		return nil
+	end
+	if t.secret then
+		return W.Secret(t.status), W.Secret(t.pct)
+	end
+	return t.status, t.pct
+end
+function UnitThreatSituation(_, mob)
+	count("UnitThreatSituation")
+	return (Threat(mob))
+end
+function UnitDetailedThreatSituation(_, mob)
+	count("UnitDetailedThreatSituation")
+	local status, pct = Threat(mob)
+	if status == nil then
+		return nil
+	end
+	return status == 3, status, pct, pct, 0
+end
+function CreateColor(r, g, b, a)
+	return { r = r, g = g, b = b, a = a }
+end
+-- Step color curve: the color of the last point at or below x. A secret x gives secret parts.
+C_CurveUtil = {
+	CreateColorCurve = function()
+		local curve = { points = {} }
+		function curve:SetType(t)
+			self.type = t
+		end
+		function curve:AddPoint(x, color)
+			self.points[#self.points + 1] = { x = x, color = color }
+			table.sort(self.points, function(a, b)
+				return a.x < b.x
+			end)
+		end
+		function curve:EvaluateUnpacked(x)
+			local secret = issecretvalue(x)
+			x = Unwrap(x)
+			local c = self.points[1].color
+			for _, p in ipairs(self.points) do
+				if p.x <= x then
+					c = p.color
+				end
+			end
+			if secret then
+				return W.Secret(c.r), W.Secret(c.g), W.Secret(c.b), W.Secret(c.a)
+			end
+			return c.r, c.g, c.b, c.a
+		end
+		return curve
+	end,
+}
 function GetComboPoints(_, unit)
 	local u = U(unit)
 	return u and u.cp or 0
@@ -547,6 +617,7 @@ W.CLASS_RGB = CLASS_RGB
 Enum = {
 	TooltipDataLineType = { QuestObjective = 8, QuestTitle = 17, QuestPlayer = 18 },
 	TooltipDataType = { Unit = 2, Object = 9 },
+	LuaCurveType = { Linear = 0, Step = 1 },
 }
 C_TooltipInfo = {
 	GetUnit = function(unit)

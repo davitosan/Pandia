@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- New Threat module: your threat % on each mob that has you on its threat list, on its nameplate. Yellow when you are above the tank, orange when you are tanking but about to lose it, red when you are tanking. Pick its position and scale, or turn it off
+- Options are split into one page per module: Target-of-target, Threat, Combo points, then Minimap
+- On a shared side, threat sits between the combo pips and the target name
+- Nameplates and Quest Markers now share one nameplate layout, so elements stay put even when the two addons are on different versions (from this release on)
+
 ## 1.0.8
 
 - Target names under nameplates really are class-colored in dungeons now (1.0.7 still showed them white). Inside instances a mob's pet or NPC target can show its own class color instead of white, since the game no longer tells addons whether it is a player there
