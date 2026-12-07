@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Addon list description (Notes) updated in every language to cover the 1.0.9 features
+- Fixed a Lua error ("secret number value, while execution tainted by PandiaQuestMarkers") when right-clicking a target, focus or boss frame inside instances. The right-click menu no longer shows the "can't be tracked inside instances" line there
 
 ## 1.0.9
 
