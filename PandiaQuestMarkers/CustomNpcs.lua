@@ -103,9 +103,17 @@ end
 ns.TrackUnit = TrackUnit
 
 -- Unit right-click menu ---------------------------------------------------------
--- Target, focus and boss frames. Players get no entry; a secret guid (inside instances) gets a
--- greyed-out title saying why, instead of a missing entry.
+-- Target, focus and boss frames. Players get no entry, and neither does a unit whose guid or name
+-- is secret (inside instances). Anything an addon adds to a menu is tainted, and the menu then lays
+-- out under that taint: the menu's own title holds the unit name, so when that name is secret its
+-- width comes back secret and Blizzard's layout errors (FrameUtil GetUnscaledFrameRect). So a
+-- secret unit must get no element at all, not even a divider or an explanatory title.
 local MENU_TAGS = { MENU_UNIT_TARGET = "target", MENU_UNIT_FOCUS = "focus", MENU_UNIT_BOSS = false }
+
+local function UnitNameSecret(unit)
+	local ok, name = pcall(UnitName, unit)
+	return not ok or Secret(name)
+end
 
 local function AddMenuEntry(tag, fallbackUnit)
 	Menu.ModifyMenu(tag, function(_, root, contextData)
@@ -114,12 +122,7 @@ local function AddMenuEntry(tag, fallbackUnit)
 			return
 		end
 		local id, name = UnitNpc(unit)
-		if not id then
-			local ok, guid = pcall(UnitGUID, unit)
-			if ok and Secret(guid) and type(root.CreateTitle) == "function" then
-				root:CreateDivider()
-				root:CreateTitle(L.CUSTOM_MENU_HIDDEN)
-			end
+		if not id or UnitNameSecret(unit) then
 			return
 		end
 		local tracked = CustomLogic.Tracked(List(), id) ~= nil

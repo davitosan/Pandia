@@ -424,17 +424,22 @@ do
 	check("quest mob not marked with group off", not marked(5))
 	check("yeti on toast in group", toastShows("Rare Yeti"))
 	check("quest mob not on toast with group off", not toastShows("Group Kobold"))
-	-- Inside instances GUIDs are secret: the menu explains instead of offering nothing.
+	-- Inside instances GUIDs and names are secret. Anything added to the menu would taint its
+	-- layout, which then trips over the secret unit name, so the menu must stay untouched.
 	W.instanceType = "party"
-	W.units.nameplate6 = { guid = W.SECRET, name = W.SECRET, hostile = true }
-	local hidden = { buttons = {}, titles = {} }
-	function hidden:CreateDivider() end
-	function hidden:CreateButton(text, fn) self.buttons[#self.buttons + 1] = { text = text, fn = fn } end
-	function hidden:CreateTitle(text) self.titles[#self.titles + 1] = text end
-	unitMenus.MENU_UNIT_TARGET(nil, hidden, { unit = "nameplate6" })
-	check("secret guid: no track button", #hidden.buttons == 0)
-	check("secret guid: menu explains", hidden.titles[1] == PandiaQuestMarkersLocale.CUSTOM_MENU_HIDDEN)
-	W.units.nameplate6 = nil
+	local function untouched(unitInfo)
+		W.units.nameplate6 = unitInfo
+		local added = 0
+		local root = {}
+		function root:CreateDivider() added = added + 1 end
+		function root:CreateButton() added = added + 1 end
+		function root:CreateTitle() added = added + 1 end
+		unitMenus.MENU_UNIT_TARGET(nil, root, { unit = "nameplate6" })
+		W.units.nameplate6 = nil
+		return added == 0
+	end
+	check("secret guid: menu untouched", untouched({ guid = W.SECRET, name = W.SECRET, hostile = true }))
+	check("secret name: menu untouched", untouched({ guid = "Creature-0-1-1-1-780-0E", name = W.SECRET, hostile = true }))
 	run("enter dungeon", W.Fire, "PLAYER_ENTERING_WORLD")
 	run("tick in dungeon", W.Frames, 10, 0.05)
 	check("no custom-only scan inside instances", not marked(1) and not marked(5))
