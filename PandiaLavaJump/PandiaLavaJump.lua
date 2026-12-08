@@ -170,7 +170,8 @@ end
 local function PrintTick(result)
 	local d = S.gradeDeadline
 	local jump = "-"
-	if d and lastJump and math.abs(d - lastJump) < 1.5 then
+	-- Only a press before the deadline belongs to this tick.
+	if d and lastJump and d - lastJump >= 0 and d - lastJump < 1.5 then
 		jump = string.format("%+d", math.floor((d - lastJump) * 1000 + 0.5))
 	end
 	local err = "-"
