@@ -227,6 +227,8 @@ function M.Step(s, now, lead, window, isFalling)
 	local pd = s.pDeadline
 	if pd and now >= pd + lead + M.GRACE then
 		local expect = pd + lead
+		s.gradeDeadline = pd
+		s.gradeErr = s.lastHit and (s.lastHit - expect) or nil
 		local hit = s.lastHit and abs(s.lastHit - expect) <= M.SYNC_TOL
 		if hit then
 			result = "hit"

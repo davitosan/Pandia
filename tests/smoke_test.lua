@@ -634,6 +634,10 @@ do
 		end
 	end
 	check("lava hit shows the metronome", shown())
+	PandiaLavaJumpDB.debug = true
+	local realPrint = print
+	local printed = 0
+	print = function() printed = printed + 1 end
 	W.ResetCounts()
 	W.falling = true
 	local t0 = W.time
@@ -645,6 +649,9 @@ do
 	run("next lava tick", lava)
 	run("frames in lava", W.Frames, 240, 1 / 60)
 	check("still shown while dodging", shown())
+	print = realPrint
+	PandiaLavaJumpDB.debug = false
+	check("timing printout per tick", printed >= 2, printed)
 	W.falling, W.swimming = false, false
 	run("out of the lava", W.Frames, 480, 1 / 60)
 	check("hidden after leaving the lava", not shown())

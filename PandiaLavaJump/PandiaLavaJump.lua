@@ -37,7 +37,8 @@ local function Defaults()
 		ping = true,
 		pingComp = true,
 		offset = 0, -- ms; positive moves the window earlier
-		window = 500, -- ms
+		window = 300, -- ms
+		debug = false, -- print each graded tick to chat
 		sound = true,
 		jumpText = true,
 	}
@@ -59,7 +60,7 @@ local function Lead()
 end
 
 local function WindowSeconds()
-	return Logic.Clamp((tonumber(DB.window) or 500) / 1000, 0.1, 1.0)
+	return Logic.Clamp((tonumber(DB.window) or 300) / 1000, 0.1, 1.0)
 end
 
 local function UpdatePing(now)
@@ -150,6 +151,29 @@ end
 
 local EndSession
 
+-- Last jump key press (JumpOrAscendStart post-hook), for the timing printout.
+local lastJump
+if type(JumpOrAscendStart) == "function" then
+	hooksecurefunc("JumpOrAscendStart", function()
+		lastJump = GetTime()
+	end)
+end
+
+-- Timing printout: when you pressed jump relative to the deadline, and when the hit came
+-- relative to the predicted tick. Positive = before the deadline / after the prediction.
+local function PrintTick(result)
+	local d = S.gradeDeadline
+	local jump = "-"
+	if d and lastJump and math.abs(d - lastJump) < 1.5 then
+		jump = string.format("%+d", math.floor((d - lastJump) * 1000 + 0.5))
+	end
+	local err = "-"
+	if result == "hit" and S.gradeErr then
+		err = string.format("%+d", math.floor(S.gradeErr * 1000 + 0.5))
+	end
+	print(string.format(L.DEBUG_FMT, L["RESULT_" .. result] or result, jump, err, pingMs, S.period, S.pFalling and L.YES or L.NO))
+end
+
 local function OnUpdate(_, elapsed)
 	if fading then
 		fading = fading - elapsed
@@ -174,6 +198,9 @@ local function OnUpdate(_, elapsed)
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master")
 	end
 	ui.wasIn = inWindow
+	if result and DB.debug then
+		PrintTick(result)
+	end
 	if result then
 		if testing and result == "out" then
 			-- Practice on land: on the ground at the end of the bar would have been a hit.
@@ -369,7 +396,8 @@ local function RefreshCanvas()
 	widgets.ping:SetChecked(DB.ping and true or false)
 	widgets.pingComp:SetChecked(DB.pingComp and true or false)
 	widgets.offset:SetValue(tonumber(DB.offset) or 0)
-	widgets.window:SetValue(tonumber(DB.window) or 500)
+	widgets.window:SetValue(tonumber(DB.window) or 300)
+	widgets.debug:SetChecked(DB.debug and true or false)
 	widgets.sound:SetChecked(DB.sound and true or false)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
 	if DB.period then
@@ -461,7 +489,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.SOUND, L.JUMP_TEXT }
+	local texts = { L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -528,7 +556,8 @@ local function BuildTimingCanvas()
 		RefreshCanvas()
 	end)
 	y = y - ROW_H
-	AddNote(frame, y, L.TIMING_NOTE)
+	widgets.debug, y = AddCheckRow(frame, y, L.DEBUG, "debug")
+	AddNote(frame, y, L.TIMING_NOTE .. "\n\n" .. L.DEBUG_NOTE)
 	return frame
 end
 

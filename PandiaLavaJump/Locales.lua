@@ -38,6 +38,13 @@ L.JUMP_TEXT = "Show JUMP text"
 L.JUMP = "JUMP"
 L.TEST_LABEL = "Test"
 L.PING_FMT = "%d ms"
+L.DEBUG = "Print timing to chat"
+L.DEBUG_NOTE = "Print timing to chat: one line per tick with when you pressed jump (ms before the marker landed) and, on a hit, how far the hit was from the predicted tick."
+L.DEBUG_FMT = "|cffff8020Lava Jump|r %s · jump %s ms before landing · hit %s ms off · ping %d · tick %.3fs · in the air: %s"
+L.RESULT_dodged = "|cff40ff40dodged|r"
+L.RESULT_hit = "|cffff4040hit|r"
+L.RESULT_out = "out"
+L.YES, L.NO = "yes", "no"
 
 if locale == "deDE" then
 	L.OPTIONS_BLURB = "Ein Metronom für Lava, Schleim und Feuer am Boden. Es erscheint beim ersten Treffer: Der Zeiger springt im Balken hoch und landet einmal pro Schadenstick unten. Spring, während er in den grünen Bereich fällt.\n\nWähle links eine Seite: Anzeige, Timing, Hinweise oder Minimap."
