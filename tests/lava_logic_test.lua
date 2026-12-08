@@ -141,6 +141,25 @@ do
 	check("outs are not marks", s.markCount, 4)
 end
 
+-- Large lead (tick delay ~0.72s + ping): the deadline comes well before the client-seen
+-- tick, and the hit still grades against that tick.
+do
+	local s = M.New(2)
+	M.Hit(s, 100, true)
+	local lead, results = 0.78, {}
+	local function rec(r)
+		results[#results + 1] = r
+	end
+	run(s, 100, 101.5, lead, 0.3, yes, rec)
+	local _, inWin = M.Step(s, 102 - lead - 0.1, lead, 0.3, yes)
+	check("window before the early deadline", inWin, true)
+	run(s, 101.0, 102, lead, 0.3, yes, rec)
+	M.Hit(s, 102.01, true)
+	run(s, 102, 102.6, lead, 0.3, yes, rec)
+	run(s, 102.6, 104.6, lead, 0.3, yes, rec)
+	check("large lead: hit then dodge", table.concat(results, ","), "hit,dodged")
+end
+
 -- No drift: with the learned 2.02s tick, ten dodged ticks later the deadline still sits
 -- lead before the real tick. A plain 2.00s metronome would be 0.2s early by then.
 do

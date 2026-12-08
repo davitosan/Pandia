@@ -54,8 +54,14 @@ local inWindowShown = nil
 
 local ui
 
+-- Measured in game (2026-12-08, ping 61): the damage shows up ~0.7s after the moment you
+-- have to be airborne. Jumps pressed 738-753 ms before the hit-based deadline dodged, jumps
+-- pressed 590-669 ms before it got hit while still in the air. So the press-by point sits
+-- TICK_DELAY before the client-seen tick, on top of ping.
+local TICK_DELAY = 720
+
 local function Lead()
-	local ms = (DB.pingComp and pingMs or 0) + (tonumber(DB.offset) or 0)
+	local ms = TICK_DELAY + (DB.pingComp and pingMs or 0) + (tonumber(DB.offset) or 0)
 	return ms / 1000
 end
 
@@ -538,7 +544,7 @@ local function BuildTimingCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_TIMING)
 	widgets.pingComp, y = AddCheckRow(frame, y, L.PING_COMP, "pingComp")
-	widgets.offset, y = AddSliderRow(frame, y, L.OFFSET, -300, 300, 10, "%+d ms", function(v)
+	widgets.offset, y = AddSliderRow(frame, y, L.OFFSET, -500, 500, 10, "%+d ms", function(v)
 		DB.offset = v
 	end)
 	widgets.window, y = AddSliderRow(frame, y, L.WINDOW, 200, 900, 50, "%d ms", function(v)
