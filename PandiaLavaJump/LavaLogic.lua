@@ -1,0 +1,257 @@
+-- Pure timing logic for Pandia Lava Jump: no WoW API, so tests/lava_logic_test.lua can
+-- dofile it. All times are client GetTime() seconds.
+--
+-- Model: ground damage (lava, slime, fire) lands on a server tick about every 2s. Being
+-- airborne when the tick lands avoids it. A hit is seen on the client at time A, so later
+-- ticks are seen at A + k*P. To be in the air at the server tick, the jump has to reach the
+-- server before it: press by A + k*P - lead, where lead is about the round-trip ping (half
+-- for the hit to reach us, half for our jump to reach the server) plus the user's offset.
+--
+-- Accuracy: every on-beat hit re-anchors the phase, and the tick length P is learned from
+-- the spacing of recent hits (the client sees ~2.02s, not 2.00), so the beat does not drift
+-- while you dodge. Off-beat hits (a mob's fire spell) are ignored unless two of them agree.
+
+local M = {}
+PandiaLavaJumpLogic = M
+
+M.DEFAULT_PERIOD = 2.0
+M.MIN_PERIOD = 1.9
+M.MAX_PERIOD = 2.15
+M.SYNC_TOL = 0.25 -- a hit this close to a predicted tick re-anchors the beat
+M.AGREE_TOL = 0.15 -- two hits this close to k ticks apart agree with each other
+M.GRACE = 0.4 -- how long after the expected hit a tick is graded
+M.MAX_LEAD = 1.0
+M.STALE_TICKS = 6 -- a hit after this many silent ticks starts a new session
+M.MAX_HITS = 8
+M.MAX_MARKS = 10
+M.END_OUTS = 2 -- ticks in a row with no hit and feet on the ground: out of the lava
+M.END_IDLE = 30 -- seconds since the last hit, whatever happens
+
+local floor, abs = math.floor, math.abs
+
+local function Clamp(v, lo, hi)
+	if v < lo then
+		return lo
+	end
+	if v > hi then
+		return hi
+	end
+	return v
+end
+M.Clamp = Clamp
+
+local function Round(x)
+	return floor(x + 0.5)
+end
+
+-- Whole number of ticks between a and b, if b - a is close to one (1 to 4 ticks).
+local function TicksBetween(a, b, period, tol)
+	local dt = b - a
+	local k = Round(dt / period)
+	if k >= 1 and k <= 4 and abs(dt - k * period) <= tol then
+		return k
+	end
+	return nil
+end
+M.TicksBetween = TicksBetween
+
+function M.New(period)
+	local p = tonumber(period)
+	if not p or p < M.MIN_PERIOD or p > M.MAX_PERIOD then
+		p = M.DEFAULT_PERIOD
+	end
+	return {
+		period = p,
+		anchor = nil, -- time of the last on-beat hit; nil while no session runs
+		parity = 0, -- flips the slider direction so it keeps bouncing across re-anchors
+		hits = {}, -- recent on-beat hit times, oldest first
+		cand = nil, -- an unconfirmed hit (off beat, or no session yet and not swimming)
+		lastHit = nil,
+		nextDeadline = nil,
+		lastCross = -math.huge,
+		pDeadline = nil, -- a passed deadline waiting to be graded
+		pFalling = false,
+		marks = {}, -- ring of results: true = dodged, false = hit
+		markHead = 0,
+		markCount = 0,
+		dodged = 0,
+		hitCount = 0,
+		outs = 0,
+	}
+end
+
+-- Tick length from a chain of hits: total time over total ticks between them.
+function M.EstimatePeriod(hits, guess)
+	local sumDt, sumK = 0, 0
+	for i = 2, #hits do
+		local k = TicksBetween(hits[i - 1], hits[i], guess, M.SYNC_TOL)
+		if k then
+			sumDt = sumDt + (hits[i] - hits[i - 1])
+			sumK = sumK + k
+		end
+	end
+	if sumK == 0 then
+		return guess
+	end
+	return Clamp(sumDt / sumK, M.MIN_PERIOD, M.MAX_PERIOD)
+end
+
+function M.PushMark(s, ok)
+	s.markHead = s.markHead % M.MAX_MARKS + 1
+	s.marks[s.markHead] = ok
+	if s.markCount < M.MAX_MARKS then
+		s.markCount = s.markCount + 1
+	end
+	if ok then
+		s.dodged = s.dodged + 1
+	else
+		s.hitCount = s.hitCount + 1
+	end
+end
+
+-- i = 1 is the oldest shown mark, i = markCount the newest.
+function M.Mark(s, i)
+	if i < 1 or i > s.markCount then
+		return nil
+	end
+	local idx = (s.markHead - s.markCount + i - 1) % M.MAX_MARKS + 1
+	return s.marks[idx]
+end
+
+local function PushHit(s, t)
+	local hits = s.hits
+	hits[#hits + 1] = t
+	if #hits > M.MAX_HITS then
+		table.remove(hits, 1)
+	end
+end
+
+local function Start(s, first, t)
+	for i = #s.hits, 1, -1 do
+		s.hits[i] = nil
+	end
+	if first then
+		PushHit(s, first)
+	end
+	PushHit(s, t)
+	s.period = M.EstimatePeriod(s.hits, s.period)
+	s.anchor, s.lastHit, s.cand = t, t, nil
+	s.parity, s.nextDeadline, s.lastCross, s.pDeadline = 0, nil, -math.huge, nil
+	s.markHead, s.markCount, s.dodged, s.hitCount, s.outs = 0, 0, 0, 0, 0
+	M.PushMark(s, false)
+end
+
+function M.Active(s)
+	return s.anchor ~= nil
+end
+
+function M.Stop(s)
+	s.anchor, s.cand, s.pDeadline, s.nextDeadline = nil, nil, nil, nil
+end
+
+-- A ground-damage hit seen at time t. trusted: we know it is ground damage (swimming), so a
+-- single hit may start a session. Returns "start", "sync", "dup", "offbeat" or "candidate".
+function M.Hit(s, t, trusted)
+	if s.anchor and t - s.anchor > M.STALE_TICKS * s.period then
+		M.Stop(s)
+	end
+	if not s.anchor then
+		local cand = s.cand
+		if cand and t - cand < 0.5 * s.period then
+			return "dup"
+		end
+		if cand and TicksBetween(cand, t, s.period, M.AGREE_TOL) then
+			Start(s, cand, t)
+			return "start"
+		end
+		if trusted then
+			Start(s, nil, t)
+			return "start"
+		end
+		s.cand = t
+		return "candidate"
+	end
+	local k = Round((t - s.anchor) / s.period)
+	if k < 1 then
+		return "dup"
+	end
+	local err = t - (s.anchor + k * s.period)
+	if abs(err) > M.SYNC_TOL then
+		local cand = s.cand
+		if cand and TicksBetween(cand, t, s.period, M.AGREE_TOL) then
+			-- Two off-beat hits agree: the beat we had was wrong (the session started on a
+			-- mob's hit). Re-anchor on them, keep the slider going the same way.
+			local parity = (s.parity + k) % 2
+			local marks, head, count, dodged, hitCount = s.marks, s.markHead, s.markCount, s.dodged, s.hitCount
+			Start(s, cand, t)
+			s.parity = parity
+			s.marks, s.markHead, s.markCount, s.dodged, s.hitCount = marks, head, count, dodged, hitCount
+			return "sync"
+		end
+		s.cand = t
+		return "offbeat"
+	end
+	PushHit(s, t)
+	s.period = M.EstimatePeriod(s.hits, s.period)
+	s.parity = (s.parity + k) % 2
+	s.anchor, s.lastHit, s.cand = t, t, nil
+	return "sync"
+end
+
+-- Per frame while a session runs. lead: seconds to press before the client-seen tick
+-- (ping + offset, see top). window: length of the jump window in seconds, ending at the
+-- deadline. isFalling: called once per passed deadline. Returns
+--   x        slider position 0..1 (it reaches an end at each deadline)
+--   inWindow true while it is time to jump
+--   result   "dodged", "hit" or "out" once a passed tick is graded, else nil
+function M.Step(s, now, lead, window, isFalling)
+	local P = s.period
+	lead = Clamp(lead or 0, -0.5, M.MAX_LEAD)
+	local base = s.anchor - lead
+	local u = (now - base) / P
+	local j = floor(u)
+	local f = u - j
+	local x = ((j + s.parity) % 2 == 0) and f or (1 - f)
+	local deadline = base + (j + 1) * P
+	local inWindow = deadline - now <= window
+
+	if s.nextDeadline and now >= s.nextDeadline and s.nextDeadline - s.lastCross > 0.5 * P then
+		s.lastCross = s.nextDeadline
+		s.pDeadline = s.nextDeadline
+		s.pFalling = isFalling and isFalling() and true or false
+	end
+	s.nextDeadline = deadline
+
+	local result
+	local pd = s.pDeadline
+	if pd and now >= pd + lead + M.GRACE then
+		local expect = pd + lead
+		local hit = s.lastHit and abs(s.lastHit - expect) <= M.SYNC_TOL
+		if hit then
+			result = "hit"
+		elseif s.pFalling then
+			result = "dodged"
+		else
+			result = "out"
+		end
+		s.pDeadline = nil
+		if result == "out" then
+			s.outs = s.outs + 1
+		else
+			s.outs = 0
+			M.PushMark(s, result == "dodged")
+		end
+	end
+	return x, inWindow, result
+end
+
+-- The session is over: feet on the ground and no hits for a couple of ticks, or no hit
+-- for a long time (jumping around on land after leaving the lava).
+function M.ShouldEnd(s, now)
+	if not s.anchor then
+		return true
+	end
+	return s.outs >= M.END_OUTS or now - (s.lastHit or s.anchor) > M.END_IDLE
+end
+
+return M

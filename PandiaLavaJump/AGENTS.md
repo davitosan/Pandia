@@ -1,0 +1,33 @@
+# Pandia Lava Jump
+
+Read [../AGENTS.md](../AGENTS.md) first (workspace rules). This file is Lava Jump-only.
+
+## Purpose
+
+A metronome for ground damage (lava, slime, fire): a marker bounces end to end once per server damage tick, with a jump window at each end. Being airborne when the tick lands avoids the damage.
+
+## Key files
+
+- `PandiaLavaJump.toc` — Forever load gate, `PandiaLavaJumpDB`
+- `LavaLogic.lua` — pure timing (`PandiaLavaJumpLogic`): hit sync, learned tick length, slider position, jump window, dodge/hit grading, session end. Covered by `../tests/lava_logic_test.lua`
+- `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, metronome frame, test mode, options pages (parent blurb, Display, Timing, Alerts, then the launcher's Minimap)
+- `Locales.lua` → `PandiaLavaJumpLocale`
+
+## Timing model
+
+- A hit seen at client time A means later ticks are seen at A + k·P. To be in the air at the server tick, the jump must reach the server before it: press by A + k·P − lead, with lead = world ping (round trip) + the user's offset. The slider reaches an end exactly at that deadline; the window is the last `window` ms before it.
+- P is learned from the spacing of recent hits (client sees ~2.01–2.03s, not 2.00) and saved to `DB.period` after a session with 3+ hits. Every on-beat hit (within `SYNC_TOL`) re-anchors; off-beat hits are ignored unless two agree (the session started on a mob's hit).
+- Grading: at each deadline `IsFalling()` is sampled once; a hit arriving ~lead later = hit, else airborne = dodged, else "out" (feet on the ground, no damage). Two outs in a row, or 30s without a hit, end the session.
+- A first hit only starts a session while `IsSwimming()`; otherwise it waits for a second hit a whole number of ticks later (keeps mob fire spells from starting it). Shallow lava you walk in therefore shows from the second hit.
+
+## Forever / API notes
+
+- `COMBAT_LOG_EVENT_UNFILTERED` is forbidden for addons. `UNIT_COMBAT` on "player" gives action and school readable (checked in game 2026-12-08: lava = "WOUND", school 4) but the **amount is secret**; `UnitHealth("player")` is secret too. Never read the amount.
+- Accepted schools: 4 (fire) and 8 (nature, slime). Accepted actions: WOUND, ABSORB, RESIST, IMMUNE.
+- Hot path: `OnUpdate` only runs while the metronome is shown. Per frame it does one `SetPoint` for the marker; colors, marks and zones change only on state changes; ping is read every 5s.
+
+## Do not
+
+- Read or compare the `UNIT_COMBAT` amount.
+- Add slash commands (options UI only).
+- Show the frame outside a session or test.

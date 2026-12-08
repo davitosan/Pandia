@@ -61,11 +61,11 @@ local function openMenu(tag, unit)
 end
 
 -- Load -----------------------------------------------------------------------
-for _, addon in ipairs({ "PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers" }) do
+for _, addon in ipairs({ "PandiaChat", "PandiaLavaJump", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers" }) do
 	run("load " .. addon, W.LoadAddon, root, addon)
 end
 run("timers after load", W.FlushTimers)
-check("Minimap options page per addon", minimapPages == 4, minimapPages)
+check("Minimap options page per addon", minimapPages == 5, minimapPages)
 -- Every addon with options: a parent page, one page per feature, Minimap last.
 local function checkPages(addon, want)
 	local got = table.concat(pagesByAddon[addon] or {}, ",")
@@ -74,11 +74,12 @@ end
 checkPages("Pandia Nameplates", "Target-of-target,Threat,Combo points,Minimap")
 checkPages("Pandia Quest Markers", "Marking,Nameplate progress,Sound,Custom NPCs,Minimap")
 checkPages("Pandia Quest Links", "Status text,Minimap")
+checkPages("Pandia Lava Jump", "Display,Timing,Alerts,Minimap")
 run("PLAYER_LOGIN", W.Fire, "PLAYER_LOGIN")
 run("PLAYER_ENTERING_WORLD", W.Fire, "PLAYER_ENTERING_WORLD")
 run("UPDATE_CHAT_WINDOWS", W.Fire, "UPDATE_CHAT_WINDOWS")
 run("timers after login", W.FlushTimers)
-check("SV tables created", PandiaChatDB and PandiaNameplatesDB and PandiaQuestLinksDB and PandiaQuestMarkersDB)
+check("SV tables created", PandiaChatDB and PandiaNameplatesDB and PandiaQuestLinksDB and PandiaQuestMarkersDB and PandiaLavaJumpDB)
 
 -- Quest area: 6 quest mobs (hostile, incomplete), 4 unrelated mobs. -----------
 for i = 1, 10 do
@@ -599,6 +600,82 @@ end
 
 run("options UIs", W.PokeOptions)
 run("ticks after options", W.Frames, 20, 0.05)
+
+-- Lava Jump ------------------------------------------------------------------
+-- UNIT_COMBAT on "player": action and school readable, amount secret (as seen in game).
+do
+	local metronome
+	for _, f in ipairs(W.allFrames) do
+		if f._parent == UIParent and f._scripts.OnUpdate and f._scripts.OnDragStart then
+			metronome = f
+		end
+	end
+	local function shown()
+		return metronome ~= nil and metronome._shown
+	end
+	local function lava(school, action)
+		W.Fire("UNIT_COMBAT", "player", action or "WOUND", "", W.SECRET, school or 4)
+	end
+	check("lava metronome not built before a hit", metronome == nil)
+	W.swimming = true
+	run("melee hit", lava, 1)
+	run("secret action", W.Fire, "UNIT_COMBAT", "player", W.SECRET, "", W.SECRET, 4)
+	run("party member hit", W.Fire, "UNIT_COMBAT", "party1", "WOUND", "", W.SECRET, 4)
+	for _, f in ipairs(W.allFrames) do
+		if f._parent == UIParent and f._scripts.OnUpdate and f._scripts.OnDragStart then
+			metronome = f
+		end
+	end
+	check("no metronome for melee, secret or other units", not shown())
+	run("lava hit while swimming", lava)
+	for _, f in ipairs(W.allFrames) do
+		if f._parent == UIParent and f._scripts.OnUpdate and f._scripts.OnDragStart then
+			metronome = f
+		end
+	end
+	check("lava hit shows the metronome", shown())
+	W.ResetCounts()
+	W.falling = true
+	local t0 = W.time
+	run("one tick of frames", W.Frames, 121, 1 / 60)
+	check("one marker move per frame", (W.counts.SetPoint or 0) <= 121 + 12, W.counts.SetPoint)
+	check("falling sampled per tick, not per frame", (W.counts.IsFalling or 0) <= 2, W.counts.IsFalling)
+	check("ping throttled", (W.counts.GetNetStats or 0) <= 1, W.counts.GetNetStats)
+	W.time = t0 + 2.02
+	run("next lava tick", lava)
+	run("frames in lava", W.Frames, 240, 1 / 60)
+	check("still shown while dodging", shown())
+	W.falling, W.swimming = false, false
+	run("out of the lava", W.Frames, 480, 1 / 60)
+	check("hidden after leaving the lava", not shown())
+	check("learned tick saved only after 3 hits", PandiaLavaJumpDB.period == nil, PandiaLavaJumpDB.period)
+	-- Not swimming (shallow lava): one hit waits for a second one on the beat.
+	run("stray fire hit on land", lava)
+	run("frames", W.Frames, 30, 1 / 60)
+	check("one hit on land does not show", not shown())
+	W.time = W.time + 2.02 - 0.5
+	run("second ground hit on the beat", lava, 8)
+	check("two slime ticks show it", shown())
+	-- A loading screen ends the session.
+	W.Fire("PLAYER_ENTERING_WORLD")
+	run("fade", W.Frames, 60, 1 / 60)
+	check("loading screen ends the session", not shown())
+	-- Test mode from the options button.
+	local testBtn
+	for _, f in ipairs(W.allFrames) do
+		if f._kind == "Button" and f._text == PandiaLavaJumpLocale.TEST then
+			testBtn = f
+		end
+	end
+	check("test button exists", testBtn)
+	if testBtn then
+		run("start test", testBtn._scripts.OnClick, testBtn)
+		check("test shows the metronome", shown())
+		run("test runs out", W.Frames, 31 * 30, 1 / 30)
+		check("test ends", not shown())
+	end
+	W.falling = nil
+end
 
 -- Quest Links ------------------------------------------------------------------
 local filter = W.chatFilters.CHAT_MSG_SAY and W.chatFilters.CHAT_MSG_SAY[1]

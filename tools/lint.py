@@ -18,7 +18,7 @@ import sys
 from lupa import luajit21
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ADDONS = ["PandiaChat", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers"]
+ADDONS = ["PandiaChat", "PandiaLavaJump", "PandiaNameplates", "PandiaQuestLinks", "PandiaQuestMarkers"]
 # Shared file -> addons that must ship an identical copy.
 SHARED = {
     "Launcher.lua": ADDONS,
@@ -27,14 +27,16 @@ SHARED = {
 }
 ALLOWED_GLOBAL_WRITES = {
     # SavedVariables
-    "PandiaChatDB", "PandiaChatHistoryDB", "PandiaNameplatesDB", "PandiaQuestLinksDB", "PandiaQuestMarkersDB",
+    "PandiaChatDB", "PandiaChatHistoryDB", "PandiaNameplatesDB", "PandiaQuestLinksDB", "PandiaQuestMarkersDB", "PandiaLavaJumpDB",
     # Addon Compartment callbacks named in the .toc files
     "PandiaChat_OnAddonCompartmentClick", "PandiaNameplates_OnAddonCompartmentClick",
     "PandiaQuestLinks_OnAddonCompartmentClick", "PandiaQuestMarkers_OnAddonCompartmentClick",
+    "PandiaLavaJump_OnAddonCompartmentClick",
     # Module tables shared between files / tests
     "PandiaLauncher", "PandiaKit", "PandiaPlateSlots", "PandiaChatHistory", "PandiaChatHistoryCodec",
     "PandiaQuestLinksLinkLogic", "PandiaQuestMarkersQuestLogic", "PandiaQuestMarkersToastLogic", "PandiaQuestMarkersCustomLogic",
-    "PandiaChatLocale", "PandiaNameplatesLocale", "PandiaQuestLinksLocale", "PandiaQuestMarkersLocale",
+    "PandiaLavaJumpLogic",
+    "PandiaChatLocale", "PandiaNameplatesLocale", "PandiaQuestLinksLocale", "PandiaQuestMarkersLocale", "PandiaLavaJumpLocale",
 }
 
 LUA = r'''

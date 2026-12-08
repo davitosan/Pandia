@@ -1,0 +1,203 @@
+-- Offline tests for PandiaLavaJumpLogic. Run from repo root:
+--   lua tests/lava_logic_test.lua
+
+local here = arg and arg[0] or "./lava_logic_test.lua"
+local dir = here:match("^(.*[/\\])") or ""
+dofile(dir .. "../PandiaLavaJump/LavaLogic.lua")
+
+local M = PandiaLavaJumpLogic
+local fails = 0
+
+local function check(name, got, want)
+	if got == want then
+		return
+	end
+	fails = fails + 1
+	print("FAIL " .. name .. ": got " .. tostring(got) .. " want " .. tostring(want))
+end
+
+local function near(name, got, want, tol)
+	if type(got) == "number" and math.abs(got - want) <= (tol or 1e-6) then
+		return
+	end
+	fails = fails + 1
+	print("FAIL " .. name .. ": got " .. tostring(got) .. " want " .. tostring(want) .. " +-" .. tostring(tol))
+end
+
+local function yes()
+	return true
+end
+local function no()
+	return false
+end
+
+-- Run frames at 60 fps from t0 to t1; returns the last results seen and calls onResult.
+local function run(s, t0, t1, lead, window, falling, onResult)
+	local t = t0
+	while t < t1 do
+		local _, _, result = M.Step(s, t, lead, window, falling)
+		if result and onResult then
+			onResult(result, t)
+		end
+		t = t + 1 / 60
+	end
+	return t
+end
+
+-- Period from the in-game probe (2026-12-08): ticks seen 2.03, 2.02, 2.01s apart.
+do
+	local s = M.New()
+	check("first trusted hit starts", M.Hit(s, 100.00, true), "start")
+	check("next tick syncs", M.Hit(s, 102.03, true), "sync")
+	M.Hit(s, 104.05, true)
+	M.Hit(s, 106.06, true)
+	near("learned period", s.period, 2.02, 0.001)
+	check("hits counted as marks", s.markCount, 1)
+end
+
+-- Not swimming: one hit is only a candidate (could be a mob's fire spell); a second one a
+-- whole number of ticks later confirms it.
+do
+	local s = M.New()
+	check("untrusted hit is a candidate", M.Hit(s, 10, false), "candidate")
+	check("no session yet", M.Active(s), false)
+	check("same-tick duplicate ignored", M.Hit(s, 10.2, false), "dup")
+	check("two ticks later starts", M.Hit(s, 14.04, false), "start")
+	near("period from the pair", s.period, 2.02, 0.001)
+	check("first two hits kept", #s.hits, 2)
+
+	local s2 = M.New()
+	M.Hit(s2, 10, false)
+	check("off-spacing hit replaces candidate", M.Hit(s2, 11.1, false), "candidate")
+	check("still no session", M.Active(s2), false)
+end
+
+-- Bad saved periods fall back to the default.
+check("bad saved period", M.New(5).period, M.DEFAULT_PERIOD)
+check("nil saved period", M.New(nil).period, M.DEFAULT_PERIOD)
+near("good saved period", M.New(2.02).period, 2.02)
+
+-- Slider: bounces end to end once per tick, reaching an end exactly at each deadline.
+do
+	local s = M.New(2)
+	M.Hit(s, 100, true)
+	local lead = 0.06
+	local deadline = 100 + 2 - lead
+	local xBefore, inBefore = M.Step(s, deadline - 0.01, lead, 0.5, no)
+	near("reaches the right end at the deadline", xBefore, 1, 0.01)
+	check("in window just before the deadline", inBefore, true)
+	local xMid, inMid = M.Step(s, deadline - 1, lead, 0.5, no)
+	near("halfway mid tick", xMid, 0.5, 0.01)
+	check("not in window mid tick", inMid, false)
+	local xAfter = M.Step(s, deadline + 0.2, lead, 0.5, no)
+	near("bounces back after the deadline", xAfter, 0.9, 0.01)
+	local _, inEdge = M.Step(s, deadline - 0.49, lead, 0.5, no)
+	check("window opens 0.5s before", inEdge, true)
+	local _, outEdge = M.Step(s, deadline - 0.51, lead, 0.5, no)
+	check("window closed before that", outEdge, false)
+end
+
+-- Grading: airborne at the deadline and no hit = dodged; hit = hit; on the ground and no
+-- hit = out, and two outs end the session.
+do
+	local s = M.New(2)
+	M.Hit(s, 100, true)
+	local lead, results = 0.06, {}
+	local function rec(r)
+		results[#results + 1] = r
+	end
+	run(s, 100, 104.5, lead, 0.5, yes, rec)
+	check("two dodged ticks", table.concat(results, ","), "dodged,dodged")
+	check("dodged counted", s.dodged, 2)
+	-- Next tick hits us: it shows up ~lead after the deadline.
+	results = {}
+	run(s, 104.5, 106, lead, 0.5, no, rec)
+	M.Hit(s, 106.0, true)
+	run(s, 106, 106.6, lead, 0.5, no, rec)
+	check("hit graded as hit", table.concat(results, ","), "hit")
+	check("marks: hit, dodged, dodged, hit", tostring(M.Mark(s, 1)) .. tostring(M.Mark(s, 2)) .. tostring(M.Mark(s, 3)) .. tostring(M.Mark(s, 4)), "falsetruetruefalse")
+	check("still in lava", M.ShouldEnd(s, 106.6), false)
+	results = {}
+	run(s, 106.6, 111, lead, 0.5, no, rec)
+	check("out of the lava", table.concat(results, ","), "out,out")
+	check("session ends", M.ShouldEnd(s, 111), true)
+	check("outs are not marks", s.markCount, 4)
+end
+
+-- No drift: with the learned 2.02s tick, ten dodged ticks later the deadline still sits
+-- lead before the real tick. A plain 2.00s metronome would be 0.2s early by then.
+do
+	local s = M.New()
+	local truePeriod, lead = 2.02, 0.061
+	M.Hit(s, 50, true)
+	M.Hit(s, 50 + truePeriod, true)
+	local anchor = 50 + truePeriod
+	local crossings = {}
+	local t = anchor
+	while t < anchor + 10 * truePeriod + 0.5 do
+		M.Step(s, t, lead, 0.5, function()
+			crossings[#crossings + 1] = t
+			return true
+		end)
+		t = t + 1 / 120
+	end
+	local tenth = crossings[10]
+	near("tenth deadline on time", tenth, anchor + 10 * truePeriod - lead, 0.02)
+	check("ten dodges", s.dodged, 10)
+end
+
+-- A mob's off-beat fire hit during a session does not move the beat; two off-beat hits
+-- that agree with each other do (the session had started on the wrong hit).
+do
+	local s = M.New(2)
+	M.Hit(s, 100, false)
+	M.Hit(s, 102, false)
+	check("off-beat mob hit ignored", M.Hit(s, 103, true), "offbeat")
+	near("anchor kept", s.anchor, 102)
+	check("agreeing off-beat hit re-anchors", M.Hit(s, 105, true), "sync")
+	near("new anchor", s.anchor, 105)
+	check("marks kept across re-anchor", s.markCount, 1)
+end
+
+-- Direction keeps bouncing across a re-anchor after an odd number of silent ticks.
+do
+	local s = M.New(2)
+	M.Hit(s, 100, true)
+	local lead = 0
+	local x1 = M.Step(s, 105.9, lead, 0.5, yes) -- third tick ahead: moving right->left? check sign
+	local x2 = M.Step(s, 105.95, lead, 0.5, yes)
+	local dirBefore = x2 > x1 and 1 or -1
+	M.Hit(s, 106, true) -- k = 3
+	local y1 = M.Step(s, 106.05, lead, 0.5, yes)
+	local y2 = M.Step(s, 106.1, lead, 0.5, yes)
+	local dirAfter = y2 > y1 and 1 or -1
+	check("slider turns around at the tick after a re-anchor", dirAfter, -dirBefore)
+end
+
+-- A hit long after the last one starts a fresh session.
+do
+	local s = M.New(2)
+	M.Hit(s, 100, true)
+	check("stale hit starts over", M.Hit(s, 140, true), "start")
+	check("fresh marks", s.markCount, 1)
+end
+
+-- Mark ring keeps the newest MAX_MARKS.
+do
+	local s = M.New(2)
+	M.Hit(s, 0, true)
+	for i = 1, M.MAX_MARKS + 3 do
+		M.PushMark(s, i % 2 == 0)
+	end
+	check("ring size", s.markCount, M.MAX_MARKS)
+	check("newest mark last", M.Mark(s, M.MAX_MARKS), (M.MAX_MARKS + 3) % 2 == 0)
+	check("out of range", M.Mark(s, 0), nil)
+end
+
+check("lead clamped", select(1, M.Clamp(5, -0.5, M.MAX_LEAD)), M.MAX_LEAD)
+
+if fails > 0 then
+	print(fails .. " failed")
+	os.exit(1)
+end
+print("ok")

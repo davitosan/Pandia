@@ -1,0 +1,591 @@
+-- Lava jump metronome: a slider that bounces end to end once per ground-damage tick, with a
+-- jump window at each end shifted by your ping. Timing logic lives in LavaLogic.lua.
+--
+-- Forever forbids COMBAT_LOG_EVENT_UNFILTERED, so hits come from UNIT_COMBAT on "player".
+-- Checked in game (2026-12-08): lava ticks arrive as action "WOUND", school 4; action and
+-- school are readable, the amount is secret (never touched here).
+
+local ADDON = ...
+local L = PandiaLavaJumpLocale
+local Kit = PandiaKit[ADDON]
+local Logic = PandiaLavaJumpLogic
+local DB
+
+-- Ground damage schools: fire (lava, burning ground) and nature (slime).
+local GROUND_SCHOOL = { [4] = true, [8] = true }
+-- A fully absorbed or resisted tick still marks the beat.
+local TICK_ACTION = { WOUND = true, ABSORB = true, RESIST = true, IMMUNE = true }
+
+local TRACK_W, TRACK_H = 240, 12
+local MARKER_W, MARKER_H = 5, 26
+local MARK_SIZE = 14
+local TEST_SECONDS = 30
+local PING_EVERY = 5
+local FADE_SECONDS = 0.8
+local DEFAULT_POS = { point = "CENTER", x = 0, y = -150 }
+local MARK_READY = "Interface\\RaidFrame\\ReadyCheck-Ready"
+local MARK_HIT = "Interface\\RaidFrame\\ReadyCheck-NotReady"
+
+local function Defaults()
+	return {
+		minimap = PandiaLauncher[ADDON].Defaults().minimap,
+		enabled = true,
+		scale = 1,
+		pos = { point = DEFAULT_POS.point, x = DEFAULT_POS.x, y = DEFAULT_POS.y },
+		marks = true,
+		ping = true,
+		pingComp = true,
+		offset = 0, -- ms; positive moves the window earlier
+		window = 500, -- ms
+		sound = true,
+		jumpText = true,
+	}
+end
+
+local S = Logic.New()
+local testing, testEnd = false, 0
+local fading = nil -- seconds of fade left
+local pingMs, nextPing = 0, 0
+local inWindowShown = nil
+
+-- Display ---------------------------------------------------------------------
+
+local ui
+
+local function Lead()
+	local ms = (DB.pingComp and pingMs or 0) + (tonumber(DB.offset) or 0)
+	return ms / 1000
+end
+
+local function WindowSeconds()
+	return Logic.Clamp((tonumber(DB.window) or 500) / 1000, 0.1, 1.0)
+end
+
+local function UpdatePing(now)
+	if now < nextPing then
+		return
+	end
+	nextPing = now + PING_EVERY
+	local _, _, home, world = GetNetStats()
+	local ms = tonumber(world) or 0
+	if ms <= 0 then
+		ms = tonumber(home) or 0
+	end
+	pingMs = ms
+	if ui and DB.ping then
+		ui.ping:SetFormattedText(L.PING_FMT, ms)
+	end
+end
+
+local function ApplyZones()
+	local w = Logic.Clamp(WindowSeconds() / S.period, 0.04, 0.45) * TRACK_W
+	if ui.zoneW ~= w then
+		ui.zoneW = w
+		ui.zoneL:SetWidth(w)
+		ui.zoneR:SetWidth(w)
+	end
+end
+
+local function SetInWindow(on)
+	if inWindowShown == on then
+		return
+	end
+	inWindowShown = on
+	local a = on and 0.9 or 0.35
+	ui.zoneL:SetAlpha(a)
+	ui.zoneR:SetAlpha(a)
+	if on then
+		ui.marker:SetColorTexture(0.45, 1, 0.45, 1)
+	else
+		ui.marker:SetColorTexture(1, 1, 1, 1)
+	end
+	ui.jump:SetShown(on and DB.jumpText)
+end
+
+local function RefreshMarks()
+	local n = DB.marks and S.markCount or 0
+	for i = 1, Logic.MAX_MARKS do
+		local tex = ui.marks[i]
+		local ok = i <= n and Logic.Mark(S, i)
+		if i <= n then
+			tex:SetTexture(ok and MARK_READY or MARK_HIT)
+			tex:Show()
+		else
+			tex:Hide()
+		end
+	end
+	-- Centered under the track: newest on the right.
+	local left = -(n * MARK_SIZE) / 2
+	for i = 1, n do
+		ui.marks[i]:SetPoint("TOPLEFT", ui.track, "BOTTOM", left + (i - 1) * MARK_SIZE, -6)
+	end
+end
+
+local function FlashHit()
+	ui.track:SetColorTexture(0.55, 0.08, 0.05, 0.9)
+	C_Timer.After(0.3, function()
+		if ui then
+			ui.track:SetColorTexture(0.1, 0.1, 0.1, 0.85)
+		end
+	end)
+end
+
+local function ApplyPosition()
+	local pos = DB.pos
+	ui:ClearAllPoints()
+	ui:SetPoint(pos.point or "CENTER", UIParent, pos.point or "CENTER", tonumber(pos.x) or 0, tonumber(pos.y) or 0)
+end
+
+local function ApplySettings()
+	if not ui then
+		return
+	end
+	ui:SetScale(Logic.Clamp(tonumber(DB.scale) or 1, 0.5, 2))
+	ApplyPosition()
+	ApplyZones()
+	ui.ping:SetShown(DB.ping and true or false)
+	ui.ping:SetFormattedText(L.PING_FMT, pingMs)
+	inWindowShown = nil
+	RefreshMarks()
+end
+
+local EndSession
+
+local function OnUpdate(_, elapsed)
+	if fading then
+		fading = fading - elapsed
+		if fading <= 0 then
+			fading = nil
+			ui:Hide()
+		else
+			ui:SetAlpha(fading / FADE_SECONDS)
+		end
+		return
+	end
+	if not Logic.Active(S) then
+		ui:Hide()
+		return
+	end
+	local now = GetTime()
+	UpdatePing(now)
+	local x, inWindow, result = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
+	ui.marker:SetPoint("CENTER", ui.track, "LEFT", x * TRACK_W, 0)
+	SetInWindow(inWindow)
+	if inWindow and not ui.wasIn and DB.sound then
+		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master")
+	end
+	ui.wasIn = inWindow
+	if result then
+		if testing and result == "out" then
+			-- Practice on land: on the ground at the end of the bar would have been a hit.
+			S.outs = 0
+			Logic.PushMark(S, false)
+			result = "hit"
+		end
+		if result == "hit" then
+			FlashHit()
+		end
+		RefreshMarks()
+	end
+	if testing then
+		if now >= testEnd then
+			EndSession()
+		end
+	elseif Logic.ShouldEnd(S, now) then
+		EndSession()
+	end
+end
+
+local function BuildUI()
+	if ui then
+		return ui
+	end
+	ui = CreateFrame("Frame", nil, UIParent)
+	ui:SetSize(TRACK_W + 16, MARKER_H + MARK_SIZE + 40)
+	ui:SetFrameStrata("MEDIUM")
+	ui:SetClampedToScreen(true)
+	ui:SetMovable(true)
+	ui:EnableMouse(false)
+	ui:RegisterForDrag("LeftButton")
+	ui:SetScript("OnDragStart", function(self)
+		if testing then
+			self:StartMoving()
+		end
+	end)
+	ui:SetScript("OnDragStop", function(self)
+		self:StopMovingOrSizing()
+		local point, _, _, x, y = self:GetPoint()
+		DB.pos = { point = point or "CENTER", x = math.floor((x or 0) + 0.5), y = math.floor((y or 0) + 0.5) }
+	end)
+	ui:Hide()
+
+	local border = ui:CreateTexture(nil, "BACKGROUND")
+	border:SetSize(TRACK_W + 4, TRACK_H + 4)
+	border:SetPoint("CENTER")
+	border:SetColorTexture(0, 0, 0, 0.9)
+
+	ui.track = ui:CreateTexture(nil, "BORDER")
+	ui.track:SetSize(TRACK_W, TRACK_H)
+	ui.track:SetPoint("CENTER")
+	ui.track:SetColorTexture(0.1, 0.1, 0.1, 0.85)
+
+	ui.zoneL = ui:CreateTexture(nil, "ARTWORK")
+	ui.zoneL:SetHeight(TRACK_H)
+	ui.zoneL:SetPoint("LEFT", ui.track, "LEFT")
+	ui.zoneL:SetColorTexture(0.25, 0.9, 0.35, 1)
+	ui.zoneR = ui:CreateTexture(nil, "ARTWORK")
+	ui.zoneR:SetHeight(TRACK_H)
+	ui.zoneR:SetPoint("RIGHT", ui.track, "RIGHT")
+	ui.zoneR:SetColorTexture(0.25, 0.9, 0.35, 1)
+
+	ui.marker = ui:CreateTexture(nil, "OVERLAY")
+	ui.marker:SetSize(MARKER_W, MARKER_H)
+	ui.marker:SetColorTexture(1, 1, 1, 1)
+	ui.marker:SetPoint("CENTER", ui.track, "LEFT", 0, 0)
+
+	ui.jump = ui:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+	ui.jump:SetPoint("BOTTOM", ui.track, "TOP", 0, 10)
+	ui.jump:SetTextColor(0.45, 1, 0.45)
+	ui.jump:SetText(L.JUMP)
+	ui.jump:Hide()
+
+	ui.ping = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	ui.ping:SetPoint("TOPRIGHT", ui.track, "BOTTOMRIGHT", 0, -6)
+
+	ui.test = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+	ui.test:SetPoint("TOPLEFT", ui.track, "BOTTOMLEFT", 0, -6)
+	ui.test:SetText(L.TEST_LABEL)
+
+	ui.marks = {}
+	for i = 1, Logic.MAX_MARKS do
+		local tex = ui:CreateTexture(nil, "OVERLAY")
+		tex:SetSize(MARK_SIZE, MARK_SIZE)
+		tex:Hide()
+		ui.marks[i] = tex
+	end
+
+	ui:SetScript("OnUpdate", OnUpdate)
+	ApplySettings()
+	return ui
+end
+
+local function ShowSession()
+	BuildUI()
+	fading = nil
+	inWindowShown = nil
+	ui.wasIn = false
+	nextPing = 0
+	ApplyZones()
+	RefreshMarks()
+	ui.test:SetShown(testing)
+	ui:EnableMouse(testing)
+	ui:SetAlpha(1)
+	ui:Show()
+end
+
+function EndSession()
+	-- Keep a tick length learned from real hits for the next swim.
+	if not testing and #S.hits >= 3 then
+		DB.period = S.period
+	end
+	Logic.Stop(S)
+	testing = false
+	if ui then
+		ui:EnableMouse(false)
+		if ui:IsShown() then
+			fading = FADE_SECONDS
+		end
+	end
+end
+
+local function StartTest()
+	EndSession()
+	testing = true
+	testEnd = GetTime() + TEST_SECONDS
+	S = Logic.New(DB.period)
+	Logic.Hit(S, GetTime(), true)
+	-- Practice starts with a clean row of marks.
+	S.markHead, S.markCount, S.hitCount = 0, 0, 0
+	ShowSession()
+end
+
+-- Events ------------------------------------------------------------------------
+
+local function OnCombat(unit, action, _, _, school)
+	if not DB.enabled or testing or unit ~= "player" then
+		return
+	end
+	if Kit.IsSecret(action) or Kit.IsSecret(school) then
+		return
+	end
+	if not TICK_ACTION[action] or not GROUND_SCHOOL[school] then
+		return
+	end
+	if not Logic.Active(S) then
+		S.period = Logic.New(DB.period).period
+	end
+	local r = Logic.Hit(S, GetTime(), IsSwimming() and true or false)
+	if r == "start" then
+		ShowSession()
+		FlashHit()
+	elseif r == "sync" then
+		ApplyZones()
+	end
+end
+
+local events = CreateFrame("Frame")
+events:SetScript("OnEvent", function(_, event, ...)
+	if event == "UNIT_COMBAT" then
+		Kit.SafeCall(OnCombat, ...)
+	elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_DEAD" then
+		if Logic.Active(S) then
+			EndSession()
+		end
+	end
+end)
+
+local function ApplyEnabled()
+	if DB.enabled then
+		events:RegisterUnitEvent("UNIT_COMBAT", "player")
+		events:RegisterEvent("PLAYER_ENTERING_WORLD")
+		events:RegisterEvent("PLAYER_DEAD")
+	else
+		events:UnregisterAllEvents()
+		if Logic.Active(S) and not testing then
+			EndSession()
+		end
+	end
+end
+
+-- Options (Esc > Options > AddOns): a short parent page, then Display, Timing, Alerts, and
+-- the launcher's Minimap page last.
+
+local widgets = {}
+local ROW_H = 34
+local labelW, controlX = 160, 188
+
+local function RefreshCanvas()
+	if not DB then
+		return
+	end
+	widgets.enabled:SetChecked(DB.enabled and true or false)
+	widgets.scale:SetValue((tonumber(DB.scale) or 1) * 100)
+	widgets.marks:SetChecked(DB.marks and true or false)
+	widgets.ping:SetChecked(DB.ping and true or false)
+	widgets.pingComp:SetChecked(DB.pingComp and true or false)
+	widgets.offset:SetValue(tonumber(DB.offset) or 0)
+	widgets.window:SetValue(tonumber(DB.window) or 500)
+	widgets.sound:SetChecked(DB.sound and true or false)
+	widgets.jumpText:SetChecked(DB.jumpText and true or false)
+	if DB.period then
+		widgets.tick:SetFormattedText("%.3f s", DB.period)
+	else
+		widgets.tick:SetText(L.TICK_UNKNOWN)
+	end
+end
+
+local function Changed()
+	ApplySettings()
+	RefreshCanvas()
+end
+
+local function AddRowLabel(parent, y, text)
+	local label = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	label:SetPoint("LEFT", parent, "TOPLEFT", 16, y - 16)
+	label:SetWidth(labelW)
+	label:SetWordWrap(false)
+	label:SetJustifyH("LEFT")
+	label:SetText(text)
+end
+
+local function AddCheckRow(parent, y, labelText, key, after)
+	AddRowLabel(parent, y, labelText)
+	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+	check:SetPoint("TOPLEFT", controlX, y)
+	check:SetScript("OnClick", function(self)
+		DB[key] = self:GetChecked() and true or false
+		if after then
+			after()
+		end
+		Changed()
+	end)
+	return check, y - ROW_H
+end
+
+local function AddSliderRow(parent, y, labelText, lo, hi, step, fmt, onValue)
+	AddRowLabel(parent, y, labelText)
+	local slider = CreateFrame("Slider", nil, parent, "UISliderTemplate")
+	slider:SetPoint("LEFT", parent, "TOPLEFT", controlX + 4, y - 16)
+	slider:SetSize(172, 16)
+	slider:SetMinMaxValues(lo, hi)
+	slider:SetValueStep(step)
+	slider:SetObeyStepOnDrag(true)
+	local valueFS = parent:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	valueFS:SetPoint("LEFT", slider, "RIGHT", 8, 0)
+	valueFS:SetWidth(70)
+	valueFS:SetJustifyH("LEFT")
+	slider:SetScript("OnValueChanged", function(_, value, user)
+		value = Logic.Clamp(math.floor(value / step + 0.5) * step, lo, hi)
+		valueFS:SetFormattedText(fmt, value)
+		if user then
+			onValue(value)
+			ApplySettings()
+		end
+	end)
+	return slider, y - ROW_H
+end
+
+local function AddButton(parent, x, y, text, onClick)
+	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	btn:SetSize(160, 22)
+	btn:SetPoint("TOPLEFT", x, y)
+	btn:SetText(text)
+	btn:SetScript("OnClick", onClick)
+	return btn
+end
+
+local function AddNote(parent, y, text)
+	local note = parent:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
+	note:SetPoint("TOPLEFT", 16, y - 4)
+	note:SetWidth(480)
+	note:SetJustifyH("LEFT")
+	note:SetText(text)
+end
+
+local function NewCanvas()
+	local frame = CreateFrame("Frame")
+	frame:Hide()
+	frame.OnCommit = function() end
+	frame.OnDefault = function() end
+	frame.OnRefresh = RefreshCanvas
+	frame:SetScript("OnShow", RefreshCanvas)
+	return frame
+end
+
+-- One label column for every page, as wide as the widest localized label.
+local function MeasureLabels(frame)
+	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	local widest = 0
+	local texts = { L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.SOUND, L.JUMP_TEXT }
+	for i = 1, #texts do
+		probe:SetText(texts[i])
+		local sw = probe:GetStringWidth() or 0
+		if sw > widest then
+			widest = sw
+		end
+	end
+	probe:Hide()
+	if widest > 1 then
+		labelW = math.ceil(widest + 8)
+	end
+	controlX = 16 + labelW + 12
+end
+
+local function BuildParentCanvas()
+	local frame = NewCanvas()
+	local blurb = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	blurb:SetPoint("TOPLEFT", 16, -16)
+	blurb:SetWidth(480)
+	blurb:SetJustifyH("LEFT")
+	blurb:SetText(L.OPTIONS_BLURB)
+	MeasureLabels(frame)
+	return frame
+end
+
+local function BuildDisplayCanvas()
+	local frame = NewCanvas()
+	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_DISPLAY)
+	widgets.enabled, y = AddCheckRow(frame, y, L.ENABLE, "enabled", ApplyEnabled)
+	widgets.scale, y = AddSliderRow(frame, y, L.SCALE, 50, 200, 5, "%d%%", function(v)
+		DB.scale = v / 100
+	end)
+	widgets.marks, y = AddCheckRow(frame, y, L.SHOW_MARKS, "marks")
+	widgets.ping, y = AddCheckRow(frame, y, L.SHOW_PING, "ping")
+	AddButton(frame, 16, y - 6, L.TEST, StartTest)
+	AddButton(frame, 186, y - 6, L.RESET_POSITION, function()
+		DB.pos = { point = DEFAULT_POS.point, x = DEFAULT_POS.x, y = DEFAULT_POS.y }
+		ApplySettings()
+	end)
+	y = y - 36
+	AddNote(frame, y, L.TEST_NOTE)
+	return frame
+end
+
+local function BuildTimingCanvas()
+	local frame = NewCanvas()
+	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_TIMING)
+	widgets.pingComp, y = AddCheckRow(frame, y, L.PING_COMP, "pingComp")
+	widgets.offset, y = AddSliderRow(frame, y, L.OFFSET, -300, 300, 10, "%+d ms", function(v)
+		DB.offset = v
+	end)
+	widgets.window, y = AddSliderRow(frame, y, L.WINDOW, 200, 900, 50, "%d ms", function(v)
+		DB.window = v
+	end)
+	AddRowLabel(frame, y, L.TICK_LENGTH)
+	widgets.tick = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	widgets.tick:SetPoint("LEFT", frame, "TOPLEFT", controlX + 4, y - 16)
+	local forget = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	forget:SetSize(90, 22)
+	forget:SetPoint("LEFT", frame, "TOPLEFT", controlX + 120, y - 16)
+	forget:SetText(L.FORGET_TICK)
+	forget:SetScript("OnClick", function()
+		DB.period = nil
+		RefreshCanvas()
+	end)
+	y = y - ROW_H
+	AddNote(frame, y, L.TIMING_NOTE)
+	return frame
+end
+
+local function BuildAlertsCanvas()
+	local frame = NewCanvas()
+	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
+	widgets.sound, y = AddCheckRow(frame, y, L.SOUND, "sound")
+	widgets.jumpText = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
+	return frame
+end
+
+local optionsCategory, firstModuleCategory
+
+local function RegisterOptions()
+	local parent, layout = Settings.RegisterCanvasLayoutCategory(BuildParentCanvas(), L.OPTIONS_TITLE)
+	if layout and layout.AddAnchorPoint then
+		layout:AddAnchorPoint("TOPLEFT", 10, -10)
+		layout:AddAnchorPoint("BOTTOMRIGHT", -10, 10)
+	end
+	Settings.RegisterAddOnCategory(parent)
+	firstModuleCategory = Settings.RegisterCanvasLayoutSubcategory(parent, BuildDisplayCanvas(), L.SECTION_DISPLAY)
+	Settings.RegisterCanvasLayoutSubcategory(parent, BuildTimingCanvas(), L.SECTION_TIMING)
+	Settings.RegisterCanvasLayoutSubcategory(parent, BuildAlertsCanvas(), L.SECTION_ALERTS)
+	PandiaLauncher[ADDON].RegisterSubcategory(parent)
+	optionsCategory = parent
+end
+
+function PandiaLavaJump_OnAddonCompartmentClick()
+	local category = firstModuleCategory or optionsCategory
+	if InCombatLockdown() or not category then
+		return
+	end
+	Settings.OpenToCategory(category:GetID())
+end
+
+local loader = CreateFrame("Frame")
+loader:RegisterEvent("ADDON_LOADED")
+loader:SetScript("OnEvent", function(_, _, name)
+	if name ~= ADDON then
+		return
+	end
+	PandiaLavaJumpDB = PandiaLavaJumpDB or {}
+	Kit.CopyDefaults(PandiaLavaJumpDB, Defaults())
+	DB = PandiaLavaJumpDB
+	if type(DB.pos) ~= "table" then
+		DB.pos = Defaults().pos
+	end
+	ApplyEnabled()
+	-- Defer so Settings registration is not on the ADDON_LOADED stack (taint).
+	C_Timer.After(0, function()
+		PandiaLauncher[ADDON].Setup(DB, PandiaLavaJump_OnAddonCompartmentClick)
+		RegisterOptions()
+	end)
+	loader:UnregisterEvent("ADDON_LOADED")
+end)
