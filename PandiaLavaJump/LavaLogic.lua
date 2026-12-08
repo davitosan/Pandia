@@ -204,6 +204,7 @@ end
 --   x        slider position 0..1 (it reaches an end at each deadline)
 --   inWindow true while it is time to jump
 --   result   "dodged", "hit" or "out" once a passed tick is graded, else nil
+--   f        fraction of the current tick elapsed, 0 just after a deadline, ->1 at the next
 function M.Step(s, now, lead, window, isFalling)
 	local P = s.period
 	lead = Clamp(lead or 0, -0.5, M.MAX_LEAD)
@@ -242,7 +243,14 @@ function M.Step(s, now, lead, window, isFalling)
 			M.PushMark(s, result == "dodged")
 		end
 	end
-	return x, inWindow, result
+	return x, inWindow, result, f
+end
+
+-- Vertical bounce: height above the bottom (0..1). The marker rises from the bottom after
+-- each deadline, tops out mid tick and lands on the bottom at the next deadline, so the
+-- jump window is one zone at the bottom, 2 * window / period of the bar tall.
+function M.Height(f)
+	return 1 - abs(2 * f - 1)
 end
 
 -- The session is over: feet on the ground and no hits for a couple of ticks, or no hit

@@ -4,18 +4,18 @@ Read [../AGENTS.md](../AGENTS.md) first (workspace rules). This file is Lava Jum
 
 ## Purpose
 
-A metronome for ground damage (lava, slime, fire): a marker bounces end to end once per server damage tick, with a jump window at each end. Being airborne when the tick lands avoids the damage.
+A metronome for ground damage (lava, slime, fire): a vertical bar whose marker bounces up and lands on the bottom once per server damage tick; the jump window is a green zone at the bottom. Being airborne when the tick lands avoids the damage.
 
 ## Key files
 
 - `PandiaLavaJump.toc` — Forever load gate, `PandiaLavaJumpDB`
-- `LavaLogic.lua` — pure timing (`PandiaLavaJumpLogic`): hit sync, learned tick length, slider position, jump window, dodge/hit grading, session end. Covered by `../tests/lava_logic_test.lua`
+- `LavaLogic.lua` — pure timing (`PandiaLavaJumpLogic`): hit sync, learned tick length, marker height, jump window, dodge/hit grading, session end. Covered by `../tests/lava_logic_test.lua`
 - `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, metronome frame, test mode, options pages (parent blurb, Display, Timing, Alerts, then the launcher's Minimap)
 - `Locales.lua` → `PandiaLavaJumpLocale`
 
 ## Timing model
 
-- A hit seen at client time A means later ticks are seen at A + k·P. To be in the air at the server tick, the jump must reach the server before it: press by A + k·P − lead, with lead = world ping (round trip) + the user's offset. The slider reaches an end exactly at that deadline; the window is the last `window` ms before it.
+- A hit seen at client time A means later ticks are seen at A + k·P. To be in the air at the server tick, the jump must reach the server before it: press by A + k·P − lead, with lead = world ping (round trip) + the user's offset. The marker lands on the bottom exactly at that deadline (`Height(f) = 1 - |2f - 1|`, top mid tick); the window is the last `window` ms before it, so the bottom zone is `2 * window / P` of the bar.
 - P is learned from the spacing of recent hits (client sees ~2.01–2.03s, not 2.00) and saved to `DB.period` after a session with 3+ hits. Every on-beat hit (within `SYNC_TOL`) re-anchors; off-beat hits are ignored unless two agree (the session started on a mob's hit).
 - Grading: at each deadline `IsFalling()` is sampled once; a hit arriving ~lead later = hit, else airborne = dodged, else "out" (feet on the ground, no damage). Two outs in a row, or 30s without a hit, end the session.
 - A first hit only starts a session while `IsSwimming()`; otherwise it waits for a second hit a whole number of ticks later (keeps mob fire spells from starting it). Shallow lava you walk in therefore shows from the second hit.

@@ -1,5 +1,5 @@
--- Lava jump metronome: a slider that bounces end to end once per ground-damage tick, with a
--- jump window at each end shifted by your ping. Timing logic lives in LavaLogic.lua.
+-- Lava jump metronome: a vertical bar whose marker bounces up and lands on the bottom once
+-- per ground-damage tick; the jump window is a green zone at the bottom, shifted by your ping. Timing logic lives in LavaLogic.lua.
 --
 -- Forever forbids COMBAT_LOG_EVENT_UNFILTERED, so hits come from UNIT_COMBAT on "player".
 -- Checked in game (2026-12-08): lava ticks arrive as action "WOUND", school 4; action and
@@ -16,8 +16,9 @@ local GROUND_SCHOOL = { [4] = true, [8] = true }
 -- A fully absorbed or resisted tick still marks the beat.
 local TICK_ACTION = { WOUND = true, ABSORB = true, RESIST = true, IMMUNE = true }
 
-local TRACK_W, TRACK_H = 240, 12
-local MARKER_W, MARKER_H = 5, 26
+-- Vertical bar: the marker bounces up and lands at the bottom on each deadline.
+local TRACK_W, TRACK_H = 14, 220
+local MARKER_W, MARKER_H = 30, 5
 local MARK_SIZE = 14
 local TEST_SECONDS = 30
 local PING_EVERY = 5
@@ -78,11 +79,10 @@ local function UpdatePing(now)
 end
 
 local function ApplyZones()
-	local w = Logic.Clamp(WindowSeconds() / S.period, 0.04, 0.45) * TRACK_W
-	if ui.zoneW ~= w then
-		ui.zoneW = w
-		ui.zoneL:SetWidth(w)
-		ui.zoneR:SetWidth(w)
+	local h = Logic.Clamp(2 * WindowSeconds() / S.period, 0.05, 0.9) * TRACK_H
+	if ui.zoneH ~= h then
+		ui.zoneH = h
+		ui.zone:SetHeight(h)
 	end
 end
 
@@ -92,8 +92,7 @@ local function SetInWindow(on)
 	end
 	inWindowShown = on
 	local a = on and 0.9 or 0.35
-	ui.zoneL:SetAlpha(a)
-	ui.zoneR:SetAlpha(a)
+	ui.zone:SetAlpha(a)
 	if on then
 		ui.marker:SetColorTexture(0.45, 1, 0.45, 1)
 	else
@@ -168,8 +167,8 @@ local function OnUpdate(_, elapsed)
 	end
 	local now = GetTime()
 	UpdatePing(now)
-	local x, inWindow, result = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
-	ui.marker:SetPoint("CENTER", ui.track, "LEFT", x * TRACK_W, 0)
+	local _, inWindow, result, f = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
+	ui.marker:SetPoint("CENTER", ui.track, "BOTTOM", 0, Logic.Height(f) * TRACK_H)
 	SetInWindow(inWindow)
 	if inWindow and not ui.wasIn and DB.sound then
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master")
@@ -201,7 +200,7 @@ local function BuildUI()
 		return ui
 	end
 	ui = CreateFrame("Frame", nil, UIParent)
-	ui:SetSize(TRACK_W + 16, MARKER_H + MARK_SIZE + 40)
+	ui:SetSize(MARK_SIZE * Logic.MAX_MARKS + 16, TRACK_H + MARK_SIZE + 50)
 	ui:SetFrameStrata("MEDIUM")
 	ui:SetClampedToScreen(true)
 	ui:SetMovable(true)
@@ -229,31 +228,27 @@ local function BuildUI()
 	ui.track:SetPoint("CENTER")
 	ui.track:SetColorTexture(0.1, 0.1, 0.1, 0.85)
 
-	ui.zoneL = ui:CreateTexture(nil, "ARTWORK")
-	ui.zoneL:SetHeight(TRACK_H)
-	ui.zoneL:SetPoint("LEFT", ui.track, "LEFT")
-	ui.zoneL:SetColorTexture(0.25, 0.9, 0.35, 1)
-	ui.zoneR = ui:CreateTexture(nil, "ARTWORK")
-	ui.zoneR:SetHeight(TRACK_H)
-	ui.zoneR:SetPoint("RIGHT", ui.track, "RIGHT")
-	ui.zoneR:SetColorTexture(0.25, 0.9, 0.35, 1)
+	ui.zone = ui:CreateTexture(nil, "ARTWORK")
+	ui.zone:SetWidth(TRACK_W)
+	ui.zone:SetPoint("BOTTOM", ui.track, "BOTTOM")
+	ui.zone:SetColorTexture(0.25, 0.9, 0.35, 1)
 
 	ui.marker = ui:CreateTexture(nil, "OVERLAY")
 	ui.marker:SetSize(MARKER_W, MARKER_H)
 	ui.marker:SetColorTexture(1, 1, 1, 1)
-	ui.marker:SetPoint("CENTER", ui.track, "LEFT", 0, 0)
+	ui.marker:SetPoint("CENTER", ui.track, "BOTTOM", 0, 0)
 
 	ui.jump = ui:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	ui.jump:SetPoint("BOTTOM", ui.track, "TOP", 0, 10)
+	ui.jump:SetPoint("LEFT", ui.track, "BOTTOMRIGHT", 22, 30)
 	ui.jump:SetTextColor(0.45, 1, 0.45)
 	ui.jump:SetText(L.JUMP)
 	ui.jump:Hide()
 
 	ui.ping = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	ui.ping:SetPoint("TOPRIGHT", ui.track, "BOTTOMRIGHT", 0, -6)
+	ui.ping:SetPoint("TOP", ui.track, "BOTTOM", 0, -24)
 
 	ui.test = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	ui.test:SetPoint("TOPLEFT", ui.track, "BOTTOMLEFT", 0, -6)
+	ui.test:SetPoint("BOTTOM", ui.track, "TOP", 0, 6)
 	ui.test:SetText(L.TEST_LABEL)
 
 	ui.marks = {}

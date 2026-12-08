@@ -97,6 +97,23 @@ do
 	check("window closed before that", outEdge, false)
 end
 
+-- Vertical bounce: on the bottom at each deadline, at the top mid tick.
+do
+	local s = M.New(2)
+	M.Hit(s, 100, true)
+	local lead = 0.06
+	local deadline = 100 + 2 - lead
+	local _, _, _, f = M.Step(s, deadline - 0.01, lead, 0.5, no)
+	near("lands on the bottom at the deadline", M.Height(f), 0, 0.02)
+	_, _, _, f = M.Step(s, deadline - 1, lead, 0.5, no)
+	near("top mid tick", M.Height(f), 1, 0.01)
+	_, _, _, f = M.Step(s, deadline + 0.2, lead, 0.5, no)
+	near("rises after the deadline", M.Height(f), 0.2, 0.01)
+	local _, inWin
+	_, inWin, _, f = M.Step(s, deadline - 0.49, lead, 0.5, no)
+	check("window is the bottom zone", inWin and M.Height(f) <= 2 * 0.5 / 2 + 1e-9, true)
+end
+
 -- Grading: airborne at the deadline and no hit = dodged; hit = hit; on the ground and no
 -- hit = out, and two outs end the session.
 do
