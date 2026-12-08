@@ -678,12 +678,20 @@ do
 	if testBtn then
 		run("start test", testBtn._scripts.OnClick, testBtn)
 		check("test shows the metronome", shown())
-		run("test runs out", W.Frames, 31 * 30, 1 / 30)
-		check("test ends", not shown())
+		check("button says stop", testBtn._text == PandiaLavaJumpLocale.STOP_TEST, testBtn._text)
+		run("test keeps running", W.Frames, 60 * 30, 1 / 30)
+		check("test runs until stopped", shown())
+		run("stop test", testBtn._scripts.OnClick, testBtn)
+		run("fade after stop", W.Frames, 60, 1 / 60)
+		check("test ends on second press", not shown())
+		check("button says test again", testBtn._text == PandiaLavaJumpLocale.TEST, testBtn._text)
 		-- Every display style draws a few seconds of test beats without errors, and stays
 		-- within a few region moves per frame.
 		for _, style in ipairs({ "bounce", "side", "ring", "fill", "pulse", "scroll", "bogus" }) do
 			PandiaLavaJumpDB.style = style
+			if PandiaLavaJumpDB.style ~= "bounce" then
+				run("stop before " .. style, testBtn._scripts.OnClick, testBtn)
+			end
 			run("test " .. style, testBtn._scripts.OnClick, testBtn)
 			W.ResetCounts()
 			run("frames " .. style, W.Frames, 120, 1 / 60)
@@ -692,7 +700,9 @@ do
 			check(style .. " moves per frame bounded", moves <= 120 * 3 + 30, moves)
 		end
 		PandiaLavaJumpDB.style = "bounce"
-		run("last test runs out", W.Frames, 31 * 30, 1 / 30)
+		run("stop last test", testBtn._scripts.OnClick, testBtn)
+		run("fade last test", W.Frames, 60, 1 / 60)
+		check("last test stopped", not shown())
 	end
 	W.falling = nil
 end

@@ -18,7 +18,6 @@ local GROUND_SCHOOL = { [4] = true, [8] = true }
 local TICK_ACTION = { WOUND = true, ABSORB = true, RESIST = true, IMMUNE = true }
 
 local MARK_SIZE = 14
-local TEST_SECONDS = 30
 local PING_EVERY = 5
 local FADE_SECONDS = 0.8
 local DEFAULT_POS = { point = "CENTER", x = 0, y = -150 }
@@ -44,7 +43,8 @@ local function Defaults()
 end
 
 local S = Logic.New()
-local testing, testEnd = false, 0
+local testing = false
+local testButton -- options button; its label follows the test state
 local fading = nil -- seconds of fade left
 local pingMs, nextPing = 0, 0
 local inWindowShown = nil
@@ -244,11 +244,7 @@ local function OnUpdate(_, elapsed)
 		end
 		RefreshMarks()
 	end
-	if testing then
-		if now >= testEnd then
-			EndSession()
-		end
-	elseif Logic.ShouldEnd(S, now) then
+	if not testing and Logic.ShouldEnd(S, now) then
 		EndSession()
 	end
 end
@@ -325,6 +321,9 @@ function EndSession()
 	end
 	Logic.Stop(S)
 	testing = false
+	if testButton then
+		testButton:SetText(L.TEST)
+	end
 	if ui then
 		ui:EnableMouse(false)
 		if ui:IsShown() then
@@ -333,10 +332,17 @@ function EndSession()
 	end
 end
 
-local function StartTest()
+-- The options button toggles test mode: it runs until pressed again.
+local function ToggleTest()
+	if testing then
+		EndSession()
+		return
+	end
 	EndSession()
 	testing = true
-	testEnd = GetTime() + TEST_SECONDS
+	if testButton then
+		testButton:SetText(L.STOP_TEST)
+	end
 	S = Logic.New(DB.period)
 	Logic.Hit(S, GetTime(), true)
 	-- Practice starts with a clean row of marks.
@@ -588,7 +594,7 @@ local function BuildDisplayCanvas()
 	end)
 	widgets.marks, y = AddCheckRow(frame, y, L.SHOW_MARKS, "marks")
 	widgets.ping, y = AddCheckRow(frame, y, L.SHOW_PING, "ping")
-	AddButton(frame, 16, y - 6, L.TEST, StartTest)
+	testButton = AddButton(frame, 16, y - 6, L.TEST, ToggleTest)
 	AddButton(frame, 186, y - 6, L.RESET_POSITION, function()
 		DB.pos = { point = DEFAULT_POS.point, x = DEFAULT_POS.x, y = DEFAULT_POS.y }
 		ApplySettings()
