@@ -4,13 +4,14 @@ Read [../AGENTS.md](../AGENTS.md) first (workspace rules). This file is Lava Jum
 
 ## Purpose
 
-A metronome for ground damage (lava, slime, fire): a vertical bar whose marker bounces up and lands on the bottom once per server damage tick; the jump window is a green zone at the bottom. Being airborne when the tick lands avoids the damage.
+A metronome for ground damage (lava, slime, fire): one beat per server damage tick, drawn in a user-chosen style (default Bounce: a vertical bar whose marker lands on the bottom at each deadline, green jump zone at the bottom). Being airborne when the tick lands avoids the damage.
 
 ## Key files
 
 - `PandiaLavaJump.toc` — Forever load gate, `PandiaLavaJumpDB`
 - `LavaLogic.lua` — pure timing (`PandiaLavaJumpLogic`): hit sync, learned tick length, marker height, jump window, dodge/hit grading, session end. Covered by `../tests/lava_logic_test.lua`
-- `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, metronome frame, test mode, options pages (parent blurb, Display, Timing, Alerts, then the launcher's Minimap)
+- `Styles.lua` — the six display styles (`ns.GetStyleView`): bounce, side, ring, fill, pulse, scroll. Each view gets `Update(f, x, inWindow, P)` per frame, `SetActive` on window changes, `Zone(frac)` on settings changes. `ring.tga` / `dot.tga` are generated white textures tinted with `SetVertexColor`.
+- `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, root frame (JUMP text, marks, ping, hit flash hang off the style's holder), test mode, options pages (parent blurb, Display, Timing, Alerts, then the launcher's Minimap)
 - `Locales.lua` → `PandiaLavaJumpLocale`
 
 ## Timing model
@@ -24,7 +25,7 @@ A metronome for ground damage (lava, slime, fire): a vertical bar whose marker b
 
 - `COMBAT_LOG_EVENT_UNFILTERED` is forbidden for addons. `UNIT_COMBAT` on "player" gives action and school readable (checked in game 2026-12-08: lava = "WOUND", school 4) but the **amount is secret**; `UnitHealth("player")` is secret too. Never read the amount.
 - Accepted schools: 4 (fire) and 8 (nature, slime). Accepted actions: WOUND, ABSORB, RESIST, IMMUNE.
-- Hot path: `OnUpdate` only runs while the metronome is shown. Per frame it does one `SetPoint` for the marker; colors, marks and zones change only on state changes; ping is read every 5s.
+- Hot path: `OnUpdate` only runs while the metronome is shown. Per frame each style moves at most three regions (scroll: three beats); colors, marks and zones change only on state changes; ping is read every 5s.
 
 ## Do not
 

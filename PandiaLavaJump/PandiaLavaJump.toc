@@ -35,4 +35,5 @@ Locales.lua
 PandiaKit.lua
 Launcher.lua
 LavaLogic.lua
+Styles.lua
 PandiaLavaJump.lua

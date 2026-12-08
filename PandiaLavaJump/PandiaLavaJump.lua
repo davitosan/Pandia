@@ -1,11 +1,12 @@
--- Lava jump metronome: a vertical bar whose marker bounces up and lands on the bottom once
--- per ground-damage tick; the jump window is a green zone at the bottom, shifted by your ping. Timing logic lives in LavaLogic.lua.
+-- Lava jump metronome: one beat per ground-damage tick, drawn in the style the user picks
+-- (Styles.lua), with a jump window that ends at the press-by deadline. Timing logic lives in
+-- LavaLogic.lua.
 --
 -- Forever forbids COMBAT_LOG_EVENT_UNFILTERED, so hits come from UNIT_COMBAT on "player".
 -- Checked in game (2026-12-08): lava ticks arrive as action "WOUND", school 4; action and
 -- school are readable, the amount is secret (never touched here).
 
-local ADDON = ...
+local ADDON, ns = ...
 local L = PandiaLavaJumpLocale
 local Kit = PandiaKit[ADDON]
 local Logic = PandiaLavaJumpLogic
@@ -16,9 +17,6 @@ local GROUND_SCHOOL = { [4] = true, [8] = true }
 -- A fully absorbed or resisted tick still marks the beat.
 local TICK_ACTION = { WOUND = true, ABSORB = true, RESIST = true, IMMUNE = true }
 
--- Vertical bar: the marker bounces up and lands at the bottom on each deadline.
-local TRACK_W, TRACK_H = 14, 220
-local MARKER_W, MARKER_H = 30, 5
 local MARK_SIZE = 14
 local TEST_SECONDS = 30
 local PING_EVERY = 5
@@ -41,6 +39,7 @@ local function Defaults()
 		debug = false, -- print each graded tick to chat
 		sound = true,
 		jumpText = true,
+		style = "bounce", -- see Styles.lua
 	}
 end
 
@@ -49,6 +48,8 @@ local testing, testEnd = false, 0
 local fading = nil -- seconds of fade left
 local pingMs, nextPing = 0, 0
 local inWindowShown = nil
+local view -- the current style's view (Styles.lua)
+local viewKey
 
 -- Display ---------------------------------------------------------------------
 
@@ -86,10 +87,10 @@ local function UpdatePing(now)
 end
 
 local function ApplyZones()
-	local h = Logic.Clamp(2 * WindowSeconds() / S.period, 0.05, 0.9) * TRACK_H
-	if ui.zoneH ~= h then
-		ui.zoneH = h
-		ui.zone:SetHeight(h)
+	local frac = WindowSeconds() / S.period
+	if view and view.zoneFrac ~= frac then
+		view.zoneFrac = frac
+		view:Zone(frac)
 	end
 end
 
@@ -98,13 +99,7 @@ local function SetInWindow(on)
 		return
 	end
 	inWindowShown = on
-	local a = on and 0.9 or 0.35
-	ui.zone:SetAlpha(a)
-	if on then
-		ui.marker:SetColorTexture(0.45, 1, 0.45, 1)
-	else
-		ui.marker:SetColorTexture(1, 1, 1, 1)
-	end
+	view:SetActive(on)
 	ui.jump:SetShown(on and DB.jumpText)
 end
 
@@ -112,28 +107,56 @@ local function RefreshMarks()
 	local n = DB.marks and S.markCount or 0
 	for i = 1, Logic.MAX_MARKS do
 		local tex = ui.marks[i]
-		local ok = i <= n and Logic.Mark(S, i)
 		if i <= n then
-			tex:SetTexture(ok and MARK_READY or MARK_HIT)
+			tex:SetTexture(Logic.Mark(S, i) and MARK_READY or MARK_HIT)
 			tex:Show()
 		else
 			tex:Hide()
 		end
 	end
-	-- Centered under the track: newest on the right.
+	-- Centered under the style: newest on the right.
 	local left = -(n * MARK_SIZE) / 2
 	for i = 1, n do
-		ui.marks[i]:SetPoint("TOPLEFT", ui.track, "BOTTOM", left + (i - 1) * MARK_SIZE, -6)
+		ui.marks[i]:SetPoint("TOPLEFT", view.frame, "BOTTOM", left + (i - 1) * MARK_SIZE, -8)
 	end
 end
 
 local function FlashHit()
-	ui.track:SetColorTexture(0.55, 0.08, 0.05, 0.9)
+	ui.flash:Show()
 	C_Timer.After(0.3, function()
 		if ui then
-			ui.track:SetColorTexture(0.1, 0.1, 0.1, 0.85)
+			ui.flash:Hide()
 		end
 	end)
+end
+
+-- Show the chosen style's holder and hang the shared pieces (JUMP text, marks, ping, test
+-- label, hit flash) around it.
+local function ApplyStyle()
+	local key = ns.ValidStyle(DB.style)
+	if view and viewKey == key then
+		return
+	end
+	if view then
+		view.frame:Hide()
+	end
+	view, viewKey = ns.GetStyleView(ui, key), key
+	view.frame:Show()
+	view.zoneFrac = nil
+	local fw, fh = view.frame:GetWidth(), view.frame:GetHeight()
+	ui:SetSize(math.max(fw, MARK_SIZE * Logic.MAX_MARKS) + 40, fh + 80)
+	local j = view.jump
+	ui.jump:ClearAllPoints()
+	ui.jump:SetPoint(j[1], view.frame, j[2], j[3], j[4])
+	ui.ping:ClearAllPoints()
+	ui.ping:SetPoint("TOP", view.frame, "BOTTOM", 0, -26)
+	ui.test:ClearAllPoints()
+	ui.test:SetPoint("BOTTOM", view.frame, "TOP", 0, 34)
+	ui.flash:ClearAllPoints()
+	ui.flash:SetAllPoints(view.frame)
+	inWindowShown = nil
+	view:SetActive(false)
+	ApplyZones()
 end
 
 local function ApplyPosition()
@@ -148,6 +171,7 @@ local function ApplySettings()
 	end
 	ui:SetScale(Logic.Clamp(tonumber(DB.scale) or 1, 0.5, 2))
 	ApplyPosition()
+	ApplyStyle()
 	ApplyZones()
 	ui.ping:SetShown(DB.ping and true or false)
 	ui.ping:SetFormattedText(L.PING_FMT, pingMs)
@@ -198,8 +222,8 @@ local function OnUpdate(_, elapsed)
 	end
 	local now = GetTime()
 	UpdatePing(now)
-	local _, inWindow, result, f = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
-	ui.marker:SetPoint("CENTER", ui.track, "BOTTOM", 0, Logic.Height(f) * TRACK_H)
+	local x, inWindow, result, f = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
+	view:Update(f, x, inWindow, S.period)
 	SetInWindow(inWindow)
 	if inWindow and not ui.wasIn and DB.sound then
 		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master")
@@ -234,7 +258,7 @@ local function BuildUI()
 		return ui
 	end
 	ui = CreateFrame("Frame", nil, UIParent)
-	ui:SetSize(MARK_SIZE * Logic.MAX_MARKS + 16, TRACK_H + MARK_SIZE + 50)
+	ui:SetSize(280, 300)
 	ui:SetFrameStrata("MEDIUM")
 	ui:SetClampedToScreen(true)
 	ui:SetMovable(true)
@@ -252,37 +276,18 @@ local function BuildUI()
 	end)
 	ui:Hide()
 
-	local border = ui:CreateTexture(nil, "BACKGROUND")
-	border:SetSize(TRACK_W + 4, TRACK_H + 4)
-	border:SetPoint("CENTER")
-	border:SetColorTexture(0, 0, 0, 0.9)
-
-	ui.track = ui:CreateTexture(nil, "BORDER")
-	ui.track:SetSize(TRACK_W, TRACK_H)
-	ui.track:SetPoint("CENTER")
-	ui.track:SetColorTexture(0.1, 0.1, 0.1, 0.85)
-
-	ui.zone = ui:CreateTexture(nil, "ARTWORK")
-	ui.zone:SetWidth(TRACK_W)
-	ui.zone:SetPoint("BOTTOM", ui.track, "BOTTOM")
-	ui.zone:SetColorTexture(0.25, 0.9, 0.35, 1)
-
-	ui.marker = ui:CreateTexture(nil, "OVERLAY")
-	ui.marker:SetSize(MARKER_W, MARKER_H)
-	ui.marker:SetColorTexture(1, 1, 1, 1)
-	ui.marker:SetPoint("CENTER", ui.track, "BOTTOM", 0, 0)
+	ui.flash = ui:CreateTexture(nil, "OVERLAY", nil, 7)
+	ui.flash:SetColorTexture(0.9, 0.1, 0.05, 0.35)
+	ui.flash:Hide()
 
 	ui.jump = ui:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
-	ui.jump:SetPoint("LEFT", ui.track, "BOTTOMRIGHT", 22, 30)
 	ui.jump:SetTextColor(0.45, 1, 0.45)
 	ui.jump:SetText(L.JUMP)
 	ui.jump:Hide()
 
 	ui.ping = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	ui.ping:SetPoint("TOP", ui.track, "BOTTOM", 0, -24)
 
 	ui.test = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-	ui.test:SetPoint("BOTTOM", ui.track, "TOP", 0, 6)
 	ui.test:SetText(L.TEST_LABEL)
 
 	ui.marks = {}
@@ -304,6 +309,7 @@ local function ShowSession()
 	inWindowShown = nil
 	ui.wasIn = false
 	nextPing = 0
+	ApplyStyle()
 	ApplyZones()
 	RefreshMarks()
 	ui.test:SetShown(testing)
@@ -407,6 +413,12 @@ local function RefreshCanvas()
 	widgets.debug:SetChecked(DB.debug and true or false)
 	widgets.sound:SetChecked(DB.sound and true or false)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
+	local drop = widgets.style
+	if drop.GenerateMenu then
+		drop:GenerateMenu()
+	elseif drop.isCycle then
+		drop:Refresh()
+	end
 	if DB.period then
 		widgets.tick:SetFormattedText("%.3f s", DB.period)
 	else
@@ -465,6 +477,50 @@ local function AddSliderRow(parent, y, labelText, lo, hi, step, fmt, onValue)
 	return slider, y - ROW_H
 end
 
+local function SetStyle(key)
+	DB.style = ns.ValidStyle(key)
+	ApplySettings()
+end
+
+local function AddStyleRow(parent, y)
+	AddRowLabel(parent, y, L.STYLE)
+	local order = ns.STYLE_ORDER
+	if Kit.HasWowDropdown() then
+		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
+		drop:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
+		drop:SetWidth(180)
+		drop:SetupMenu(function(_, root)
+			for _, key in ipairs(order) do
+				root:CreateRadio(ns.STYLE_LABEL[key](), function()
+					return ns.ValidStyle(DB.style) == key
+				end, function()
+					SetStyle(key)
+				end)
+			end
+		end)
+		return drop, y - ROW_H
+	end
+	-- Fallback: cycle button if the modern dropdown template is missing.
+	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+	btn:SetSize(180, 22)
+	btn:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
+	btn.isCycle = true
+	function btn:Refresh()
+		self:SetText(ns.STYLE_LABEL[ns.ValidStyle(DB.style)]())
+	end
+	btn:SetScript("OnClick", function(self)
+		local cur = ns.ValidStyle(DB.style)
+		for i, key in ipairs(order) do
+			if key == cur then
+				SetStyle(order[i % #order + 1])
+				break
+			end
+		end
+		self:Refresh()
+	end)
+	return btn, y - ROW_H
+end
+
 local function AddButton(parent, x, y, text, onClick)
 	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
 	btn:SetSize(160, 22)
@@ -496,7 +552,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
+	local texts = { L.ENABLE, L.STYLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -526,6 +582,7 @@ local function BuildDisplayCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_DISPLAY)
 	widgets.enabled, y = AddCheckRow(frame, y, L.ENABLE, "enabled", ApplyEnabled)
+	widgets.style, y = AddStyleRow(frame, y)
 	widgets.scale, y = AddSliderRow(frame, y, L.SCALE, 50, 200, 5, "%d%%", function(v)
 		DB.scale = v / 100
 	end)

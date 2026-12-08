@@ -680,6 +680,19 @@ do
 		check("test shows the metronome", shown())
 		run("test runs out", W.Frames, 31 * 30, 1 / 30)
 		check("test ends", not shown())
+		-- Every display style draws a few seconds of test beats without errors, and stays
+		-- within a few region moves per frame.
+		for _, style in ipairs({ "bounce", "side", "ring", "fill", "pulse", "scroll", "bogus" }) do
+			PandiaLavaJumpDB.style = style
+			run("test " .. style, testBtn._scripts.OnClick, testBtn)
+			W.ResetCounts()
+			run("frames " .. style, W.Frames, 120, 1 / 60)
+			check(style .. " shows", shown())
+			local moves = (W.counts.SetPoint or 0)
+			check(style .. " moves per frame bounded", moves <= 120 * 3 + 30, moves)
+		end
+		PandiaLavaJumpDB.style = "bounce"
+		run("last test runs out", W.Frames, 31 * 30, 1 / 30)
 	end
 	W.falling = nil
 end

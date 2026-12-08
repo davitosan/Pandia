@@ -39,6 +39,13 @@ L.JUMP = "JUMP"
 L.TEST_LABEL = "Test"
 L.PING_FMT = "%d ms"
 L.DEBUG = "Print timing to chat"
+L.STYLE = "Style"
+L.STYLE_BOUNCE = "Bounce"
+L.STYLE_SIDE = "Side to side"
+L.STYLE_RING = "Closing ring"
+L.STYLE_FILL = "Fill and reset"
+L.STYLE_PULSE = "Pulse"
+L.STYLE_SCROLL = "Scrolling beats"
 L.DEBUG_NOTE = "Print timing to chat: one line per tick with when you pressed jump (ms before the marker landed) and, on a hit, how far the hit was from the predicted tick."
 L.DEBUG_FMT = "|cffff8020Lava Jump|r %s · jump %s ms before landing · hit %s ms off · ping %d · tick %.3fs · in the air: %s"
 L.RESULT_dodged = "|cff40ff40dodged|r"
@@ -47,6 +54,8 @@ L.RESULT_out = "out"
 L.YES, L.NO = "yes", "no"
 
 if locale == "deDE" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"Stil", "Springen", "Hin und her", "Schließender Ring", "Füllen", "Puls", "Laufende Takte"
 	L.OPTIONS_BLURB = "Ein Metronom für Lava, Schleim und Feuer am Boden. Es erscheint beim ersten Treffer: Der Zeiger springt im Balken hoch und landet einmal pro Schadenstick unten. Spring, während er in den grünen Bereich fällt.\n\nWähle links eine Seite: Anzeige, Timing, Hinweise oder Minimap."
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "Anzeige", "Timing", "Hinweise"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "Aktivieren", "Größe", "Ausgewichen / Treffer", "Ping anzeigen"
@@ -57,6 +66,8 @@ if locale == "deDE" then
 	L.TIMING_NOTE = "Jeder Treffer synchronisiert den Takt neu, und die echte Ticklänge wird aus deinen Treffern gelernt, damit nichts wegdriftet. Wirst du trotz Sprung genau bei der Landung getroffen, erhöhe den Versatz: Er verschiebt das Fenster nach vorn."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Ton, wenn das Fenster öffnet", "SPRING-Text anzeigen", "SPRING", "Test"
 elseif locale == "esES" or locale == "esMX" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"Estilo", "Rebote", "De lado a lado", "Anillo que se cierra", "Llenar y vaciar", "Pulso", "Ritmos en movimiento"
 	L.OPTIONS_BLURB = "Un metrónomo para lava, limo y fuego en el suelo. Aparece con el primer golpe: el marcador sube por la barra y cae al fondo una vez por tic de daño. Salta mientras cae en la zona verde.\n\nElige una página a la izquierda: Pantalla, Ritmo, Avisos o Minimap."
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "Pantalla", "Ritmo", "Avisos"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "Activar", "Tamaño", "Marcas de esquiva / golpe", "Mostrar ping"
@@ -67,6 +78,8 @@ elseif locale == "esES" or locale == "esMX" then
 	L.TIMING_NOTE = "Cada golpe resincroniza el ritmo y la duración real del tic se aprende de tus golpes, así no se desfasa mientras esquivas. Si aún te golpea al saltar justo cuando el marcador toca el fondo, sube el desfase: adelanta la ventana."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Sonido al abrirse la ventana", "Mostrar texto SALTA", "SALTA", "Prueba"
 elseif locale == "frFR" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"Style", "Rebond", "Va-et-vient", "Anneau qui se resserre", "Remplissage", "Pulsation", "Battements défilants"
 	L.OPTIONS_BLURB = "Un métronome pour la lave, la vase et le feu au sol. Il apparaît au premier coup : le curseur remonte la barre et retombe en bas à chaque tic de dégâts. Sautez pendant qu'il tombe dans la zone verte.\n\nChoisissez une page à gauche : Affichage, Rythme, Alertes ou Minimap."
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "Affichage", "Rythme", "Alertes"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "Activer", "Taille", "Marques esquivé / touché", "Afficher le ping"
@@ -77,6 +90,8 @@ elseif locale == "frFR" then
 	L.TIMING_NOTE = "Chaque coup resynchronise le rythme et la vraie durée du tic est apprise de vos coups, donc il ne dérive pas pendant que vous esquivez. Si vous êtes encore touché en sautant juste quand le curseur touche le bas, augmentez le décalage : il avance la fenêtre."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Son à l'ouverture de la fenêtre", "Afficher le texte SAUTEZ", "SAUTEZ", "Test"
 elseif locale == "itIT" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"Stile", "Rimbalzo", "Avanti e indietro", "Anello che si chiude", "Riempimento", "Impulso", "Battiti scorrevoli"
 	L.OPTIONS_BLURB = "Un metronomo per lava, melma e fuoco a terra. Appare al primo colpo: l'indicatore rimbalza su per la barra e atterra in fondo a ogni tick di danno. Salta mentre cade nella zona verde.\n\nScegli una pagina a sinistra: Visualizzazione, Tempi, Avvisi o Minimap."
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "Visualizzazione", "Tempi", "Avvisi"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "Attiva", "Dimensione", "Segni schivato / colpito", "Mostra ping"
@@ -87,6 +102,8 @@ elseif locale == "itIT" then
 	L.TIMING_NOTE = "Ogni colpo risincronizza il ritmo e la durata reale del tick viene appresa dai colpi, così non va fuori tempo mentre schivi. Se vieni ancora colpito saltando proprio quando l'indicatore atterra, aumenta lo scostamento: anticipa la finestra."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Suono all'apertura della finestra", "Mostra testo SALTA", "SALTA", "Prova"
 elseif locale == "ptBR" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"Estilo", "Quique", "De um lado ao outro", "Anel que fecha", "Encher e esvaziar", "Pulso", "Batidas rolando"
 	L.OPTIONS_BLURB = "Um metrônomo para lava, gosma e fogo no chão. Aparece no primeiro golpe: o marcador sobe pela barra e cai no fundo a cada tique de dano. Pule enquanto ele cai na zona verde.\n\nEscolha uma página à esquerda: Exibição, Ritmo, Alertas ou Minimap."
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "Exibição", "Ritmo", "Alertas"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "Ativar", "Tamanho", "Marcas de esquiva / golpe", "Mostrar ping"
@@ -97,6 +114,8 @@ elseif locale == "ptBR" then
 	L.TIMING_NOTE = "Cada golpe ressincroniza o ritmo e a duração real do tique é aprendida dos seus golpes, então ele não sai do tempo enquanto você esquiva. Se ainda for atingido pulando bem quando o marcador toca o fundo, aumente o deslocamento: ele adianta a janela."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Som ao abrir a janela", "Mostrar texto PULE", "PULE", "Teste"
 elseif locale == "ruRU" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"Стиль", "Прыжок", "Маятник", "Сжимающееся кольцо", "Заполнение", "Пульс", "Бегущие доли"
 	L.OPTIONS_BLURB = "Метроном для лавы, слизи и огня на земле. Появляется при первом ударе: метка подпрыгивает вверх по полосе и падает вниз раз в тик урона. Прыгайте, пока она падает в зелёную зону.\n\nВыберите страницу слева: Вид, Тайминг, Оповещения или Minimap."
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "Вид", "Тайминг", "Оповещения"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "Включить", "Размер", "Метки уклонения / удара", "Показывать пинг"
@@ -107,6 +126,8 @@ elseif locale == "ruRU" then
 	L.TIMING_NOTE = "Каждый удар заново синхронизирует ритм, а настоящая длина тика берётся из ваших ударов, поэтому он не уплывает, пока вы уклоняетесь. Если вас всё ещё бьёт при прыжке в момент касания низа, увеличьте сдвиг: окно станет раньше."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Звук при открытии окна", "Показывать ПРЫГАЙ", "ПРЫГАЙ", "Тест"
 elseif locale == "koKR" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"스타일", "튀기기", "좌우 왕복", "좁혀지는 원", "채우기", "맥박", "흐르는 박자"
 	L.OPTIONS_BLURB = "바닥의 용암, 점액, 불을 위한 메트로놈입니다. 첫 피해에 나타나며, 표시가 막대를 따라 튀어 올랐다가 피해 틱마다 바닥에 떨어집니다. 표시가 초록 구역으로 떨어질 때 점프하세요.\n\n왼쪽에서 페이지를 선택하세요: 표시, 타이밍, 알림, Minimap."
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "표시", "타이밍", "알림"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "사용", "크기", "회피 / 피격 표시", "핑 표시"
@@ -117,6 +138,8 @@ elseif locale == "koKR" then
 	L.TIMING_NOTE = "피격할 때마다 박자를 다시 맞추고 실제 틱 길이를 학습하므로 회피하는 동안 어긋나지 않습니다. 표시가 바닥에 닿을 때 점프해도 맞는다면 보정 값을 올리세요. 구간이 앞당겨집니다."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "구간이 열릴 때 소리", "점프 문구 표시", "점프", "테스트"
 elseif locale == "zhCN" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"样式", "弹跳", "左右摆动", "收缩圆环", "填充", "脉冲", "滚动节拍"
 	L.OPTIONS_BLURB = "针对地面岩浆、软泥和火焰的节拍器。第一次受伤时出现：指针沿竖条弹起，每个伤害跳动落到底部。指针落入绿色区域时跳起。\n\n在左侧选择页面：显示、时机、提示或 Minimap。"
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "显示", "时机", "提示"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "启用", "大小", "躲开 / 受伤标记", "显示延迟"
@@ -127,6 +150,8 @@ elseif locale == "zhCN" then
 	L.TIMING_NOTE = "每次受伤都会重新同步节拍，并从受伤记录学习真实间隔，因此躲避时不会漂移。如果在指针落到底部时跳起仍被打中，请调高偏移：窗口会提前。"
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "窗口开启时播放声音", "显示“跳”文字", "跳", "测试"
 elseif locale == "zhTW" then
+	L.STYLE, L.STYLE_BOUNCE, L.STYLE_SIDE, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL =
+		"樣式", "彈跳", "左右擺動", "收縮圓環", "填充", "脈衝", "滾動節拍"
 	L.OPTIONS_BLURB = "針對地面岩漿、軟泥和火焰的節拍器。第一次受傷時出現：指針沿豎條彈起，每個傷害跳動落到底部。指針落入綠色區域時跳起。\n\n在左側選擇頁面：顯示、時機、提示或 Minimap。"
 	L.SECTION_DISPLAY, L.SECTION_TIMING, L.SECTION_ALERTS = "顯示", "時機", "提示"
 	L.ENABLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING = "啟用", "大小", "躲開 / 受傷標記", "顯示延遲"
