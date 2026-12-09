@@ -48,6 +48,7 @@ Use the matching JPG under `docs/curseforge/avatars/` as each project’s logo (
 | Project | File |
 |---------|------|
 | Pandia Chat | `docs/curseforge/avatars/pandia-chat.jpg` |
+| Pandia Lava Jump | `docs/curseforge/avatars/pandia-lava-jump.jpg` |
 | Pandia Nameplates | `docs/curseforge/avatars/pandia-nameplates.jpg` |
 | Pandia Quest Links | `docs/curseforge/avatars/pandia-quest-links.jpg` |
 | Pandia Quest Markers | `docs/curseforge/avatars/pandia-quest-markers.jpg` |
