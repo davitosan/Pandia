@@ -348,6 +348,10 @@ local function LearnTick(result)
 	if not j then
 		return
 	end
+	-- A short "jump" (bobbing while swimming, or a blocked jump) says nothing about timing.
+	if j[2] - j[1] < 0.3 then
+		return
+	end
 	local ok = result == "dodged"
 	local t = 0
 	-- Samples are kept relative to the deadline without the offset and learned shift, so
