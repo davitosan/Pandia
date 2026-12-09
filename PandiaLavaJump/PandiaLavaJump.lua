@@ -105,7 +105,7 @@ end
 local function PlayAlert(prefix)
 	local key = ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none")
 	if key ~= "none" then
-		pcall(PlaySound, SOUND_ID[key], ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "Master"))
+		pcall(PlaySound, SOUND_ID[key], ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "SFX"))
 	end
 end
 
@@ -120,8 +120,8 @@ local function Defaults()
 		offset = 0, -- ms; positive moves the window earlier
 		window = 300, -- ms
 		debug = false, -- print each graded tick to chat
-		windowSound = "map", -- see SOUND_ID, or "none"
-		windowChannel = "Master",
+		windowSound = "raid", -- see SOUND_ID, or "none"
+		windowChannel = "SFX",
 		jumpText = true,
 		style = "scroll", -- see Styles.lua
 		layout = "left", -- jump end for slider / fill / scroll
@@ -846,7 +846,7 @@ local function AddSoundRows(frame, y, prefix, soundLabel, channelLabel)
 		PlayAlert(prefix)
 	end)
 	row.channel, y = AddChoiceRow(frame, y, channelLabel, CHANNELS, CHANNEL_LABEL, function()
-		return ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "Master")
+		return ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "SFX")
 	end, function(key)
 		DB[prefix .. "Channel"] = key
 		Changed()
@@ -905,7 +905,7 @@ loader:SetScript("OnEvent", function(_, _, name)
 	local db = PandiaLavaJumpDB
 	if db.windowSound == nil and (db.sound ~= nil or db.soundKey or db.soundKind) then
 		local map = { ping = "map", click = "igOpen", warning = "raid", alarm = "alarm2" }
-		db.windowSound = (db.sound == false) and "none" or db.soundKey or map[db.soundKind] or "map"
+		db.windowSound = (db.sound == false) and "none" or db.soundKey or map[db.soundKind] or "raid"
 		db.windowChannel = db.soundChannel
 	end
 	db.sound, db.soundKind, db.soundKey, db.soundChannel, db.soundWhen = nil, nil, nil, nil, nil
