@@ -575,8 +575,20 @@ end
 local PAIR_WINDOW = 0.1
 local lastSpellText = -math.huge
 
+-- Print timing to chat also names each combat text kind and whether a hit counted.
+local function DebugLine(text)
+	if DB and DB.debug then
+		print(string.format("|cffff8020Lava Jump|r %.2f %s", GetTime() % 1000, text))
+	end
+end
+
 local function OnCombatText(kind)
-	if type(kind) == "string" and not Kit.IsSecret(kind) and (kind:find("SPELL", 1, true) or kind:find("PERIODIC", 1, true)) then
+	if type(kind) ~= "string" or Kit.IsSecret(kind) then
+		DebugLine("text ?")
+		return
+	end
+	DebugLine("text " .. kind)
+	if kind:find("SPELL", 1, true) or kind:find("PERIODIC", 1, true) then
 		lastSpellText = GetTime()
 	end
 end
@@ -596,7 +608,10 @@ local function OnCombat(unit, action, _, _, school)
 	local t = GetTime()
 	C_Timer.After(PAIR_WINDOW, function()
 		if math.abs(lastSpellText - t) > PAIR_WINDOW then
+			DebugLine("fire hit counted")
 			Kit.SafeCall(GroundHit, t)
+		else
+			DebugLine("fire hit ignored (spell)")
 		end
 	end)
 end
