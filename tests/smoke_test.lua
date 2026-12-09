@@ -685,7 +685,8 @@ do
 	W.Frames(5, 1 / 60)
 	check("mob fire spells and their burns never start it, even swimming", not shown())
 	W.time = W.time + 1.0
-	run("lava off the burn's beat", lava)
+	W.Fire("COMBAT_TEXT_UPDATE", "SPELL_AURA_END_HARMFUL")
+	run("lava off the burn's beat, as a debuff ends", lava)
 	check("lava on its own beat still counts during a burn", shown())
 	W.swimming = false
 	W.Fire("PLAYER_ENTERING_WORLD")
