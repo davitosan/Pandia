@@ -358,6 +358,7 @@ function IsFalling()
 	count("IsFalling")
 	return W.falling or false
 end
+function JumpOrAscendStart() end
 function IsSwimming()
 	return W.swimming or false
 end

@@ -30,6 +30,7 @@ L.OFFSET = "Timing offset"
 L.WINDOW = "Jump zone length"
 L.TICK_LENGTH = "Learned tick length"
 L.FORGET_TICK = "Forget"
+L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "You shouldn't need to change these: ping, tick length and the jump zone adjust themselves while you play.", "Learned zone shift", "Jump while the beat is in the green zone", "Too early", "Too late"
 L.TICK_UNKNOWN = "not learned yet"
 L.TIMING_NOTE = "Every hit resyncs the beat, and the real tick length is learned from your hits, so the beat does not drift while you dodge. If you still get hit when you jump at the end of the green zone, raise the offset to move the zone earlier."
 
@@ -116,6 +117,7 @@ if locale == "deDE" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "Ping ausgleichen", "Timing-Versatz", "Sprungzonen-Länge"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "Gelernte Ticklänge", "Vergessen", "noch nicht gelernt"
 	L.TIMING_NOTE = "Jeder Treffer synchronisiert den Takt neu, und die echte Ticklänge wird aus deinen Treffern gelernt, damit der Takt nicht wegdriftet. Wirst du trotz Sprung am Ende des grünen Bereichs getroffen, erhöhe den Versatz, um den Bereich nach vorn zu schieben."
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "Normalerweise musst du hier nichts ändern: Ping, Ticklänge und Sprungzone passen sich beim Spielen selbst an.", "Gelernte Zonenverschiebung", "Spring, während der Schlag im grünen Bereich ist", "Zu früh", "Zu spät"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "SPRING-Text anzeigen", "SPRING", "Test"
 elseif locale == "esES" or locale == "esMX" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Ninguno", "Sonido de la zona", "Canal de la zona"
@@ -143,6 +145,7 @@ elseif locale == "esES" or locale == "esMX" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "Compensar el ping", "Desfase", "Duración de la zona"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "Duración del tic aprendida", "Olvidar", "aún no aprendida"
 	L.TIMING_NOTE = "Cada golpe resincroniza el ritmo y la duración real del tic se aprende de tus golpes, así el ritmo no se desfasa mientras esquivas. Si aún te golpea al saltar al final de la zona verde, sube el desfase para adelantar la zona."
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "Normalmente no hace falta cambiar nada: el ping, la duración del tic y la zona de salto se ajustan solos mientras juegas.", "Ajuste aprendido de la zona", "Salta mientras el pulso está en la zona verde", "Demasiado pronto", "Demasiado tarde"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostrar texto SALTA", "SALTA", "Prueba"
 elseif locale == "frFR" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Aucun", "Son de la zone", "Canal de la zone"
@@ -170,6 +173,7 @@ elseif locale == "frFR" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "Compenser le ping", "Décalage", "Durée de la zone"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "Durée de tic apprise", "Oublier", "pas encore apprise"
 	L.TIMING_NOTE = "Chaque coup resynchronise le rythme et la vraie durée du tic est apprise de vos coups, donc le rythme ne dérive pas pendant que vous esquivez. Si vous êtes encore touché en sautant à la fin de la zone verte, augmentez le décalage pour avancer la zone."
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "Vous ne devriez pas avoir à modifier ces réglages : le ping, la durée du tic et la zone de saut s'ajustent d'eux-mêmes pendant que vous jouez.", "Décalage appris de la zone", "Sautez pendant que le battement est dans la zone verte", "Trop tôt", "Trop tard"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Afficher le texte SAUTEZ", "SAUTEZ", "Test"
 elseif locale == "itIT" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Nessuno", "Suono della zona", "Canale della zona"
@@ -197,6 +201,7 @@ elseif locale == "itIT" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "Compensa il ping", "Scostamento", "Durata della zona"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "Durata del tick appresa", "Dimentica", "non ancora appresa"
 	L.TIMING_NOTE = "Ogni colpo risincronizza il ritmo e la durata reale del tick viene appresa dai colpi, così il ritmo non va fuori tempo mentre schivi. Se vieni ancora colpito saltando alla fine della zona verde, aumenta lo scostamento per anticipare la zona."
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "Di solito non serve cambiare nulla: ping, durata del tick e zona di salto si regolano da soli mentre giochi.", "Spostamento appreso della zona", "Salta mentre il battito è nella zona verde", "Troppo presto", "Troppo tardi"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostra testo SALTA", "SALTA", "Prova"
 elseif locale == "ptBR" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Nenhum", "Som da zona", "Canal da zona"
@@ -224,6 +229,7 @@ elseif locale == "ptBR" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "Compensar o ping", "Deslocamento", "Duração da zona"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "Duração do tique aprendida", "Esquecer", "ainda não aprendida"
 	L.TIMING_NOTE = "Cada golpe ressincroniza o ritmo e a duração real do tique é aprendida dos seus golpes, então o ritmo não sai do tempo enquanto você esquiva. Se ainda for atingido pulando no fim da zona verde, aumente o deslocamento para adiantar a zona."
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "Normalmente você não precisa mudar nada: o ping, a duração do tique e a zona de pulo se ajustam sozinhos enquanto você joga.", "Ajuste aprendido da zona", "Pule enquanto a batida está na zona verde", "Cedo demais", "Tarde demais"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostrar texto PULE", "PULE", "Teste"
 elseif locale == "ruRU" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Нет", "Звук зоны прыжка", "Канал зоны прыжка"
@@ -251,6 +257,7 @@ elseif locale == "ruRU" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "Учитывать пинг", "Сдвиг", "Длина зоны прыжка"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "Изученная длина тика", "Забыть", "ещё не изучена"
 	L.TIMING_NOTE = "Каждый удар заново синхронизирует ритм, а настоящая длина тика берётся из ваших ударов, поэтому ритм не уплывает, пока вы уклоняетесь. Если вас всё ещё бьёт при прыжке в конце зелёной зоны, увеличьте сдвиг, чтобы зона наступала раньше."
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "Обычно здесь ничего менять не нужно: пинг, длина тика и зона прыжка подстраиваются сами во время игры.", "Выученный сдвиг зоны", "Прыгайте, пока удар в зелёной зоне", "Слишком рано", "Слишком поздно"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Показывать ПРЫГАЙ", "ПРЫГАЙ", "Тест"
 elseif locale == "koKR" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "없음", "점프 구간 소리", "점프 구간 채널"
@@ -278,6 +285,7 @@ elseif locale == "koKR" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "핑 보정", "타이밍 보정", "점프 구간 길이"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "학습된 틱 길이", "초기화", "아직 학습 안 됨"
 	L.TIMING_NOTE = "피격할 때마다 박자를 다시 맞추고 실제 틱 길이를 학습하므로 회피하는 동안 어긋나지 않습니다. 초록 구역 끝에 점프해도 맞는다면 보정 값을 올려 구역을 앞당기세요."
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "보통은 바꿀 필요가 없습니다. 핑, 틱 길이, 점프 구간은 플레이하는 동안 자동으로 맞춰집니다.", "학습된 구간 보정", "박자가 초록 구역에 있을 때 점프하세요", "너무 빠름", "너무 늦음"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "점프 문구 표시", "점프", "테스트"
 elseif locale == "zhCN" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "无", "跳跃区音效", "跳跃区声道"
@@ -305,6 +313,7 @@ elseif locale == "zhCN" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "补偿延迟", "时机偏移", "跳跃区长度"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "已学习的跳动间隔", "清除", "尚未学习"
 	L.TIMING_NOTE = "每次受伤都会重新同步节拍，并从受伤记录学习真实间隔，因此躲避时不会漂移。如果在绿色区域末尾跳起仍被打中，请调高偏移，让跳跃区提前。"
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "通常无需修改：延迟、跳动间隔和跳跃区会在游戏中自动调整。", "已学习的区域偏移", "节拍位于绿色区域时跳起", "太早了", "太晚了"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "显示“跳”文字", "跳", "测试"
 elseif locale == "zhTW" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "無", "跳躍區音效", "跳躍區聲道"
@@ -332,5 +341,6 @@ elseif locale == "zhTW" then
 	L.PING_COMP, L.OFFSET, L.WINDOW = "補償延遲", "時機偏移", "跳躍區長度"
 	L.TICK_LENGTH, L.FORGET_TICK, L.TICK_UNKNOWN = "已學習的跳動間隔", "清除", "尚未學習"
 	L.TIMING_NOTE = "每次受傷都會重新同步節拍，並從受傷記錄學習真實間隔，因此躲避時不會漂移。如果在綠色區域末尾跳起仍被打中，請調高偏移，讓跳躍區提前。"
+	L.TIMING_INTRO, L.AUTO_ADJUST, L.HINT_FIRST, L.TOO_EARLY, L.TOO_LATE = "通常無需修改：延遲、跳動間隔和跳躍區會在遊戲中自動調整。", "已學習的區域偏移", "節拍位於綠色區域時跳起", "太早了", "太晚了"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "顯示「跳」文字", "跳", "測試"
 end

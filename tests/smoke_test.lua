@@ -667,6 +667,38 @@ do
 	W.Fire("PLAYER_ENTERING_WORLD")
 	run("fade", W.Frames, 60, 1 / 60)
 	check("loading screen ends the session", not shown())
+	check("first-session hint marked as seen", PandiaLavaJumpDB.hintSeen == true)
+	-- Self-calibration: jumping late in the zone and still getting hit (the server moment was
+	-- earlier) moves the zone earlier, after a few samples.
+	do
+		local function untilTime(t)
+			local n = math.ceil((t - W.time) * 60)
+			if n > 0 then
+				W.Frames(n, 1 / 60)
+			end
+		end
+		W.swimming = true
+		local t0 = W.time
+		run("calibration session", lava)
+		local lead = 0.72 + 0.061
+		for k = 1, 4 do
+			local tick = t0 + k * 2.0
+			untilTime(tick - lead - 0.05)
+			JumpOrAscendStart()
+			W.falling = true
+			untilTime(tick - lead + 0.55)
+			W.falling = false
+			untilTime(tick)
+			run("late hit " .. k, lava)
+			untilTime(tick + 1.0)
+		end
+		check("calibration samples kept", #PandiaLavaJumpDB.calib >= 3, #PandiaLavaJumpDB.calib)
+		check("late hits move the zone earlier", (PandiaLavaJumpDB.auto or 0) > 0, PandiaLavaJumpDB.auto)
+		W.swimming = false
+		W.Fire("PLAYER_ENTERING_WORLD")
+		run("fade", W.Frames, 60, 1 / 60)
+		PandiaLavaJumpDB.calib, PandiaLavaJumpDB.auto = {}, 0
+	end
 	-- Test mode from the options button.
 	local testBtn
 	for _, f in ipairs(W.allFrames) do

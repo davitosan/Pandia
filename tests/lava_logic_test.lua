@@ -232,6 +232,44 @@ end
 
 check("lead clamped", select(1, M.Clamp(5, -0.5, M.MAX_LEAD)), M.MAX_LEAD)
 
+-- Self-calibration: samples are airborne intervals relative to the built-in deadline.
+do
+	local list = {}
+	near("no samples: no shift", M.Calibrate(list), 0)
+	for _ = 1, 4 do
+		M.AddSample(list, -0.30, 0.30, true)
+	end
+	near("dodges around the deadline keep it", M.Calibrate(list), 0)
+	-- Server moment ~0.2s earlier: presses late in the zone get hit while airborne.
+	local late = {}
+	M.AddSample(late, -0.30, 0.30, true)
+	M.AddSample(late, -0.10, 0.50, false)
+	M.AddSample(late, -0.12, 0.48, false)
+	local t = M.Calibrate(late)
+	check("hits after the moment move the zone earlier (" .. t .. ")", t < -0.12 and t >= -0.30, true)
+	check("verdict late", M.Verdict(-0.10, 0.50, t), "late")
+	-- Zone too early: early presses land before the moment, late presses dodge.
+	local early = {}
+	M.AddSample(early, -0.25, 0.35, false)
+	M.AddSample(early, -0.20, 0.40, false)
+	M.AddSample(early, 0.05, 0.65, true)
+	local te = M.Calibrate(early)
+	check("landing before the moment moves the zone later (" .. te .. ")", te > 0.40 and te <= 0.65, true)
+	check("verdict early", M.Verdict(-0.25, 0.35, te), "early")
+	-- Two samples are not enough to move anything.
+	local few = {}
+	M.AddSample(few, -0.10, 0.50, false)
+	M.AddSample(few, -0.10, 0.50, false)
+	near("needs CAL_MIN samples", M.Calibrate(few), 0)
+	-- The list keeps only the newest CAL_MAX samples.
+	local many = {}
+	for k = 1, M.CAL_MAX + 5 do
+		M.AddSample(many, k, k + 1, true)
+	end
+	check("sample list capped", #many, M.CAL_MAX)
+	check("oldest dropped", many[1][1], 6)
+end
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)

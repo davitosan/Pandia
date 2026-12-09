@@ -255,6 +255,88 @@ function M.Height(f)
 	return 1 - abs(2 * f - 1)
 end
 
+-- Self-calibration ------------------------------------------------------------------
+-- Each graded tick where the player jumped gives one sample: the airborne interval [a, b]
+-- (press to landing, seconds relative to the deadline before any learned shift) and whether
+-- the tick was dodged. A dodge means the real "be airborne" moment T was inside [a, b]; a hit
+-- means it was outside. Calibrate picks the T that agrees with the most samples, preferring
+-- no change (0) and otherwise the smallest shift, pushed CAL_MARGIN further for safety.
+M.CAL_MAX = 16 -- samples kept (saved between sessions)
+M.CAL_MIN = 3 -- samples needed before the zone moves
+M.CAL_RANGE = 50 -- grid half-width in CAL_STEP units (+-0.5s)
+M.CAL_STEP = 0.01
+M.CAL_MARGIN = 3 -- in CAL_STEP units
+
+function M.AddSample(list, a, b, ok)
+	list[#list + 1] = { a, b, ok and true or false }
+	while #list > M.CAL_MAX do
+		table.remove(list, 1)
+	end
+end
+
+local function Score(list, t)
+	local n = 0
+	for i = 1, #list do
+		local smp = list[i]
+		local inside = t >= smp[1] and t <= smp[2]
+		if inside == smp[3] then
+			n = n + 1
+		end
+	end
+	return n
+end
+
+-- Returns T in seconds (0 = the built-in timing is right; negative = the zone should end
+-- earlier).
+function M.Calibrate(list)
+	if type(list) ~= "table" or #list < M.CAL_MIN then
+		return 0
+	end
+	local step, R = M.CAL_STEP, M.CAL_RANGE
+	local scores, best = {}, -1
+	for i = -R, R do
+		local sc = Score(list, i * step)
+		scores[i] = sc
+		if sc > best then
+			best = sc
+		end
+	end
+	if scores[0] == best then
+		return 0
+	end
+	-- Nearest best point to 0, then CAL_MARGIN further while the score stays best.
+	local pick
+	for d = 1, R do
+		if scores[-d] == best then
+			pick = -d
+			break
+		elseif scores[d] == best then
+			pick = d
+			break
+		end
+	end
+	local dir = pick < 0 and -1 or 1
+	for _ = 1, M.CAL_MARGIN do
+		local nxt = pick + dir
+		if nxt < -R or nxt > R or scores[nxt] ~= best then
+			break
+		end
+		pick = nxt
+	end
+	return pick * step
+end
+
+-- For a hit with a jump: "late" if the press came after T, "early" if the landing came
+-- before it, else nil.
+function M.Verdict(a, b, t)
+	if a > t then
+		return "late"
+	elseif b < t then
+		return "early"
+	end
+	return nil
+end
+
 -- The session is over: feet on the ground and no hits for a couple of ticks, or no hit
 -- for a long time (jumping around on land after leaving the lava).
 function M.ShouldEnd(s, now)

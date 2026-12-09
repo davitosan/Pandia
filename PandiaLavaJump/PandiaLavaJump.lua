@@ -118,6 +118,9 @@ local function Defaults()
 		ping = true,
 		pingComp = true,
 		offset = 0, -- ms; positive moves the window earlier
+		auto = 0, -- ms, learned from dodges and hits (LavaLogic Calibrate); same sign as offset
+		calib = {}, -- calibration samples { a, b, dodged }
+		hintSeen = false, -- the first-session "jump in the green" line was shown
 		window = 300, -- ms
 		debug = false, -- print each graded tick to chat
 		windowSound = "raid", -- see SOUND_ID, or "none"
@@ -152,7 +155,7 @@ local ui
 local TICK_DELAY = 720
 
 local function Lead()
-	local ms = TICK_DELAY + (DB.pingComp and pingMs or 0) + (tonumber(DB.offset) or 0)
+	local ms = TICK_DELAY + (DB.pingComp and pingMs or 0) + (tonumber(DB.offset) or 0) + (tonumber(DB.auto) or 0)
 	return ms / 1000
 end
 
@@ -240,6 +243,8 @@ local function ApplyStyle()
 	ui.jump:SetPoint(j[1], view.frame, j[2], j[3], j[4])
 	ui.ping:ClearAllPoints()
 	ui.ping:SetPoint("TOP", view.frame, "BOTTOM", 0, -26)
+	ui.note:ClearAllPoints()
+	ui.note:SetPoint("TOP", view.frame, "BOTTOM", 0, -42)
 	ui.test:ClearAllPoints()
 	ui.test:SetPoint("BOTTOM", view.frame, "TOP", 0, 34)
 	ui.flash:ClearAllPoints()
@@ -271,12 +276,96 @@ end
 
 local EndSession
 
--- Last jump key press (JumpOrAscendStart post-hook), for the timing printout.
+-- Jump presses (JumpOrAscendStart post-hook) with their landing time, for calibration, the
+-- early / late word and the timing printout. Landing is polled only for ~1s after a press.
+local JUMP_AIRTIME = 0.6 -- fallback when no landing was seen
 local lastJump
+local jumps = {} -- newest last, at most 3: { press, land }
 if type(JumpOrAscendStart) == "function" then
 	hooksecurefunc("JumpOrAscendStart", function()
 		lastJump = GetTime()
+		if Logic.Active(S) then
+			jumps[#jumps + 1] = { lastJump, nil }
+			if #jumps > 3 then
+				table.remove(jumps, 1)
+			end
+		end
 	end)
+end
+
+local function TrackLanding(now)
+	local j = jumps[#jumps]
+	if not j or j[2] then
+		return
+	end
+	local air = now - j[1]
+	if air > 1.2 then
+		j[2] = j[1] + JUMP_AIRTIME
+	elseif air > 0.1 and not IsFalling() then
+		j[2] = now
+	end
+end
+
+-- The jump that belongs to the tick graded at deadline d: the newest press from 1s before
+-- to 0.4s after it, once it has landed.
+local function JumpFor(d)
+	for i = #jumps, 1, -1 do
+		local j = jumps[i]
+		if j[1] <= d + 0.4 then
+			if j[1] >= d - 1.0 and j[2] then
+				return j
+			end
+			return nil
+		end
+	end
+	return nil
+end
+
+-- Feedback line under the metronome: the first-session hint, or "Too early" / "Too late"
+-- for a moment after a hit.
+local hintOn = false
+local feedbackUntil
+
+local function ShowFeedback(text, seconds)
+	ui.note:SetText(text)
+	ui.note:Show()
+	feedbackUntil = seconds and (GetTime() + seconds) or nil
+end
+
+local function ClearFeedback()
+	feedbackUntil = nil
+	if hintOn then
+		ShowFeedback(L.HINT_FIRST)
+	else
+		ui.note:Hide()
+	end
+end
+
+-- Learn from a graded tick with a jump, and say "Too early" / "Too late" on a hit.
+local function LearnTick(result)
+	local d = S.gradeDeadline
+	local j = d and JumpFor(d)
+	if not j then
+		return
+	end
+	local ok = result == "dodged"
+	local t = 0
+	-- Samples are kept relative to the deadline without the offset and learned shift, so
+	-- they stay valid when either changes. Test mode has no real tick to learn from.
+	local shift = ((tonumber(DB.offset) or 0) + (tonumber(DB.auto) or 0)) / 1000
+	local ref = testing and d or (d + shift)
+	local a, b = j[1] - ref, j[2] - ref
+	if not testing then
+		Logic.AddSample(DB.calib, a, b, ok)
+		t = Logic.Calibrate(DB.calib)
+		DB.auto = -math.floor(t * 1000 + 0.5)
+	end
+	if not ok then
+		local v = Logic.Verdict(a, b, t)
+		if v then
+			ShowFeedback(v == "late" and L.TOO_LATE or L.TOO_EARLY, 1.2)
+		end
+	end
 end
 
 -- Timing printout: when you pressed jump relative to the deadline, and when the hit came
@@ -312,6 +401,10 @@ local function OnUpdate(_, elapsed)
 	end
 	local now = GetTime()
 	UpdatePing(now)
+	TrackLanding(now)
+	if feedbackUntil and now >= feedbackUntil then
+		ClearFeedback()
+	end
 	local x, inWindow, result, f = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
 	view:Update(f, x, inWindow, S.period)
 	SetInWindow(inWindow)
@@ -331,6 +424,9 @@ local function OnUpdate(_, elapsed)
 		end
 		if result == "hit" then
 			FlashHit()
+		end
+		if result ~= "out" then
+			LearnTick(result)
 		end
 		RefreshMarks()
 	end
@@ -377,6 +473,9 @@ local function BuildUI()
 
 	ui.ping = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 
+	ui.note = ui:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+	ui.note:Hide()
+
 	ui.test = ui:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
 	ui.test:SetText(L.TEST_LABEL)
 
@@ -403,6 +502,8 @@ local function ShowSession()
 	ApplyZones()
 	RefreshMarks()
 	ui.test:SetShown(testing)
+	hintOn = not DB.hintSeen
+	ClearFeedback()
 	ui:EnableMouse(testing)
 	ui:SetAlpha(1)
 	ui:Show()
@@ -415,6 +516,13 @@ function EndSession()
 	end
 	Logic.Stop(S)
 	testing = false
+	if hintOn then
+		DB.hintSeen = true
+		hintOn = false
+	end
+	for i = #jumps, 1, -1 do
+		jumps[i] = nil
+	end
 	if testButton then
 		testButton:SetText(L.TEST)
 	end
@@ -512,6 +620,7 @@ local function RefreshCanvas()
 	widgets.offset:SetValue(tonumber(DB.offset) or 0)
 	widgets.window:SetValue(tonumber(DB.window) or 300)
 	widgets.debug:SetChecked(DB.debug and true or false)
+	widgets.auto:SetFormattedText("%+d ms", tonumber(DB.auto) or 0)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
 	RefreshChoice(widgets.sound)
 	RefreshChoice(widgets.channel)
@@ -729,7 +838,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.WINDOW_SOUND, L.WINDOW_CHANNEL, L.JUMP_TEXT }
+	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.AUTO_ADJUST, L.DEBUG, L.WINDOW_SOUND, L.WINDOW_CHANNEL, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -799,6 +908,8 @@ end
 local function BuildTimingCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_TIMING)
+	AddNote(frame, y + 4, L.TIMING_INTRO)
+	y = y - 30
 	widgets.pingComp, y = AddCheckRow(frame, y, L.PING_COMP, "pingComp")
 	widgets.offset, y = AddSliderRow(frame, y, L.OFFSET, -500, 500, 10, "%+d ms", function(v)
 		DB.offset = v
@@ -815,6 +926,19 @@ local function BuildTimingCanvas()
 	forget:SetText(L.FORGET_TICK)
 	forget:SetScript("OnClick", function()
 		DB.period = nil
+		RefreshCanvas()
+	end)
+	y = y - ROW_H
+	AddRowLabel(frame, y, L.AUTO_ADJUST)
+	widgets.auto = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
+	widgets.auto:SetPoint("LEFT", frame, "TOPLEFT", controlX + 4, y - 16)
+	local resetAuto = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	resetAuto:SetSize(90, 22)
+	resetAuto:SetPoint("LEFT", frame, "TOPLEFT", controlX + 120, y - 16)
+	resetAuto:SetText(L.FORGET_TICK)
+	resetAuto:SetScript("OnClick", function()
+		DB.calib = {}
+		DB.auto = 0
 		RefreshCanvas()
 	end)
 	y = y - ROW_H
