@@ -11,7 +11,7 @@ A metronome for ground damage (lava, slime, fire): one beat per server damage ti
 - `PandiaLavaJump.toc` — Forever load gate, `PandiaLavaJumpDB`
 - `LavaLogic.lua` — pure timing (`PandiaLavaJumpLogic`): hit sync, learned tick length, marker height, jump window, dodge/hit grading, session end. Covered by `../tests/lava_logic_test.lua`
 - `Styles.lua` — display styles (`ns.GetStyleView`): scroll, slider, fill, ring, pulse. Slider, fill and scroll take a layout (`DB.layout`: the jump end, left/right/bottom/top); slider can jump at both ends (`DB.bothEnds`). Ring and pulse take a size direction (`DB.dirs[style]`: shrink/grow; defaults ring shrink, pulse grow). Views are cached per root and `ns.ViewKey(style, layout, bothEnds, dirs)`; the Display page has its own preview root. Each view gets `Update(f, x, inWindow, P)` per frame, `SetActive` on window changes, `Zone(frac)` on settings changes. `ring.tga` / `dot.tga` are generated white textures tinted with `SetVertexColor`.
-- `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, root frame (JUMP text, marks, ping, hit flash hang off the style's holder), test mode, options pages (parent blurb, Display, Timing, Alerts, then the launcher's Minimap)
+- `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, root frame (JUMP text, marks, ping, hit flash hang off the style's holder), test mode (toggle, stops itself after 60s), options pages (parent blurb, Display with a live preview, Timing, Alerts, then the launcher's Minimap). Alerts: Show JUMP text, then the jump zone sound (Quest Markers sound list, None first, Preview) and channel, saved as `DB.windowSound` / `DB.windowChannel` (default Raid warning on SFX)
 - `Locales.lua` → `PandiaLavaJumpLocale`
 
 ## Timing model
@@ -32,3 +32,4 @@ A metronome for ground damage (lava, slime, fire): one beat per server damage ti
 - Read or compare the `UNIT_COMBAT` amount.
 - Add slash commands (options UI only).
 - Show the frame outside a session or test.
+- Say "window" in player-facing text: the UI calls it the jump zone (players read "window" as a frame). Code and DB keys may keep `window`.
