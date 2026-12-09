@@ -25,6 +25,7 @@
 ## Notes-zhTW: 針對地面岩漿、軟泥和火焰的節拍器：擺動指針加上按延遲校正的跳躍窗口，讓你在傷害跳動時處於空中。
 ## Author: Ashtar Senior
 ## Version: 1.0.10
+## X-Curse-Project-ID: 1862953
 ## SavedVariables: PandiaLavaJumpDB
 ## X-License: GPL-3.0-or-later
 ## Category: Pandia
