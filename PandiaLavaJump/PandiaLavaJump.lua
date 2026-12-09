@@ -24,29 +24,86 @@ local DEFAULT_POS = { point = "CENTER", x = 0, y = -150 }
 local MARK_READY = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local MARK_HIT = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 
--- Window-open sounds (SOUNDKIT names, numeric ids as fallback), played on Master.
-local SOUND_ORDER = { "ping", "click", "warning", "alarm" }
-local SOUNDS = {
-	ping = { "MAP_PING", 3175 },
-	click = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
-	warning = { "RAID_WARNING", 8959 },
-	alarm = { "ALARM_CLOCK_WARNING_2", 12867 },
-}
-local SOUND_LABEL = {
-	ping = function() return L.SOUND_PING end,
-	click = function() return L.SOUND_CLICK end,
-	warning = function() return L.SOUND_WARNING end,
-	alarm = function() return L.SOUND_ALARM end,
-}
-
-local function ValidSound(key)
-	return SOUNDS[key] and key or "ping"
+-- Same sound list and channels as Quest Markers.
+local function SK(name, fallback)
+	local id = SOUNDKIT and SOUNDKIT[name]
+	return id or fallback
 end
 
-local function PlayAlert(key)
-	local s = SOUNDS[ValidSound(key)]
-	local id = (SOUNDKIT and SOUNDKIT[s[1]]) or s[2]
-	PlaySound(id, "Master")
+-- Common UI alerts (Blizzard has thousands more; these preview well for detections).
+local SOUND_KEYS = {
+	"quest", "questComplete", "questOpen", "map", "raid", "ready", "tell", "invite",
+	"auction", "alarm1", "alarm2", "alarm3", "levelUp", "loot", "fishing",
+	"mail", "igOpen", "igClose", "pvp", "friend",
+}
+local SOUND_ID = {
+	quest = SK("IG_QUEST_LOG_ABANDON_QUEST", 846),
+	questComplete = SK("IG_QUEST_LIST_COMPLETE", 878),
+	questOpen = SK("IG_QUEST_LOG_OPEN", 844),
+	map = SK("MAP_PING", 3175),
+	raid = SK("RAID_WARNING", 8959),
+	ready = SK("READY_CHECK", 8960),
+	tell = SK("TELL_MESSAGE", 3081),
+	invite = SK("IG_PLAYER_INVITE", 880),
+	auction = SK("AUCTION_WINDOW_OPEN", 5274),
+	alarm1 = SK("ALARM_CLOCK_WARNING_1", 18871),
+	alarm2 = SK("ALARM_CLOCK_WARNING_2", 12867),
+	alarm3 = SK("ALARM_CLOCK_WARNING_3", 12889),
+	levelUp = SK("LEVEL_UP", 888),
+	loot = SK("LOOT_WINDOW_OPEN_EMPTY", 1201),
+	fishing = SK("FISHING_REEL_IN", 3407),
+	mail = SK("IG_BACKPACK_OPEN", 862),
+	igOpen = SK("IG_MAINMENU_OPEN", 850),
+	igClose = SK("IG_MAINMENU_CLOSE", 851),
+	pvp = SK("IG_PVP_UPDATE", 4574),
+	friend = SK("GM_CHAT_WARNING", 15273),
+}
+local SOUND_LABEL = {
+	quest = function() return L.SOUND_QUEST end,
+	questComplete = function() return L.SOUND_QUEST_COMPLETE end,
+	questOpen = function() return L.SOUND_QUEST_OPEN end,
+	map = function() return L.SOUND_MAP end,
+	raid = function() return L.SOUND_RAID end,
+	ready = function() return L.SOUND_READY end,
+	tell = function() return L.SOUND_TELL end,
+	invite = function() return L.SOUND_INVITE end,
+	auction = function() return L.SOUND_AUCTION end,
+	alarm1 = function() return L.SOUND_ALARM1 end,
+	alarm2 = function() return L.SOUND_ALARM2 end,
+	alarm3 = function() return L.SOUND_ALARM3 end,
+	levelUp = function() return L.SOUND_LEVELUP end,
+	loot = function() return L.SOUND_LOOT end,
+	fishing = function() return L.SOUND_FISHING end,
+	mail = function() return L.SOUND_MAIL end,
+	igOpen = function() return L.SOUND_MENU_OPEN end,
+	igClose = function() return L.SOUND_MENU_CLOSE end,
+	pvp = function() return L.SOUND_PVP end,
+	friend = function() return L.SOUND_FRIEND end,
+}
+
+local CHANNELS = { "Master", "SFX", "Music", "Ambience", "Dialog" }
+local CHANNEL_LABEL = {
+	Master = function() return L.CHAN_MASTER end,
+	SFX = function() return L.CHAN_SFX end,
+	Music = function() return L.CHAN_MUSIC end,
+	Ambience = function() return L.CHAN_AMBIENCE end,
+	Dialog = function() return L.CHAN_DIALOG end,
+}
+
+-- When the sound plays: as the JUMP text appears (window opens) or as the marker lands.
+local SOUND_WHEN_ORDER = { "jump", "land" }
+local SOUND_WHEN_LABEL = {
+	jump = function() return L.SOUND_WHEN_JUMP end,
+	land = function() return L.SOUND_WHEN_LAND end,
+}
+
+local function ValidKey(key, labels, fallback)
+	return labels[key] and key or fallback
+end
+
+local function PlayConfiguredSound()
+	local key = ValidKey(DB.soundKey, SOUND_LABEL, "map")
+	pcall(PlaySound, SOUND_ID[key], ValidKey(DB.soundChannel, CHANNEL_LABEL, "Master"))
 end
 
 local function Defaults()
@@ -61,7 +118,9 @@ local function Defaults()
 		window = 300, -- ms
 		debug = false, -- print each graded tick to chat
 		sound = true,
-		soundKind = "ping", -- see SOUNDS
+		soundKey = "map", -- see SOUND_ID
+		soundChannel = "Master",
+		soundWhen = "jump", -- "jump" (window opens) or "land" (marker lands)
 		jumpText = true,
 		style = "scroll", -- see Styles.lua
 		layout = "left", -- jump end for slider / fill / scroll
@@ -255,8 +314,11 @@ local function OnUpdate(_, elapsed)
 	local x, inWindow, result, f = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
 	view:Update(f, x, inWindow, S.period)
 	SetInWindow(inWindow)
-	if inWindow and not ui.wasIn and DB.sound then
-		PlayAlert(DB.soundKind)
+	if DB.sound and inWindow ~= (ui.wasIn or false) then
+		local when = ValidKey(DB.soundWhen, SOUND_WHEN_LABEL, "jump")
+		if (inWindow and when == "jump") or (not inWindow and when == "land") then
+			PlayConfiguredSound()
+		end
 	end
 	ui.wasIn = inWindow
 	if result and DB.debug then
@@ -453,7 +515,9 @@ local function RefreshCanvas()
 	widgets.window:SetValue(tonumber(DB.window) or 300)
 	widgets.debug:SetChecked(DB.debug and true or false)
 	widgets.sound:SetChecked(DB.sound and true or false)
-	RefreshChoice(widgets.soundKind)
+	RefreshChoice(widgets.soundWhen)
+	RefreshChoice(widgets.soundKey)
+	RefreshChoice(widgets.soundChannel)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
 	RefreshChoice(widgets.style)
 	RefreshChoice(widgets.layout)
@@ -666,7 +730,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.SOUND_KIND, L.JUMP_TEXT }
+	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -763,12 +827,29 @@ end
 local function BuildAlertsCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
-	widgets.sound, y = AddCheckRow(frame, y, L.SOUND, "sound")
-	widgets.soundKind, y = AddChoiceRow(frame, y, L.SOUND_KIND, SOUND_ORDER, SOUND_LABEL, function()
-		return ValidSound(DB.soundKind)
+	widgets.sound, y = AddCheckRow(frame, y, L.SOUND_ENABLE, "sound")
+	widgets.soundWhen, y = AddChoiceRow(frame, y, L.SOUND_WHEN, SOUND_WHEN_ORDER, SOUND_WHEN_LABEL, function()
+		return ValidKey(DB.soundWhen, SOUND_WHEN_LABEL, "jump")
 	end, function(key)
-		DB.soundKind = key
-		PlayAlert(key)
+		DB.soundWhen = key
+		Changed()
+	end)
+	local soundY = y
+	widgets.soundKey, y = AddChoiceRow(frame, y, L.SOUND, SOUND_KEYS, SOUND_LABEL, function()
+		return ValidKey(DB.soundKey, SOUND_LABEL, "map")
+	end, function(key)
+		DB.soundKey = key
+		Changed()
+	end)
+	local preview = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	preview:SetSize(90, 22)
+	preview:SetPoint("LEFT", frame, "TOPLEFT", controlX + 188, soundY - 16)
+	preview:SetText(L.SOUND_PREVIEW)
+	preview:SetScript("OnClick", PlayConfiguredSound)
+	widgets.soundChannel, y = AddChoiceRow(frame, y, L.SOUND_CHANNEL, CHANNELS, CHANNEL_LABEL, function()
+		return ValidKey(DB.soundChannel, CHANNEL_LABEL, "Master")
+	end, function(key)
+		DB.soundChannel = key
 		Changed()
 	end)
 	widgets.jumpText = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
@@ -813,6 +894,13 @@ loader:SetScript("OnEvent", function(_, _, name)
 	elseif old == "side" then
 		PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = "slider", "right", true
 	end
+	-- Test builds had four built-in sounds (soundKind); map them onto the shared list.
+	local oldSound = PandiaLavaJumpDB.soundKind
+	if oldSound and PandiaLavaJumpDB.soundKey == nil then
+		local map = { ping = "map", click = "igOpen", warning = "raid", alarm = "alarm2" }
+		PandiaLavaJumpDB.soundKey = map[oldSound]
+	end
+	PandiaLavaJumpDB.soundKind = nil
 	Kit.CopyDefaults(PandiaLavaJumpDB, Defaults())
 	DB = PandiaLavaJumpDB
 	if type(DB.pos) ~= "table" then
