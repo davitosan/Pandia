@@ -698,10 +698,11 @@ do
 		combos[#combos + 1] = { "ring" }
 		combos[#combos + 1] = { "ring", nil, nil, "grow" }
 		combos[#combos + 1] = { "pulse" }
+		combos[#combos + 1] = { "pulse", nil, nil, "shrink" }
 		combos[#combos + 1] = { "bogus", "bogus" }
 		for i, c in ipairs(combos) do
 			local style = c[1] .. ":" .. tostring(c[2]) .. (c[3] and ":both" or "")
-			PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds, PandiaLavaJumpDB.ringDir = c[1], c[2], c[3], c[4]
+			PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds, PandiaLavaJumpDB.dirs = c[1], c[2], c[3], { ring = c[4], pulse = c[4] }
 			if i > 1 then
 				run("stop before " .. style, testBtn._scripts.OnClick, testBtn)
 			end

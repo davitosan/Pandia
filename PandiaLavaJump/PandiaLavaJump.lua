@@ -27,7 +27,6 @@ local MARK_HIT = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 local function Defaults()
 	return {
 		minimap = PandiaLauncher[ADDON].Defaults().minimap,
-		enabled = true,
 		scale = 1,
 		pos = { point = DEFAULT_POS.point, x = DEFAULT_POS.x, y = DEFAULT_POS.y },
 		marks = true,
@@ -41,7 +40,7 @@ local function Defaults()
 		style = "scroll", -- see Styles.lua
 		layout = "left", -- jump end for slider / fill / scroll
 		bothEnds = false, -- slider only
-		ringDir = "shrink", -- closing ring: shrink onto the target or grow out to it
+		dirs = {}, -- per style ("ring", "pulse"): "shrink" or "grow"; unset = style default
 	}
 end
 
@@ -136,14 +135,14 @@ end
 -- Show the chosen style's holder and hang the shared pieces (JUMP text, marks, ping, test
 -- label, hit flash) around it.
 local function ApplyStyle()
-	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds, DB.ringDir)
+	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds, DB.dirs)
 	if view and viewKey == key then
 		return
 	end
 	if view then
 		view.frame:Hide()
 	end
-	view, viewKey = ns.GetStyleView(ui, DB.style, DB.layout, DB.bothEnds, DB.ringDir)
+	view, viewKey = ns.GetStyleView(ui, DB.style, DB.layout, DB.bothEnds, DB.dirs)
 	view.frame:Show()
 	view.zoneFrac = nil
 	local fw, fh = view.frame:GetWidth(), view.frame:GetHeight()
@@ -356,7 +355,7 @@ end
 -- Events ------------------------------------------------------------------------
 
 local function OnCombat(unit, action, _, _, school)
-	if not DB.enabled or testing or unit ~= "player" then
+	if testing or unit ~= "player" then
 		return
 	end
 	if Kit.IsSecret(action) or Kit.IsSecret(school) then
@@ -388,17 +387,10 @@ events:SetScript("OnEvent", function(_, event, ...)
 	end
 end)
 
-local function ApplyEnabled()
-	if DB.enabled then
-		events:RegisterUnitEvent("UNIT_COMBAT", "player")
-		events:RegisterEvent("PLAYER_ENTERING_WORLD")
-		events:RegisterEvent("PLAYER_DEAD")
-	else
-		events:UnregisterAllEvents()
-		if Logic.Active(S) and not testing then
-			EndSession()
-		end
-	end
+local function RegisterEvents()
+	events:RegisterUnitEvent("UNIT_COMBAT", "player")
+	events:RegisterEvent("PLAYER_ENTERING_WORLD")
+	events:RegisterEvent("PLAYER_DEAD")
 end
 
 -- Options (Esc > Options > AddOns): a short parent page, then Display, Timing, Alerts, and
@@ -420,7 +412,6 @@ local function RefreshCanvas()
 	if not DB then
 		return
 	end
-	widgets.enabled:SetChecked(DB.enabled and true or false)
 	widgets.scale:SetValue((tonumber(DB.scale) or 1) * 100)
 	widgets.marks:SetChecked(DB.marks and true or false)
 	widgets.ping:SetChecked(DB.ping and true or false)
@@ -440,10 +431,10 @@ local function RefreshCanvas()
 	local slider = ns.ValidStyle(DB.style) == "slider"
 	widgets.bothEnds:SetEnabled(slider)
 	widgets.bothEnds:SetAlpha(slider and 1 or 0.4)
-	RefreshChoice(widgets.ringDir)
-	local ring = ns.ValidStyle(DB.style) == "ring"
-	widgets.ringDir:SetEnabled(ring)
-	widgets.ringDir:SetAlpha(ring and 1 or 0.4)
+	RefreshChoice(widgets.dir)
+	local sized = ns.UsesDirection(DB.style)
+	widgets.dir:SetEnabled(sized)
+	widgets.dir:SetAlpha(sized and 1 or 0.4)
 	if DB.period then
 		widgets.tick:SetFormattedText("%.3f s", DB.period)
 	else
@@ -458,12 +449,12 @@ local function RefreshPreview()
 	if not preview then
 		return
 	end
-	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds, DB.ringDir)
+	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds, DB.dirs)
 	if preview.key ~= key then
 		if preview.view then
 			preview.view.frame:Hide()
 		end
-		preview.view, preview.key = ns.GetStyleView(preview.root, DB.style, DB.layout, DB.bothEnds, DB.ringDir)
+		preview.view, preview.key = ns.GetStyleView(preview.root, DB.style, DB.layout, DB.bothEnds, DB.dirs)
 		preview.view.frame:Show()
 		local j = preview.view.jump
 		preview.jump:ClearAllPoints()
@@ -495,9 +486,9 @@ end
 
 local function BuildPreview(canvas)
 	local box = CreateFrame("Frame", nil, canvas)
-	-- Right of the controls column (dropdowns are 180 wide).
-	box:SetSize(200, 230)
-	box:SetPoint("TOPLEFT", canvas, "TOPLEFT", controlX + 200, -44)
+	-- Right of the controls column (dropdowns 180 wide, slider + value ~250).
+	box:SetSize(190, 230)
+	box:SetPoint("TOPLEFT", canvas, "TOPLEFT", controlX + 270, -44)
 	local bg = box:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0.18, 0.06, 0.02, 0.9)
@@ -638,7 +629,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.ENABLE, L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.RING_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
+	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -669,7 +660,6 @@ local function BuildDisplayCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_DISPLAY)
 	BuildPreview(frame)
 	frame:HookScript("OnShow", RefreshPreview)
-	widgets.enabled, y = AddCheckRow(frame, y, L.ENABLE, "enabled", ApplyEnabled)
 	widgets.style, y = AddChoiceRow(frame, y, L.STYLE, ns.STYLE_ORDER, ns.STYLE_LABEL, function()
 		return ns.ValidStyle(DB.style)
 	end, function(key)
@@ -683,10 +673,12 @@ local function BuildDisplayCanvas()
 		Changed()
 	end)
 	widgets.bothEnds, y = AddCheckRow(frame, y, L.BOTH_ENDS, "bothEnds")
-	widgets.ringDir, y = AddChoiceRow(frame, y, L.RING_DIR, ns.RING_ORDER, ns.RING_LABEL, function()
-		return ns.ValidRingDir(DB.ringDir)
+	widgets.dir, y = AddChoiceRow(frame, y, L.SIZE_DIR, ns.DIR_ORDER, ns.DIR_LABEL, function()
+		return ns.Direction(DB.style, DB.dirs)
 	end, function(key)
-		DB.ringDir = key
+		if ns.UsesDirection(DB.style) then
+			DB.dirs[ns.ValidStyle(DB.style)] = key
+		end
 		Changed()
 	end)
 	widgets.scale, y = AddSliderRow(frame, y, L.SCALE, 50, 200, 5, "%d%%", function(v)
@@ -782,7 +774,9 @@ loader:SetScript("OnEvent", function(_, _, name)
 	if type(DB.pos) ~= "table" then
 		DB.pos = Defaults().pos
 	end
-	ApplyEnabled()
+	-- Test builds had an Enable checkbox; the addon is always on now.
+	PandiaLavaJumpDB.enabled = nil
+	RegisterEvents()
 	-- Defer so Settings registration is not on the ADDON_LOADED stack (taint).
 	C_Timer.After(0, function()
 		PandiaLauncher[ADDON].Setup(DB, PandiaLavaJump_OnAddonCompartmentClick)

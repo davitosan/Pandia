@@ -33,11 +33,13 @@ ns.STYLE_LABEL = {
 	ring = function() return L.STYLE_RING end,
 	pulse = function() return L.STYLE_PULSE end,
 }
-ns.RING_ORDER = { "shrink", "grow" }
-ns.RING_LABEL = {
-	shrink = function() return L.RING_SHRINK end,
-	grow = function() return L.RING_GROW end,
+-- Size direction for Closing ring and Pulse (each style keeps its own setting).
+ns.DIR_ORDER = { "shrink", "grow" }
+ns.DIR_LABEL = {
+	shrink = function() return L.DIR_SHRINK end,
+	grow = function() return L.DIR_GROW end,
 }
+ns.DIR_DEFAULT = { ring = "shrink", pulse = "grow" }
 ns.LAYOUT_ORDER = { "left", "right", "bottom", "top" }
 ns.LAYOUT_LABEL = {
 	left = function() return L.LAYOUT_LEFT end,
@@ -311,8 +313,9 @@ function build.ring(root, _, _, grow)
 	return v
 end
 
--- Pulse: a dot swells as the tick nears and turns green to jump. Smallest footprint.
-function build.pulse(root)
+-- Pulse: a dot swells as the tick nears (or shrinks to a point, with shrink) and turns green
+-- to jump. Smallest footprint.
+function build.pulse(root, _, _, grow)
 	local MIN, MAX = 22, 80
 	local f = CreateFrame("Frame", nil, root)
 	f:SetSize(MAX, MAX)
@@ -323,7 +326,7 @@ function build.pulse(root)
 	dot:SetVertexColor(LAVA[1], LAVA[2], LAVA[3], 0.9)
 	function v:Zone() end
 	function v:Update(fr)
-		local s = MIN + (MAX - MIN) * fr
+		local s = grow and (MIN + (MAX - MIN) * fr) or (MAX - (MAX - MIN) * fr)
 		dot:SetSize(s, s)
 	end
 	function v:SetActive(on)
@@ -349,14 +352,24 @@ function ns.UsesLayout(style)
 end
 
 -- Cache key for a view: style, plus layout and both-ends where the style uses them.
-function ns.ValidRingDir(key)
-	return key == "grow" and "grow" or "shrink"
+function ns.UsesDirection(style)
+	return ns.DIR_DEFAULT[ns.ValidStyle(style)] ~= nil
 end
 
-function ns.ViewKey(style, layout, bothEnds, ringDir)
+-- Direction for a ring / pulse style from the saved per-style table.
+function ns.Direction(style, dirs)
 	style = ns.ValidStyle(style)
-	if style == "ring" then
-		return "ring:" .. ns.ValidRingDir(ringDir)
+	local d = type(dirs) == "table" and dirs[style]
+	if d == "grow" or d == "shrink" then
+		return d
+	end
+	return ns.DIR_DEFAULT[style] or "shrink"
+end
+
+function ns.ViewKey(style, layout, bothEnds, dirs)
+	style = ns.ValidStyle(style)
+	if ns.DIR_DEFAULT[style] then
+		return style .. ":" .. ns.Direction(style, dirs)
 	end
 	if not USES_LAYOUT[style] then
 		return style
@@ -371,8 +384,8 @@ end
 -- Views are cached per root (the in-game metronome and the options preview each get their own).
 local viewsByRoot = {}
 
-function ns.GetStyleView(root, style, layout, bothEnds, ringDir)
-	local key = ns.ViewKey(style, layout, bothEnds, ringDir)
+function ns.GetStyleView(root, style, layout, bothEnds, dirs)
+	local key = ns.ViewKey(style, layout, bothEnds, dirs)
 	local views = viewsByRoot[root]
 	if not views then
 		views = {}
@@ -380,7 +393,7 @@ function ns.GetStyleView(root, style, layout, bothEnds, ringDir)
 	end
 	local v = views[key]
 	if not v then
-		v = build[ns.ValidStyle(style)](root, ns.ValidLayout(layout), bothEnds and true or false, ns.ValidRingDir(ringDir) == "grow")
+		v = build[ns.ValidStyle(style)](root, ns.ValidLayout(layout), bothEnds and true or false, ns.Direction(style, dirs) == "grow")
 		views[key] = v
 	end
 	return v, key
