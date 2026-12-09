@@ -4,7 +4,7 @@
 
 Initial release for WoW Forever.
 
-- Metronome for lava, slime and fire on the ground: one beat per damage tick, with a green jump zone
+- Metronome for lava, slime and fire on the ground: one beat per damage tick, with a green jump zone. During a fight it waits for six ticks on the beat, so a mob's Fireball or Flamestrike does not set it off
 - The jump zone is shifted by your ping and by the ~0.7s the server takes to show damage (measured in game). Every hit resyncs the beat, and the real tick length (about 2.02s) is learned from your hits, so the beat does not drift
 - Self-tuning: the jump zone learns from your own dodges and hits (when you pressed jump and when you landed) and moves to where your dodges happen, saved between sessions. "Too early" / "Too late" shows under the metronome after a hit, and the first session shows a one-line hint
 - Display styles (Display → Style): Scrolling beats (default, beats in your class color), Slider, Fill and reset, Closing ring, Pulse

@@ -136,7 +136,7 @@ local function Start(s, first, t)
 	end
 	PushHit(s, t)
 	s.period = M.EstimatePeriod(s.hits, s.period)
-	s.anchor, s.lastHit, s.live, s.cand = t, t, t, nil
+	s.anchor, s.lastHit, s.live, s.cand, s.chain = t, t, t, nil, nil
 	s.parity, s.nextDeadline, s.lastCross, s.pDeadline = 0, nil, -math.huge, nil
 	s.markHead, s.markCount, s.dodged, s.hitCount, s.outs = 0, 0, 0, 0, 0
 	M.PushMark(s, false)
@@ -151,25 +151,33 @@ function M.Stop(s)
 end
 
 -- A ground-damage hit seen at time t. trusted: we know it is ground damage (swimming), so a
--- single hit may start a session. Returns "start", "sync", "dup", "offbeat" or "candidate".
-function M.Hit(s, t, trusted)
+-- single hit may start a session. need: hits on one beat before an untrusted start (default
+-- 2; more in combat, where a mob's fire DoT also ticks every 2s but stops within ~8s).
+-- Returns "start", "sync", "dup", "offbeat" or "candidate".
+function M.Hit(s, t, trusted, need)
 	if s.anchor and t - (s.live or s.anchor) > M.STALE_TICKS * s.period then
 		M.Stop(s)
 	end
 	if not s.anchor then
-		local cand = s.cand
-		if cand and t - cand < 0.5 * s.period then
+		-- s.chain: untrusted hits so far, each a whole number of ticks after the one before.
+		local chain = s.chain
+		local last = chain and chain[#chain]
+		if last and t - last < 0.5 * s.period then
 			return "dup"
 		end
-		if cand and TicksBetween(cand, t, s.period, M.AGREE_TOL) then
-			Start(s, cand, t)
-			return "start"
-		end
 		if trusted then
-			Start(s, nil, t)
+			Start(s, last, t)
 			return "start"
 		end
-		s.cand = t
+		if not (last and TicksBetween(last, t, s.period, M.AGREE_TOL)) then
+			chain = {}
+			s.chain = chain
+		end
+		chain[#chain + 1] = t
+		if #chain >= (need or 2) then
+			Start(s, chain[#chain - 1], t)
+			return "start"
+		end
 		return "candidate"
 	end
 	local k = Round((t - s.anchor) / s.period)

@@ -663,6 +663,20 @@ do
 	W.time = W.time + 2.02 - 0.5
 	run("second ground hit on the beat", lava, 8)
 	check("two slime ticks show it", shown())
+	W.Fire("PLAYER_ENTERING_WORLD")
+	run("fade", W.Frames, 60, 1 / 60)
+	-- In a fight a mob's fire DoT ticks every 2s too: it takes six hits on the beat to start.
+	W.unitInCombat = true
+	for k = 1, 5 do
+		run("fire tick in combat " .. k, lava)
+		W.time = W.time + 2.0
+	end
+	W.Frames(5, 1 / 60)
+	check("five fire ticks in combat do not start it", not shown())
+	run("sixth tick in combat", lava)
+	W.Frames(5, 1 / 60)
+	check("six ticks in combat start it", shown())
+	W.unitInCombat = false
 	-- A loading screen ends the session.
 	W.Fire("PLAYER_ENTERING_WORLD")
 	run("fade", W.Frames, 60, 1 / 60)

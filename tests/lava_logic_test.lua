@@ -282,6 +282,23 @@ do
 	check("no hit and no dodge ends it", M.ShouldEnd(s, 200), true)
 end
 
+-- In combat a session needs more hits on one beat (a mob's fire DoT stops within ~8s).
+do
+	local s = M.New(2)
+	local t = 100
+	for k = 1, 5 do
+		check("combat hit " .. k .. " waits", M.Hit(s, t, false, 6), "candidate")
+		t = t + 2
+	end
+	check("sixth hit on the beat starts", M.Hit(s, t, false, 6), "start")
+	local s2 = M.New(2)
+	M.Hit(s2, 100, false, 6)
+	M.Hit(s2, 102, false, 6)
+	check("off-beat hit restarts the count", M.Hit(s2, 103.1, false, 6), "candidate")
+	check("count restarted", #s2.chain, 1)
+	check("swimming starts at once in combat", M.Hit(M.New(2), 50, true, 6), "start")
+end
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)

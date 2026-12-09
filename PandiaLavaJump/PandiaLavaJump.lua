@@ -567,33 +567,10 @@ end
 
 -- Events ------------------------------------------------------------------------
 
--- Timing printout extra: the player's debuffs at each ground hit, to learn whether a mob's
--- fire on the ground (Flamestrike) can be told apart from lava by its debuff.
-local function Show(v)
-	if Kit.IsSecret(v) then
-		return "secret"
-	end
-	return tostring(v)
-end
-
-local function PrintDebuffs()
-	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then
-		return
-	end
-	local parts = {}
-	for i = 1, 40 do
-		local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HARMFUL")
-		if not ok then
-			parts[#parts + 1] = "error"
-			break
-		end
-		if not a then
-			break
-		end
-		parts[#parts + 1] = Show(a.name) .. " " .. Show(a.spellId) .. " " .. Show(a.sourceUnit)
-	end
-	print("|cffff8020Lava Jump|r debuffs: " .. (#parts > 0 and table.concat(parts, ", ") or "none"))
-end
+-- Hits on one beat needed to start outside deep lava. In combat a mob's fire (Fireball,
+-- Flamestrike) also ticks every 2s, but for 8s at most, so a fight asks for more.
+local START_HITS = 2
+local START_HITS_COMBAT = 6
 
 local function OnCombat(unit, action, _, _, school)
 	if unit ~= "player" then
@@ -605,12 +582,15 @@ local function OnCombat(unit, action, _, _, school)
 	if not TICK_ACTION[action] or not GROUND_SCHOOL[school] then
 		return
 	end
-	if DB.debug then
-		PrintDebuffs()
-	end
-	-- Real ground damage during a test: hand over to a real session synced to this tick.
+	local inCombat = UnitAffectingCombat("player")
+	inCombat = Kit.IsSecret(inCombat) or inCombat and true or false
 	local trusted = IsSwimming() and true or false
+	-- Real ground damage during a test: hand over to a real session synced to this tick.
+	-- In a fight the hit may be a mob's spell, so the test keeps running.
 	if testing then
+		if inCombat then
+			return
+		end
 		EndSession()
 		fading = nil
 		trusted = true
@@ -618,7 +598,7 @@ local function OnCombat(unit, action, _, _, school)
 	if not Logic.Active(S) then
 		S.period = Logic.New(DB.period).period
 	end
-	local r = Logic.Hit(S, GetTime(), trusted)
+	local r = Logic.Hit(S, GetTime(), trusted, inCombat and START_HITS_COMBAT or START_HITS)
 	if r == "start" then
 		ShowSession()
 		FlashHit()
