@@ -11,5 +11,5 @@ Initial release for WoW Forever.
 - Layout for Scrolling beats, Slider and Fill: horizontal or vertical, jump at either end; the Slider can also jump at both ends; Closing ring and Pulse can shrink or grow
 - Dodged / hit marks for each tick, JUMP text, and a sound when the jump zone opens (same sound list, channels and Preview button as Quest Markers)
 - Live preview of the chosen style on the Display page
-- Test mode (a start/stop toggle that turns itself off after 60s) to place the metronome and practice on land
+- Test mode (a start/stop toggle that turns itself off after 60s) to place the metronome and practice on land; real lava during a test switches to a normal session
 - Options under Esc → Options → AddOns: Display, Timing, Alerts, Minimap

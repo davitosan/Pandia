@@ -284,7 +284,9 @@ local jumps = {} -- newest last, at most 3: { press, land }
 if type(JumpOrAscendStart) == "function" then
 	hooksecurefunc("JumpOrAscendStart", function()
 		lastJump = GetTime()
-		if Logic.Active(S) then
+		-- The hook also fires for presses in mid-air; keep the jump that left the ground.
+		local last = jumps[#jumps]
+		if Logic.Active(S) and not (last and not last[2]) then
 			jumps[#jumps + 1] = { lastJump, nil }
 			if #jumps > 3 then
 				table.remove(jumps, 1)
