@@ -34,9 +34,9 @@ L.TICK_UNKNOWN = "not learned yet"
 L.TIMING_NOTE = "Every hit resyncs the beat, and the real tick length is learned from your hits, so it does not drift while you dodge. If you still get hit when you jump just as the marker lands, raise the offset: it moves the window earlier."
 
 L.SOUND_ENABLE = "Play a sound"
-L.SOUND_WHEN = "Play when"
-L.SOUND_WHEN_JUMP = "JUMP text appears"
-L.SOUND_WHEN_LAND = "Marker lands (last moment)"
+L.SOUND_OFF = "Off"
+L.SOUND_WHEN_JUMP = "When the window opens"
+L.SOUND_WHEN_LAND = "When the marker lands"
 L.SOUND = "Sound"
 L.SOUND_CHANNEL = "Channel"
 L.SOUND_PREVIEW = "Preview"
@@ -94,7 +94,7 @@ L.RESULT_out = "out"
 L.YES, L.NO = "yes", "no"
 
 if locale == "deDE" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Einen Ton abspielen", "Abspielen bei", "SPRING-Text erscheint", "Zeiger landet (letzter Moment)"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Ton abspielen", "Aus", "Wenn das Fenster öffnet", "Wenn der Zeiger landet"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "Sound", "Kanal", "Vorschau"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Quest-Ping", "Quest abgeschlossen", "Questlog öffnen"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Karten-Ping", "Schlachtzugswarnung", "Bereitschaftscheck"
@@ -121,7 +121,7 @@ if locale == "deDE" then
 	L.TIMING_NOTE = "Jeder Treffer synchronisiert den Takt neu, und die echte Ticklänge wird aus deinen Treffern gelernt, damit nichts wegdriftet. Wirst du trotz Sprung genau bei der Landung getroffen, erhöhe den Versatz: Er verschiebt das Fenster nach vorn."
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "SPRING-Text anzeigen", "SPRING", "Test"
 elseif locale == "esES" or locale == "esMX" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Reproducir un sonido", "Reproducir cuando", "Aparece el texto SALTA", "El marcador llega (último momento)"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Reproducir sonido", "Desactivado", "Al abrirse la ventana", "Al llegar el marcador"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "Sonido", "Canal", "Vista previa"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Aviso de misión", "Misión completada", "Abrir registro"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Aviso del mapa", "Aviso de banda", "Comprobación de lista"
@@ -148,7 +148,7 @@ elseif locale == "esES" or locale == "esMX" then
 	L.TIMING_NOTE = "Cada golpe resincroniza el ritmo y la duración real del tic se aprende de tus golpes, así no se desfasa mientras esquivas. Si aún te golpea al saltar justo cuando el marcador toca el fondo, sube el desfase: adelanta la ventana."
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostrar texto SALTA", "SALTA", "Prueba"
 elseif locale == "frFR" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Jouer un son", "Jouer quand", "Le texte SAUTEZ apparaît", "Le curseur arrive (dernier moment)"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Jouer un son", "Désactivé", "Quand la fenêtre s'ouvre", "Quand le curseur arrive"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "Son", "Canal", "Aperçu"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Ping de quête", "Quête terminée", "Ouvrir le journal"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Ping de carte", "Alerte de raid", "Appel"
@@ -175,7 +175,7 @@ elseif locale == "frFR" then
 	L.TIMING_NOTE = "Chaque coup resynchronise le rythme et la vraie durée du tic est apprise de vos coups, donc il ne dérive pas pendant que vous esquivez. Si vous êtes encore touché en sautant juste quand le curseur touche le bas, augmentez le décalage : il avance la fenêtre."
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Afficher le texte SAUTEZ", "SAUTEZ", "Test"
 elseif locale == "itIT" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Riproduci un suono", "Riproduci quando", "Appare il testo SALTA", "L'indicatore arriva (ultimo momento)"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Riproduci suono", "Disattivato", "Quando si apre la finestra", "Quando arriva l'indicatore"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "Suono", "Canale", "Anteprima"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Ping missione", "Missione completata", "Apri registro"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Ping mappa", "Avviso incursione", "Controllo pronto"
@@ -202,7 +202,7 @@ elseif locale == "itIT" then
 	L.TIMING_NOTE = "Ogni colpo risincronizza il ritmo e la durata reale del tick viene appresa dai colpi, così non va fuori tempo mentre schivi. Se vieni ancora colpito saltando proprio quando l'indicatore atterra, aumenta lo scostamento: anticipa la finestra."
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostra testo SALTA", "SALTA", "Prova"
 elseif locale == "ptBR" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Tocar um som", "Tocar quando", "O texto PULE aparece", "O marcador chega (último momento)"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Tocar som", "Desligado", "Quando a janela abre", "Quando o marcador chega"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "Som", "Canal", "Prévia"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Aviso de missão", "Missão concluída", "Abrir registro"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Aviso do mapa", "Alerta de raide", "Confirmação de pronto"
@@ -229,7 +229,7 @@ elseif locale == "ptBR" then
 	L.TIMING_NOTE = "Cada golpe ressincroniza o ritmo e a duração real do tique é aprendida dos seus golpes, então ele não sai do tempo enquanto você esquiva. Se ainda for atingido pulando bem quando o marcador toca o fundo, aumente o deslocamento: ele adianta a janela."
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostrar texto PULE", "PULE", "Teste"
 elseif locale == "ruRU" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Проигрывать звук", "Когда играть", "Появляется ПРЫГАЙ", "Метка доходит (последний момент)"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "Проигрывать звук", "Выкл.", "Когда открывается окно", "Когда метка доходит"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "Звук", "Канал", "Прослушать"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Звук задания", "Задание выполнено", "Открыть журнал"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Звук карты", "Рейдовое предупреждение", "Проверка готовности"
@@ -256,7 +256,7 @@ elseif locale == "ruRU" then
 	L.TIMING_NOTE = "Каждый удар заново синхронизирует ритм, а настоящая длина тика берётся из ваших ударов, поэтому он не уплывает, пока вы уклоняетесь. Если вас всё ещё бьёт при прыжке в момент касания низа, увеличьте сдвиг: окно станет раньше."
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Показывать ПРЫГАЙ", "ПРЫГАЙ", "Тест"
 elseif locale == "koKR" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "소리 재생", "재생 시점", "점프 문구가 나타날 때", "표시가 도착할 때 (마지막 순간)"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "소리 재생", "끄기", "창이 열릴 때", "표시가 도착할 때"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "소리", "채널", "미리듣기"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "퀘스트 알림", "퀘스트 완료", "퀘스트 목록 열기"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "지도 알림", "공격대 경보", "전투 준비"
@@ -283,7 +283,7 @@ elseif locale == "koKR" then
 	L.TIMING_NOTE = "피격할 때마다 박자를 다시 맞추고 실제 틱 길이를 학습하므로 회피하는 동안 어긋나지 않습니다. 표시가 바닥에 닿을 때 점프해도 맞는다면 보정 값을 올리세요. 구간이 앞당겨집니다."
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "점프 문구 표시", "점프", "테스트"
 elseif locale == "zhCN" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "播放声音", "播放时机", "“跳”文字出现时", "指针到达时（最后时刻）"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "播放声音", "关闭", "窗口打开时", "指针到达时"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "音效", "声道", "试听"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "任务提示", "任务完成", "打开任务日志"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "地图提示", "团队警报", "就位确认"
@@ -310,7 +310,7 @@ elseif locale == "zhCN" then
 	L.TIMING_NOTE = "每次受伤都会重新同步节拍，并从受伤记录学习真实间隔，因此躲避时不会漂移。如果在指针落到底部时跳起仍被打中，请调高偏移：窗口会提前。"
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "显示“跳”文字", "跳", "测试"
 elseif locale == "zhTW" then
-	L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "播放聲音", "播放時機", "「跳」文字出現時", "指針到達時（最後時刻）"
+	L.SOUND_ENABLE, L.SOUND_OFF, L.SOUND_WHEN_JUMP, L.SOUND_WHEN_LAND = "播放聲音", "關閉", "窗口開啟時", "指針到達時"
 	L.SOUND, L.SOUND_CHANNEL, L.SOUND_PREVIEW = "音效", "聲道", "試聽"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "任務提示", "任務完成", "開啟任務日誌"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "地圖提示", "團隊警告", "就位確認"

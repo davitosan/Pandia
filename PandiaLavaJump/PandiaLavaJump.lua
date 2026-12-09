@@ -91,8 +91,9 @@ local CHANNEL_LABEL = {
 }
 
 -- When the sound plays: as the JUMP text appears (window opens) or as the marker lands.
-local SOUND_WHEN_ORDER = { "jump", "land" }
+local SOUND_WHEN_ORDER = { "off", "jump", "land" }
 local SOUND_WHEN_LABEL = {
+	off = function() return L.SOUND_OFF end,
 	jump = function() return L.SOUND_WHEN_JUMP end,
 	land = function() return L.SOUND_WHEN_LAND end,
 }
@@ -514,10 +515,15 @@ local function RefreshCanvas()
 	widgets.offset:SetValue(tonumber(DB.offset) or 0)
 	widgets.window:SetValue(tonumber(DB.window) or 300)
 	widgets.debug:SetChecked(DB.debug and true or false)
-	widgets.sound:SetChecked(DB.sound and true or false)
 	RefreshChoice(widgets.soundWhen)
 	RefreshChoice(widgets.soundKey)
 	RefreshChoice(widgets.soundChannel)
+	-- Sound and Channel only matter while a sound plays.
+	local on = DB.sound and true or false
+	for _, w in ipairs({ widgets.soundKey, widgets.soundPreview, widgets.soundChannel }) do
+		w:SetEnabled(on)
+		w:SetAlpha(on and 1 or 0.4)
+	end
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
 	RefreshChoice(widgets.style)
 	RefreshChoice(widgets.layout)
@@ -730,7 +736,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND_ENABLE, L.SOUND_WHEN, L.SOUND, L.SOUND_CHANNEL, L.JUMP_TEXT }
+	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND_ENABLE, L.SOUND, L.SOUND_CHANNEL, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -827,12 +833,17 @@ end
 local function BuildAlertsCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
-	widgets.sound, y = AddCheckRow(frame, y, L.SOUND_ENABLE, "sound")
-	widgets.soundWhen, y = AddChoiceRow(frame, y, L.SOUND_WHEN, SOUND_WHEN_ORDER, SOUND_WHEN_LABEL, function()
-		return ValidKey(DB.soundWhen, SOUND_WHEN_LABEL, "jump")
+	-- On screen first, then the sound: one dropdown for off / when, then which sound and channel.
+	widgets.jumpText, y = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
+	widgets.soundWhen, y = AddChoiceRow(frame, y, L.SOUND_ENABLE, SOUND_WHEN_ORDER, SOUND_WHEN_LABEL, function()
+		return DB.sound and ValidKey(DB.soundWhen, SOUND_WHEN_LABEL, "jump") or "off"
 	end, function(key)
-		DB.soundWhen = key
+		DB.sound = key ~= "off"
+		if key ~= "off" then
+			DB.soundWhen = key
+		end
 		Changed()
+		RefreshCanvas()
 	end)
 	local soundY = y
 	widgets.soundKey, y = AddChoiceRow(frame, y, L.SOUND, SOUND_KEYS, SOUND_LABEL, function()
@@ -846,13 +857,13 @@ local function BuildAlertsCanvas()
 	preview:SetPoint("LEFT", frame, "TOPLEFT", controlX + 188, soundY - 16)
 	preview:SetText(L.SOUND_PREVIEW)
 	preview:SetScript("OnClick", PlayConfiguredSound)
+	widgets.soundPreview = preview
 	widgets.soundChannel, y = AddChoiceRow(frame, y, L.SOUND_CHANNEL, CHANNELS, CHANNEL_LABEL, function()
 		return ValidKey(DB.soundChannel, CHANNEL_LABEL, "Master")
 	end, function(key)
 		DB.soundChannel = key
 		Changed()
 	end)
-	widgets.jumpText = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
 	return frame
 end
 
