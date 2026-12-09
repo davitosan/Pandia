@@ -41,6 +41,7 @@ local function Defaults()
 		style = "scroll", -- see Styles.lua
 		layout = "left", -- jump end for slider / fill / scroll
 		bothEnds = false, -- slider only
+		ringDir = "shrink", -- closing ring: shrink onto the target or grow out to it
 	}
 end
 
@@ -135,14 +136,14 @@ end
 -- Show the chosen style's holder and hang the shared pieces (JUMP text, marks, ping, test
 -- label, hit flash) around it.
 local function ApplyStyle()
-	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds)
+	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds, DB.ringDir)
 	if view and viewKey == key then
 		return
 	end
 	if view then
 		view.frame:Hide()
 	end
-	view, viewKey = ns.GetStyleView(ui, DB.style, DB.layout, DB.bothEnds)
+	view, viewKey = ns.GetStyleView(ui, DB.style, DB.layout, DB.bothEnds, DB.ringDir)
 	view.frame:Show()
 	view.zoneFrac = nil
 	local fw, fh = view.frame:GetWidth(), view.frame:GetHeight()
@@ -439,6 +440,10 @@ local function RefreshCanvas()
 	local slider = ns.ValidStyle(DB.style) == "slider"
 	widgets.bothEnds:SetEnabled(slider)
 	widgets.bothEnds:SetAlpha(slider and 1 or 0.4)
+	RefreshChoice(widgets.ringDir)
+	local ring = ns.ValidStyle(DB.style) == "ring"
+	widgets.ringDir:SetEnabled(ring)
+	widgets.ringDir:SetAlpha(ring and 1 or 0.4)
 	if DB.period then
 		widgets.tick:SetFormattedText("%.3f s", DB.period)
 	else
@@ -566,7 +571,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.ENABLE, L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
+	local texts = { L.ENABLE, L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.RING_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -609,6 +614,12 @@ local function BuildDisplayCanvas()
 		Changed()
 	end)
 	widgets.bothEnds, y = AddCheckRow(frame, y, L.BOTH_ENDS, "bothEnds")
+	widgets.ringDir, y = AddChoiceRow(frame, y, L.RING_DIR, ns.RING_ORDER, ns.RING_LABEL, function()
+		return ns.ValidRingDir(DB.ringDir)
+	end, function(key)
+		DB.ringDir = key
+		Changed()
+	end)
 	widgets.scale, y = AddSliderRow(frame, y, L.SCALE, 50, 200, 5, "%d%%", function(v)
 		DB.scale = v / 100
 	end)

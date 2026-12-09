@@ -33,6 +33,11 @@ ns.STYLE_LABEL = {
 	ring = function() return L.STYLE_RING end,
 	pulse = function() return L.STYLE_PULSE end,
 }
+ns.RING_ORDER = { "shrink", "grow" }
+ns.RING_LABEL = {
+	shrink = function() return L.RING_SHRINK end,
+	grow = function() return L.RING_GROW end,
+}
 ns.LAYOUT_ORDER = { "left", "right", "bottom", "top" }
 ns.LAYOUT_LABEL = {
 	left = function() return L.LAYOUT_LEFT end,
@@ -271,11 +276,15 @@ function build.scroll(root, layout)
 end
 
 -- Closing ring: a white ring shrinks onto the green target ring once per tick and meets
--- it at the deadline. A faint ring shows where the jump window starts.
-function build.ring(root)
+-- it at the deadline (or grows out onto it, with grow). A faint ring shows where the jump
+-- window starts.
+function build.ring(root, _, _, grow)
 	local TARGET, START = 72, 168
+	if grow then
+		TARGET, START = 150, 20
+	end
 	local f = CreateFrame("Frame", nil, root)
-	f:SetSize(START, START)
+	f:SetSize(math.max(TARGET, START), math.max(TARGET, START))
 	f:SetPoint("CENTER")
 	f:Hide()
 	local v = { frame = f, jump = { "CENTER", "CENTER", 0, 0 } }
@@ -340,8 +349,15 @@ function ns.UsesLayout(style)
 end
 
 -- Cache key for a view: style, plus layout and both-ends where the style uses them.
-function ns.ViewKey(style, layout, bothEnds)
+function ns.ValidRingDir(key)
+	return key == "grow" and "grow" or "shrink"
+end
+
+function ns.ViewKey(style, layout, bothEnds, ringDir)
 	style = ns.ValidStyle(style)
+	if style == "ring" then
+		return "ring:" .. ns.ValidRingDir(ringDir)
+	end
 	if not USES_LAYOUT[style] then
 		return style
 	end
@@ -354,11 +370,11 @@ end
 
 local views = {}
 
-function ns.GetStyleView(root, style, layout, bothEnds)
-	local key = ns.ViewKey(style, layout, bothEnds)
+function ns.GetStyleView(root, style, layout, bothEnds, ringDir)
+	local key = ns.ViewKey(style, layout, bothEnds, ringDir)
 	local v = views[key]
 	if not v then
-		v = build[ns.ValidStyle(style)](root, ns.ValidLayout(layout), bothEnds and true or false)
+		v = build[ns.ValidStyle(style)](root, ns.ValidLayout(layout), bothEnds and true or false, ns.ValidRingDir(ringDir) == "grow")
 		views[key] = v
 	end
 	return v, key
