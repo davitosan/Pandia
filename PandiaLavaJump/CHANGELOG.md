@@ -4,8 +4,8 @@
 
 Initial release for WoW Forever.
 
-- Metronome for lava, slime and fire on the ground: a vertical bar whose marker bounces up and lands on the bottom once per damage tick, with the jump zone in green at the bottom
-- The jump zone is shifted by your ping, the press point includes the ~0.7s the server shows damage late (measured in game), every hit resyncs the beat, and the real tick length (about 2.02s) is learned from your hits, so it does not drift into a plain 2s metronome
+- Metronome for lava, slime and fire on the ground: one beat per damage tick, with a green jump zone
+- The jump zone is shifted by your ping and by the ~0.7s the server takes to show damage (measured in game). Every hit resyncs the beat, and the real tick length (about 2.02s) is learned from your hits, so the beat does not drift
 - Display styles (Display → Style): Scrolling beats (default, beats in your class color), Slider, Fill and reset, Closing ring, Pulse
 - Layout for Scrolling beats, Slider and Fill: horizontal or vertical, jump at either end; the Slider can also jump at both ends; Closing ring and Pulse can shrink or grow
 - Dodged / hit marks for each tick, JUMP text, and a sound when the jump zone opens (same sound list, channels and Preview button as Quest Markers)

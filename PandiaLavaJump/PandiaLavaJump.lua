@@ -101,11 +101,11 @@ local function ValidKey(key, labels, fallback)
 	return labels[key] and key or fallback
 end
 
--- prefix "window" (the jump zone opening): DB.<prefix>Sound / DB.<prefix>Channel
-local function PlayAlert(prefix)
-	local key = ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none")
+-- Plays as the jump zone opens. DB keys keep the old "window" name for the zone.
+local function PlayZoneSound()
+	local key = ValidKey(DB.windowSound, SOUND_LABEL, "none")
 	if key ~= "none" then
-		pcall(PlaySound, SOUND_ID[key], ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "SFX"))
+		pcall(PlaySound, SOUND_ID[key], ValidKey(DB.windowChannel, CHANNEL_LABEL, "SFX"))
 	end
 end
 
@@ -316,7 +316,7 @@ local function OnUpdate(_, elapsed)
 	view:Update(f, x, inWindow, S.period)
 	SetInWindow(inWindow)
 	if inWindow and not ui.wasIn then
-		PlayAlert("window")
+		PlayZoneSound()
 	end
 	ui.wasIn = inWindow
 	if result and DB.debug then
@@ -426,7 +426,7 @@ function EndSession()
 	end
 end
 
--- The options button toggles test mode: it runs until pressed again.
+-- The options button toggles test mode: it runs until pressed again or TEST_MAX_SECONDS.
 local function ToggleTest()
 	if testing then
 		EndSession()
@@ -513,12 +513,11 @@ local function RefreshCanvas()
 	widgets.window:SetValue(tonumber(DB.window) or 300)
 	widgets.debug:SetChecked(DB.debug and true or false)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
-	local alert = widgets.windowAlert
-	RefreshChoice(alert.sound)
-	RefreshChoice(alert.channel)
+	RefreshChoice(widgets.sound)
+	RefreshChoice(widgets.channel)
 	-- Channel and Preview only matter with a sound picked.
 	local has = ValidKey(DB.windowSound, SOUND_LABEL, "none") ~= "none"
-	for _, w in ipairs({ alert.preview, alert.channel }) do
+	for _, w in ipairs({ widgets.preview, widgets.channel }) do
 		w:SetEnabled(has)
 		w:SetAlpha(has and 1 or 0.4)
 	end
@@ -627,15 +626,12 @@ local function AddRowLabel(parent, y, text)
 	label:SetText(text)
 end
 
-local function AddCheckRow(parent, y, labelText, key, after)
+local function AddCheckRow(parent, y, labelText, key)
 	AddRowLabel(parent, y, labelText)
 	local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
 	check:SetPoint("TOPLEFT", controlX, y)
 	check:SetScript("OnClick", function(self)
 		DB[key] = self:GetChecked() and true or false
-		if after then
-			after()
-		end
 		Changed()
 	end)
 	return check, y - ROW_H
@@ -827,39 +823,28 @@ local function BuildTimingCanvas()
 	return frame
 end
 
--- Sound dropdown (None first) with a Preview button, then its channel dropdown.
-local function AddSoundRows(frame, y, prefix, soundLabel, channelLabel)
-	local row = {}
-	local soundY = y
-	row.sound, y = AddChoiceRow(frame, y, soundLabel, SOUND_CHOICES, SOUND_LABEL, function()
-		return ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none")
-	end, function(key)
-		DB[prefix .. "Sound"] = key
-		Changed()
-		RefreshCanvas()
-	end)
-	row.preview = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	row.preview:SetSize(90, 22)
-	row.preview:SetPoint("LEFT", frame, "TOPLEFT", controlX + 188, soundY - 16)
-	row.preview:SetText(L.SOUND_PREVIEW)
-	row.preview:SetScript("OnClick", function()
-		PlayAlert(prefix)
-	end)
-	row.channel, y = AddChoiceRow(frame, y, channelLabel, CHANNELS, CHANNEL_LABEL, function()
-		return ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "SFX")
-	end, function(key)
-		DB[prefix .. "Channel"] = key
-		Changed()
-	end)
-	return row, y
-end
-
 local function BuildAlertsCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
 	widgets.jumpText, y = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
 	y = y - 12 -- gap before the sound rows
-	widgets.windowAlert = AddSoundRows(frame, y, "window", L.WINDOW_SOUND, L.WINDOW_CHANNEL)
+	widgets.sound = AddChoiceRow(frame, y, L.WINDOW_SOUND, SOUND_CHOICES, SOUND_LABEL, function()
+		return ValidKey(DB.windowSound, SOUND_LABEL, "none")
+	end, function(key)
+		DB.windowSound = key
+		Changed()
+	end)
+	widgets.preview = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	widgets.preview:SetSize(90, 22)
+	widgets.preview:SetPoint("LEFT", frame, "TOPLEFT", controlX + 188, y - 16)
+	widgets.preview:SetText(L.SOUND_PREVIEW)
+	widgets.preview:SetScript("OnClick", PlayZoneSound)
+	widgets.channel = AddChoiceRow(frame, y - ROW_H, L.WINDOW_CHANNEL, CHANNELS, CHANNEL_LABEL, function()
+		return ValidKey(DB.windowChannel, CHANNEL_LABEL, "SFX")
+	end, function(key)
+		DB.windowChannel = key
+		Changed()
+	end)
 	return frame
 end
 
@@ -894,29 +879,11 @@ loader:SetScript("OnEvent", function(_, _, name)
 		return
 	end
 	PandiaLavaJumpDB = PandiaLavaJumpDB or {}
-	-- Test builds had Bounce and Side to side as styles; both are the Slider now.
-	local old = PandiaLavaJumpDB.style
-	if old == "bounce" then
-		PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = "slider", "bottom", false
-	elseif old == "side" then
-		PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = "slider", "right", true
-	end
-	-- Test builds had one sound (sound / soundKind / soundKey / soundChannel / soundWhen).
-	local db = PandiaLavaJumpDB
-	if db.windowSound == nil and (db.sound ~= nil or db.soundKey or db.soundKind) then
-		local map = { ping = "map", click = "igOpen", warning = "raid", alarm = "alarm2" }
-		db.windowSound = (db.sound == false) and "none" or db.soundKey or map[db.soundKind] or "raid"
-		db.windowChannel = db.soundChannel
-	end
-	db.sound, db.soundKind, db.soundKey, db.soundChannel, db.soundWhen = nil, nil, nil, nil, nil
-	db.jumpSound, db.jumpChannel, db.dodgeSound, db.dodgeChannel = nil, nil, nil, nil
 	Kit.CopyDefaults(PandiaLavaJumpDB, Defaults())
 	DB = PandiaLavaJumpDB
 	if type(DB.pos) ~= "table" then
 		DB.pos = Defaults().pos
 	end
-	-- Test builds had an Enable checkbox; the addon is always on now.
-	PandiaLavaJumpDB.enabled = nil
 	RegisterEvents()
 	-- Defer so Settings registration is not on the ADDON_LOADED stack (taint).
 	C_Timer.After(0, function()

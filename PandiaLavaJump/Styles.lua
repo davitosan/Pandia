@@ -6,7 +6,7 @@
 --
 -- Layout (Slider, Fill and reset, Scrolling beats): the side of the track where you jump,
 -- "bottom" / "top" (vertical) or "left" / "right" (horizontal). Slider can also jump at
--- both ends (the old side-to-side metronome). Ring and Pulse ignore the layout.
+-- both ends. Ring and Pulse ignore the layout.
 --
 -- View interface:
 --   view.frame                      holder frame (sized; the root centers it)
@@ -367,7 +367,6 @@ function ns.UsesLayout(style)
 	return USES_LAYOUT[ns.ValidStyle(style)] or false
 end
 
--- Cache key for a view: style, plus layout and both-ends where the style uses them.
 function ns.UsesDirection(style)
 	return ns.DIR_DEFAULT[ns.ValidStyle(style)] ~= nil
 end
@@ -382,6 +381,7 @@ function ns.Direction(style, dirs)
 	return ns.DIR_DEFAULT[style] or "shrink"
 end
 
+-- Cache key for a view: style, plus direction, layout and both-ends where the style uses them.
 function ns.ViewKey(style, layout, bothEnds, dirs)
 	style = ns.ValidStyle(style)
 	if ns.DIR_DEFAULT[style] then

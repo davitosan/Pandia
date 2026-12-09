@@ -4,8 +4,8 @@
 -- Model: ground damage (lava, slime, fire) lands on a server tick about every 2s. Being
 -- airborne when the tick lands avoids it. A hit is seen on the client at time A, so later
 -- ticks are seen at A + k*P. To be in the air at the server tick, the jump has to reach the
--- server before it: press by A + k*P - lead, where lead is about the round-trip ping (half
--- for the hit to reach us, half for our jump to reach the server) plus the user's offset.
+-- server before it: press by A + k*P - lead. The caller builds lead from the measured delay
+-- between the tick and the damage showing on the client, plus ping and the user's offset.
 --
 -- Accuracy: every on-beat hit re-anchors the phase, and the tick length P is learned from
 -- the spacing of recent hits (the client sees ~2.02s, not 2.00), so the beat does not drift
@@ -199,7 +199,7 @@ function M.Hit(s, t, trusted)
 end
 
 -- Per frame while a session runs. lead: seconds to press before the client-seen tick
--- (ping + offset, see top). window: length of the jump window in seconds, ending at the
+-- (see top). window: length of the jump window in seconds, ending at the
 -- deadline. isFalling: called once per passed deadline. Returns
 --   x        slider position 0..1 (it reaches an end at each deadline)
 --   inWindow true while it is time to jump
