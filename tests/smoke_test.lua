@@ -686,6 +686,7 @@ do
 	check("mob fire spells and their burns never start it, even swimming", not shown())
 	W.time = W.time + 1.0
 	W.Fire("COMBAT_TEXT_UPDATE", "SPELL_AURA_END_HARMFUL")
+	W.Fire("COMBAT_TEXT_UPDATE", "PERIODIC_HEAL")
 	run("lava off the burn's beat, as a debuff ends", lava)
 	check("lava on its own beat still counts during a burn", shown())
 	W.swimming = false

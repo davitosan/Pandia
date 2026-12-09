@@ -589,8 +589,9 @@ local function OnCombatText(kind)
 		return
 	end
 	DebugLine("text " .. kind)
-	-- SPELL_AURA_* (a debuff ending in the same frame as a lava tick) is not a spell hit.
-	if (kind:find("SPELL", 1, true) or kind:find("PERIODIC", 1, true)) and not kind:find("AURA", 1, true) then
+	-- A spell hit (SPELL_DAMAGE, SPELL_RESIST, ...). Auras, heals and energize also show up
+	-- (PERIODIC_HEAL, SPELL_AURA_END, ...) and may share a frame with a lava tick.
+	if kind:find("^SPELL_") and not (kind:find("AURA", 1, true) or kind:find("HEAL", 1, true) or kind:find("ENERGIZE", 1, true)) then
 		lastSpellText = GetTime()
 	end
 end
