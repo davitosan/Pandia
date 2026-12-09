@@ -1,13 +1,18 @@
 -- Display styles for the metronome. Each style draws the same two facts the timing logic
 -- gives every frame: how far through the tick we are (f, 0 just after a deadline, ->1 at the
--- next) and whether it is time to jump. Styles are built lazily, once, into their own holder
--- frame under the shared root; switching style only hides one holder and shows another.
+-- next) and whether it is time to jump. Views are built lazily, once per style + layout,
+-- into their own holder frame under the shared root; switching only hides one holder and
+-- shows another.
+--
+-- Layout (Slider, Fill and reset, Scrolling beats): the side of the track where you jump,
+-- "bottom" / "top" (vertical) or "left" / "right" (horizontal). Slider can also jump at
+-- both ends (the old side-to-side metronome). Ring and Pulse ignore the layout.
 --
 -- View interface:
 --   view.frame                      holder frame (sized; the root centers it)
 --   view.jump                       { point, relPoint, x, y } for the JUMP text, relative to the holder
 --   view:Zone(frac)                 window length / tick length (0..1), on settings or tick change
---   view:Update(f, x, inWindow, P)  per frame: x is the side-to-side position (0..1)
+--   view:Update(f, x, inWindow, P)  per frame: x is the both-ends position (0..1)
 --   view:SetActive(on)              only when the window opens or closes
 
 local _, ns = ...
@@ -20,49 +25,94 @@ local GREEN = { 0.25, 0.9, 0.35 }
 local LAVA = { 1, 0.48, 0.1 }
 local ZONE_IDLE, ZONE_ACTIVE = 0.35, 0.9
 
-ns.STYLE_ORDER = { "bounce", "side", "ring", "fill", "pulse", "scroll" }
+ns.STYLE_ORDER = { "scroll", "slider", "fill", "ring", "pulse" }
 ns.STYLE_LABEL = {
-	bounce = function() return L.STYLE_BOUNCE end,
-	side = function() return L.STYLE_SIDE end,
-	ring = function() return L.STYLE_RING end,
-	fill = function() return L.STYLE_FILL end,
-	pulse = function() return L.STYLE_PULSE end,
 	scroll = function() return L.STYLE_SCROLL end,
+	slider = function() return L.STYLE_SLIDER end,
+	fill = function() return L.STYLE_FILL end,
+	ring = function() return L.STYLE_RING end,
+	pulse = function() return L.STYLE_PULSE end,
 }
+ns.LAYOUT_ORDER = { "left", "right", "bottom", "top" }
+ns.LAYOUT_LABEL = {
+	left = function() return L.LAYOUT_LEFT end,
+	right = function() return L.LAYOUT_RIGHT end,
+	bottom = function() return L.LAYOUT_BOTTOM end,
+	top = function() return L.LAYOUT_TOP end,
+}
+local USES_LAYOUT = { scroll = true, slider = true, fill = true }
 
-local function Holder(root, w, h)
+-- Axis helpers --------------------------------------------------------------------
+-- p is the distance from the jump end along the track, in pixels.
+local AXIS = {
+	bottom = { vertical = true, edge = "BOTTOM", dx = 0, dy = 1 },
+	top = { vertical = true, edge = "TOP", dx = 0, dy = -1 },
+	left = { vertical = false, edge = "LEFT", dx = 1, dy = 0 },
+	right = { vertical = false, edge = "RIGHT", dx = -1, dy = 0 },
+}
+local FAR = { bottom = "TOP", top = "BOTTOM", left = "RIGHT", right = "LEFT" }
+
+local function Holder(root, length, thickness, ax)
 	local f = CreateFrame("Frame", nil, root)
-	f:SetSize(w, h)
+	if ax.vertical then
+		f:SetSize(thickness, length)
+	else
+		f:SetSize(length, thickness)
+	end
 	f:SetPoint("CENTER")
 	f:Hide()
 	return f
 end
 
-local function Rect(parent, layer, w, h, r, g, b, a)
+-- Region centered on the axis, p pixels from the jump end.
+local function Place(region, holder, ax, p)
+	region:SetPoint("CENTER", holder, ax.edge, ax.dx * p, ax.dy * p)
+end
+
+-- Size along the axis (len) and across it (thick).
+local function SizeAlong(region, ax, len, thick)
+	if ax.vertical then
+		region:SetSize(thick, len)
+	else
+		region:SetSize(len, thick)
+	end
+end
+
+local function SetLength(region, ax, len)
+	if ax.vertical then
+		region:SetHeight(len)
+	else
+		region:SetWidth(len)
+	end
+end
+
+-- Pinned to an end of the holder (the jump end or the far end), inset toward the middle.
+local function PinEnd(region, holder, edge, inset, ax)
+	local p = inset or 0
+	local sign = (edge == ax.edge) and 1 or -1
+	region:SetPoint(edge, holder, edge, sign * ax.dx * p, sign * ax.dy * p)
+end
+
+local function Rect(parent, layer, r, g, b, a)
 	local t = parent:CreateTexture(nil, layer)
-	t:SetSize(w, h)
 	t:SetColorTexture(r, g, b, a or 1)
 	return t
 end
 
--- A track with a black border, centered in the holder.
-local function Track(holder, w, h)
-	local border = Rect(holder, "BACKGROUND", w + 4, h + 4, 0, 0, 0, 0.9)
-	border:SetPoint("CENTER")
-	local track = Rect(holder, "BORDER", w, h, 0.1, 0.1, 0.1, 0.85)
-	track:SetPoint("CENTER")
+-- A track with a black border filling the holder.
+local function Track(holder)
+	local border = Rect(holder, "BACKGROUND", 0, 0, 0, 0.9)
+	border:SetPoint("TOPLEFT", -2, 2)
+	border:SetPoint("BOTTOMRIGHT", 2, -2)
+	local track = Rect(holder, "BORDER", 0.1, 0.1, 0.1, 0.85)
+	track:SetAllPoints()
 	return track
 end
 
-local function Zone(holder, w, h)
-	local z = Rect(holder, "ARTWORK", w, h, GREEN[1], GREEN[2], GREEN[3], 1)
+local function Zone(holder)
+	local z = Rect(holder, "ARTWORK", GREEN[1], GREEN[2], GREEN[3], 1)
 	z:SetAlpha(ZONE_IDLE)
 	return z
-end
-
-local function Marker(holder, w, h)
-	local m = Rect(holder, "OVERLAY", w, h, 1, 1, 1, 1)
-	return m
 end
 
 local function MarkerActive(m, on)
@@ -81,104 +131,84 @@ local function Circle(holder, layer, file, size)
 	return t
 end
 
+-- JUMP text: beside a vertical track near the jump end, above a horizontal one.
+local function JumpAnchor(ax)
+	if ax.vertical then
+		local y = ax.edge == "BOTTOM" and 30 or -30
+		return { "LEFT", ax.edge .. "RIGHT", 16, y }
+	end
+	return { "BOTTOM", "TOP", 0, 12 }
+end
+
 local build = {}
 
--- 1. Bounce: vertical bar, the marker rises and lands on the bottom at each deadline.
-function build.bounce(root)
-	local W, H = 14, 220
-	local v = { frame = Holder(root, 40, H + 4), jump = { "LEFT", "BOTTOMRIGHT", 4, 30 } }
-	local track = Track(v.frame, W, H)
-	local zone = Zone(v.frame, W, 10)
-	zone:SetPoint("BOTTOM", track, "BOTTOM")
-	local marker = Marker(v.frame, 30, 5)
-	marker:SetPoint("CENTER", track, "BOTTOM", 0, 0)
+-- Slider: the marker reaches the jump end at each deadline. One end: it rises and falls
+-- back (Height). Both ends: it sweeps end to end, a jump zone at each end.
+function build.slider(root, layout, bothEnds)
+	local ax = AXIS[layout]
+	local LEN, THICK = ax.vertical and 220 or 240, ax.vertical and 14 or 12
+	local v = { frame = Holder(root, LEN, THICK, ax), jump = JumpAnchor(ax) }
+	Track(v.frame)
+	local zoneA = Zone(v.frame)
+	SizeAlong(zoneA, ax, 10, THICK)
+	PinEnd(zoneA, v.frame, ax.edge, 0, ax)
+	local zoneB
+	if bothEnds then
+		zoneB = Zone(v.frame)
+		SizeAlong(zoneB, ax, 10, THICK)
+		PinEnd(zoneB, v.frame, FAR[layout], 0, ax)
+	end
+	local marker = Rect(v.frame, "OVERLAY", 1, 1, 1, 1)
+	SizeAlong(marker, ax, 5, THICK + 16)
+	Place(marker, v.frame, ax, 0)
 	function v:Zone(frac)
-		zone:SetHeight(Logic.Clamp(2 * frac, 0.05, 0.9) * H)
-	end
-	function v:Update(f)
-		marker:SetPoint("CENTER", track, "BOTTOM", 0, Logic.Height(f) * H)
-	end
-	function v:SetActive(on)
-		zone:SetAlpha(on and ZONE_ACTIVE or ZONE_IDLE)
-		MarkerActive(marker, on)
-	end
-	return v
-end
-
--- 2. Side to side: horizontal slider, an end reached at each deadline, a zone at both ends.
-function build.side(root)
-	local W, H = 240, 12
-	local v = { frame = Holder(root, W + 4, 30), jump = { "BOTTOM", "TOP", 0, 10 } }
-	local track = Track(v.frame, W, H)
-	local zoneL, zoneR = Zone(v.frame, 10, H), Zone(v.frame, 10, H)
-	zoneL:SetPoint("LEFT", track, "LEFT")
-	zoneR:SetPoint("RIGHT", track, "RIGHT")
-	local marker = Marker(v.frame, 5, 26)
-	marker:SetPoint("CENTER", track, "LEFT", 0, 0)
-	function v:Zone(frac)
-		local w = Logic.Clamp(frac, 0.04, 0.45) * W
-		zoneL:SetWidth(w)
-		zoneR:SetWidth(w)
-	end
-	function v:Update(_, x)
-		marker:SetPoint("CENTER", track, "LEFT", x * W, 0)
-	end
-	function v:SetActive(on)
-		zoneL:SetAlpha(on and ZONE_ACTIVE or ZONE_IDLE)
-		zoneR:SetAlpha(on and ZONE_ACTIVE or ZONE_IDLE)
-		MarkerActive(marker, on)
-	end
-	return v
-end
-
--- 3. Closing ring: a white ring shrinks onto the green target ring once per tick and meets
--- it at the deadline. A faint ring shows where the jump window starts.
-function build.ring(root)
-	local TARGET, START = 72, 168
-	local v = { frame = Holder(root, START, START), jump = { "CENTER", "CENTER", 0, 0 } }
-	local target = Circle(v.frame, "ARTWORK", "ring", TARGET)
-	target:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 0.9)
-	local windowRing = Circle(v.frame, "BORDER", "ring", TARGET)
-	windowRing:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 0.25)
-	local approach = Circle(v.frame, "OVERLAY", "ring", START)
-	approach:SetVertexColor(1, 1, 1, 1)
-	function v:Zone(frac)
-		local s = TARGET + (START - TARGET) * Logic.Clamp(frac, 0.04, 0.9)
-		windowRing:SetSize(s, s)
-	end
-	function v:Update(f)
-		local s = TARGET + (START - TARGET) * (1 - f)
-		approach:SetSize(s, s)
-	end
-	function v:SetActive(on)
-		if on then
-			approach:SetVertexColor(0.45, 1, 0.45, 1)
+		if bothEnds then
+			local len = Logic.Clamp(frac, 0.04, 0.45) * LEN
+			SetLength(zoneA, ax, len)
+			SetLength(zoneB, ax, len)
 		else
-			approach:SetVertexColor(1, 1, 1, 1)
+			SetLength(zoneA, ax, Logic.Clamp(2 * frac, 0.05, 0.9) * LEN)
 		end
-		target:SetAlpha(on and 1 or 0.9)
+	end
+	function v:Update(f, x)
+		local p = bothEnds and x or Logic.Height(f)
+		Place(marker, v.frame, ax, p * LEN)
+	end
+	function v:SetActive(on)
+		zoneA:SetAlpha(on and ZONE_ACTIVE or ZONE_IDLE)
+		if zoneB then
+			zoneB:SetAlpha(on and ZONE_ACTIVE or ZONE_IDLE)
+		end
+		MarkerActive(marker, on)
 	end
 	return v
 end
 
--- 4. Fill and reset: a lava bar fills once per tick and empties at the deadline, with a
--- countdown to the end. The green zone is the last part of the bar.
-function build.fill(root)
-	local W, H = 240, 16
-	local v = { frame = Holder(root, W + 4, 30), jump = { "BOTTOM", "TOP", 0, 10 } }
-	local track = Track(v.frame, W, H)
-	local zone = Zone(v.frame, 10, H)
-	zone:SetPoint("RIGHT", track, "RIGHT")
-	local fill = Rect(v.frame, "ARTWORK", 1, H, LAVA[1], LAVA[2], LAVA[3], 0.95)
-	fill:SetPoint("LEFT", track, "LEFT")
+-- Fill and reset: a lava bar fills from the far end toward the jump end once per tick and
+-- empties at the deadline, with a countdown. The green zone is the last part of the bar.
+function build.fill(root, layout)
+	local ax = AXIS[layout]
+	local LEN, THICK = ax.vertical and 220 or 240, 16
+	local v = { frame = Holder(root, LEN, THICK, ax), jump = JumpAnchor(ax) }
+	Track(v.frame)
+	local zone = Zone(v.frame)
+	SizeAlong(zone, ax, 10, THICK)
+	PinEnd(zone, v.frame, ax.edge, 0, ax)
+	local fill = Rect(v.frame, "ARTWORK", LAVA[1], LAVA[2], LAVA[3], 0.95)
+	SizeAlong(fill, ax, 1, THICK)
+	PinEnd(fill, v.frame, FAR[layout], 0, ax)
 	local count = v.frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-	count:SetPoint("LEFT", track, "RIGHT", 8, 0)
+	if ax.vertical then
+		count:SetPoint("RIGHT", v.frame, "LEFT", -8, 0)
+	else
+		count:SetPoint("CENTER", v.frame, "CENTER", 0, 0)
+	end
 	local shownTenth
 	function v:Zone(frac)
-		zone:SetWidth(Logic.Clamp(frac, 0.04, 0.6) * W)
+		SetLength(zone, ax, Logic.Clamp(frac, 0.04, 0.6) * LEN)
 	end
 	function v:Update(f, _, _, P)
-		fill:SetWidth(math.max(1, f * W))
+		SetLength(fill, ax, math.max(1, f * LEN))
 		local tenth = floor((1 - f) * P * 10 + 0.5)
 		if tenth ~= shownTenth then
 			shownTenth = tenth
@@ -196,38 +226,21 @@ function build.fill(root)
 	return v
 end
 
--- 5. Pulse: a dot swells as the tick nears and turns green to jump. Smallest footprint.
-function build.pulse(root)
-	local MIN, MAX = 22, 80
-	local v = { frame = Holder(root, MAX, MAX), jump = { "BOTTOM", "TOP", 0, 2 } }
-	local dot = Circle(v.frame, "ARTWORK", "dot", MIN)
-	dot:SetVertexColor(LAVA[1], LAVA[2], LAVA[3], 0.9)
-	function v:Zone() end
-	function v:Update(f)
-		local s = MIN + (MAX - MIN) * f
-		dot:SetSize(s, s)
-	end
-	function v:SetActive(on)
-		if on then
-			dot:SetVertexColor(0.45, 1, 0.45, 1)
-		else
-			dot:SetVertexColor(LAVA[1], LAVA[2], LAVA[3], 0.9)
-		end
-	end
-	return v
-end
-
--- 6. Scrolling beats: upcoming ticks scroll left into a fixed jump line, a tick reaching
--- the line at its deadline. The green band right of the line is the jump window.
-function build.scroll(root)
-	local W, H, LINE_X, SPACING, DOT = 270, 30, 24, 96, 18
-	local v = { frame = Holder(root, W, H), jump = { "BOTTOM", "TOP", 0, 8 } }
-	local lane = Rect(v.frame, "BACKGROUND", W, 2, 0.5, 0.5, 0.5, 0.8)
-	lane:SetPoint("LEFT", v.frame, "LEFT")
-	local zone = Zone(v.frame, 10, H - 6)
-	zone:SetPoint("LEFT", v.frame, "LEFT", LINE_X, 0)
-	local line = Marker(v.frame, 4, H + 4)
-	line:SetPoint("CENTER", v.frame, "LEFT", LINE_X, 0)
+-- Scrolling beats: upcoming ticks scroll toward a fixed jump line near the jump end and
+-- reach it at their deadline. The green band before the line is the jump window.
+function build.scroll(root, layout)
+	local ax = AXIS[layout]
+	local LEN, THICK, LINE, SPACING, DOT = 270, 30, 24, 96, 18
+	local v = { frame = Holder(root, LEN, THICK, ax), jump = JumpAnchor(ax) }
+	local lane = Rect(v.frame, "BACKGROUND", 0.5, 0.5, 0.5, 0.8)
+	SizeAlong(lane, ax, LEN, 2)
+	lane:SetPoint("CENTER")
+	local zone = Zone(v.frame)
+	SizeAlong(zone, ax, 10, THICK - 6)
+	PinEnd(zone, v.frame, ax.edge, LINE, ax)
+	local line = Rect(v.frame, "OVERLAY", 1, 1, 1, 1)
+	SizeAlong(line, ax, 4, THICK + 4)
+	Place(line, v.frame, ax, LINE)
 	local beats = {}
 	for k = 1, 3 do
 		local b = Circle(v.frame, "OVERLAY", "dot", DOT)
@@ -235,15 +248,15 @@ function build.scroll(root)
 		beats[k] = b
 	end
 	function v:Zone(frac)
-		zone:SetWidth(Logic.Clamp(frac, 0.04, 0.9) * SPACING)
+		SetLength(zone, ax, Logic.Clamp(frac, 0.04, 0.9) * SPACING)
 	end
 	function v:Update(f)
 		local left = 1 - f
 		for k = 1, 3 do
-			local x = LINE_X + (left + k - 1) * SPACING
+			local p = LINE + (left + k - 1) * SPACING
 			local b = beats[k]
-			if x <= W - DOT / 2 then
-				b:SetPoint("CENTER", v.frame, "LEFT", x, 0)
+			if p <= LEN - DOT / 2 then
+				Place(b, v.frame, ax, p)
 				b:Show()
 			else
 				b:Hide()
@@ -257,19 +270,96 @@ function build.scroll(root)
 	return v
 end
 
-local views = {}
-
-function ns.ValidStyle(key)
-	return build[key] and key or "bounce"
-end
-
-function ns.GetStyleView(root, key)
-	key = ns.ValidStyle(key)
-	local v = views[key]
-	if not v then
-		v = build[key](root)
-		views[key] = v
+-- Closing ring: a white ring shrinks onto the green target ring once per tick and meets
+-- it at the deadline. A faint ring shows where the jump window starts.
+function build.ring(root)
+	local TARGET, START = 72, 168
+	local f = CreateFrame("Frame", nil, root)
+	f:SetSize(START, START)
+	f:SetPoint("CENTER")
+	f:Hide()
+	local v = { frame = f, jump = { "CENTER", "CENTER", 0, 0 } }
+	local target = Circle(f, "ARTWORK", "ring", TARGET)
+	target:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 0.9)
+	local windowRing = Circle(f, "BORDER", "ring", TARGET)
+	windowRing:SetVertexColor(GREEN[1], GREEN[2], GREEN[3], 0.25)
+	local approach = Circle(f, "OVERLAY", "ring", START)
+	function v:Zone(frac)
+		local s = TARGET + (START - TARGET) * Logic.Clamp(frac, 0.04, 0.9)
+		windowRing:SetSize(s, s)
+	end
+	function v:Update(fr)
+		local s = TARGET + (START - TARGET) * (1 - fr)
+		approach:SetSize(s, s)
+	end
+	function v:SetActive(on)
+		if on then
+			approach:SetVertexColor(0.45, 1, 0.45, 1)
+		else
+			approach:SetVertexColor(1, 1, 1, 1)
+		end
 	end
 	return v
 end
 
+-- Pulse: a dot swells as the tick nears and turns green to jump. Smallest footprint.
+function build.pulse(root)
+	local MIN, MAX = 22, 80
+	local f = CreateFrame("Frame", nil, root)
+	f:SetSize(MAX, MAX)
+	f:SetPoint("CENTER")
+	f:Hide()
+	local v = { frame = f, jump = { "BOTTOM", "TOP", 0, 2 } }
+	local dot = Circle(f, "ARTWORK", "dot", MIN)
+	dot:SetVertexColor(LAVA[1], LAVA[2], LAVA[3], 0.9)
+	function v:Zone() end
+	function v:Update(fr)
+		local s = MIN + (MAX - MIN) * fr
+		dot:SetSize(s, s)
+	end
+	function v:SetActive(on)
+		if on then
+			dot:SetVertexColor(0.45, 1, 0.45, 1)
+		else
+			dot:SetVertexColor(LAVA[1], LAVA[2], LAVA[3], 0.9)
+		end
+	end
+	return v
+end
+
+function ns.ValidStyle(key)
+	return build[key] and key or "scroll"
+end
+
+function ns.ValidLayout(key)
+	return AXIS[key] and key or "left"
+end
+
+function ns.UsesLayout(style)
+	return USES_LAYOUT[ns.ValidStyle(style)] or false
+end
+
+-- Cache key for a view: style, plus layout and both-ends where the style uses them.
+function ns.ViewKey(style, layout, bothEnds)
+	style = ns.ValidStyle(style)
+	if not USES_LAYOUT[style] then
+		return style
+	end
+	local key = style .. ":" .. ns.ValidLayout(layout)
+	if style == "slider" and bothEnds then
+		key = key .. ":both"
+	end
+	return key
+end
+
+local views = {}
+
+function ns.GetStyleView(root, style, layout, bothEnds)
+	local key = ns.ViewKey(style, layout, bothEnds)
+	local v = views[key]
+	if not v then
+		v = build[ns.ValidStyle(style)](root, ns.ValidLayout(layout), bothEnds and true or false)
+		views[key] = v
+	end
+	return v, key
+end

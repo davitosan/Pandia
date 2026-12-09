@@ -642,7 +642,7 @@ do
 	W.falling = true
 	local t0 = W.time
 	run("one tick of frames", W.Frames, 121, 1 / 60)
-	check("one marker move per frame", (W.counts.SetPoint or 0) <= 121 + 12, W.counts.SetPoint)
+	check("at most three region moves per frame", (W.counts.SetPoint or 0) <= 121 * 3 + 12, W.counts.SetPoint)
 	check("falling sampled per tick, not per frame", (W.counts.IsFalling or 0) <= 2, W.counts.IsFalling)
 	check("ping throttled", (W.counts.GetNetStats or 0) <= 1, W.counts.GetNetStats)
 	W.time = t0 + 2.02
@@ -687,9 +687,21 @@ do
 		check("button says test again", testBtn._text == PandiaLavaJumpLocale.TEST, testBtn._text)
 		-- Every display style draws a few seconds of test beats without errors, and stays
 		-- within a few region moves per frame.
-		for _, style in ipairs({ "bounce", "side", "ring", "fill", "pulse", "scroll", "bogus" }) do
-			PandiaLavaJumpDB.style = style
-			if PandiaLavaJumpDB.style ~= "bounce" then
+		local combos = {}
+		for _, style in ipairs({ "slider", "fill", "scroll" }) do
+			for _, layout in ipairs({ "left", "right", "bottom", "top" }) do
+				combos[#combos + 1] = { style, layout, false }
+			end
+		end
+		combos[#combos + 1] = { "slider", "bottom", true }
+		combos[#combos + 1] = { "slider", "right", true }
+		combos[#combos + 1] = { "ring" }
+		combos[#combos + 1] = { "pulse" }
+		combos[#combos + 1] = { "bogus", "bogus" }
+		for i, c in ipairs(combos) do
+			local style = c[1] .. ":" .. tostring(c[2]) .. (c[3] and ":both" or "")
+			PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = c[1], c[2], c[3]
+			if i > 1 then
 				run("stop before " .. style, testBtn._scripts.OnClick, testBtn)
 			end
 			run("test " .. style, testBtn._scripts.OnClick, testBtn)
@@ -699,7 +711,7 @@ do
 			local moves = (W.counts.SetPoint or 0)
 			check(style .. " moves per frame bounded", moves <= 120 * 3 + 30, moves)
 		end
-		PandiaLavaJumpDB.style = "bounce"
+		PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = "scroll", "left", false
 		run("stop last test", testBtn._scripts.OnClick, testBtn)
 		run("fade last test", W.Frames, 60, 1 / 60)
 		check("last test stopped", not shown())

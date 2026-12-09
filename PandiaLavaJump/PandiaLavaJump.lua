@@ -38,7 +38,9 @@ local function Defaults()
 		debug = false, -- print each graded tick to chat
 		sound = true,
 		jumpText = true,
-		style = "bounce", -- see Styles.lua
+		style = "scroll", -- see Styles.lua
+		layout = "left", -- jump end for slider / fill / scroll
+		bothEnds = false, -- slider only
 	}
 end
 
@@ -133,14 +135,14 @@ end
 -- Show the chosen style's holder and hang the shared pieces (JUMP text, marks, ping, test
 -- label, hit flash) around it.
 local function ApplyStyle()
-	local key = ns.ValidStyle(DB.style)
+	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds)
 	if view and viewKey == key then
 		return
 	end
 	if view then
 		view.frame:Hide()
 	end
-	view, viewKey = ns.GetStyleView(ui, key), key
+	view, viewKey = ns.GetStyleView(ui, DB.style, DB.layout, DB.bothEnds)
 	view.frame:Show()
 	view.zoneFrac = nil
 	local fw, fh = view.frame:GetWidth(), view.frame:GetHeight()
@@ -405,6 +407,14 @@ local widgets = {}
 local ROW_H = 34
 local labelW, controlX = 160, 188
 
+local function RefreshChoice(drop)
+	if drop.GenerateMenu then
+		drop:GenerateMenu()
+	elseif drop.isCycle then
+		drop:Refresh()
+	end
+end
+
 local function RefreshCanvas()
 	if not DB then
 		return
@@ -419,12 +429,16 @@ local function RefreshCanvas()
 	widgets.debug:SetChecked(DB.debug and true or false)
 	widgets.sound:SetChecked(DB.sound and true or false)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
-	local drop = widgets.style
-	if drop.GenerateMenu then
-		drop:GenerateMenu()
-	elseif drop.isCycle then
-		drop:Refresh()
-	end
+	RefreshChoice(widgets.style)
+	RefreshChoice(widgets.layout)
+	widgets.bothEnds:SetChecked(DB.bothEnds and true or false)
+	-- Layout applies to slider / fill / scroll, both ends to the slider only.
+	local usesLayout = ns.UsesLayout(DB.style)
+	widgets.layout:SetEnabled(usesLayout)
+	widgets.layout:SetAlpha(usesLayout and 1 or 0.4)
+	local slider = ns.ValidStyle(DB.style) == "slider"
+	widgets.bothEnds:SetEnabled(slider)
+	widgets.bothEnds:SetAlpha(slider and 1 or 0.4)
 	if DB.period then
 		widgets.tick:SetFormattedText("%.3f s", DB.period)
 	else
@@ -483,42 +497,36 @@ local function AddSliderRow(parent, y, labelText, lo, hi, step, fmt, onValue)
 	return slider, y - ROW_H
 end
 
-local function SetStyle(key)
-	DB.style = ns.ValidStyle(key)
-	ApplySettings()
-end
-
-local function AddStyleRow(parent, y)
-	AddRowLabel(parent, y, L.STYLE)
-	local order = ns.STYLE_ORDER
+-- Dropdown row (cycle button when the modern dropdown template is missing).
+local function AddChoiceRow(parent, y, labelText, order, labels, get, set)
+	AddRowLabel(parent, y, labelText)
 	if Kit.HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 		drop:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
-		drop:SetWidth(180)
+		drop:SetWidth(220)
 		drop:SetupMenu(function(_, root)
 			for _, key in ipairs(order) do
-				root:CreateRadio(ns.STYLE_LABEL[key](), function()
-					return ns.ValidStyle(DB.style) == key
+				root:CreateRadio(labels[key](), function()
+					return get() == key
 				end, function()
-					SetStyle(key)
+					set(key)
 				end)
 			end
 		end)
 		return drop, y - ROW_H
 	end
-	-- Fallback: cycle button if the modern dropdown template is missing.
 	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	btn:SetSize(180, 22)
+	btn:SetSize(220, 22)
 	btn:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
 	btn.isCycle = true
 	function btn:Refresh()
-		self:SetText(ns.STYLE_LABEL[ns.ValidStyle(DB.style)]())
+		self:SetText(labels[get()]())
 	end
 	btn:SetScript("OnClick", function(self)
-		local cur = ns.ValidStyle(DB.style)
+		local cur = get()
 		for i, key in ipairs(order) do
 			if key == cur then
-				SetStyle(order[i % #order + 1])
+				set(order[i % #order + 1])
 				break
 			end
 		end
@@ -558,7 +566,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.ENABLE, L.STYLE, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
+	local texts = { L.ENABLE, L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -588,7 +596,19 @@ local function BuildDisplayCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_DISPLAY)
 	widgets.enabled, y = AddCheckRow(frame, y, L.ENABLE, "enabled", ApplyEnabled)
-	widgets.style, y = AddStyleRow(frame, y)
+	widgets.style, y = AddChoiceRow(frame, y, L.STYLE, ns.STYLE_ORDER, ns.STYLE_LABEL, function()
+		return ns.ValidStyle(DB.style)
+	end, function(key)
+		DB.style = key
+		Changed()
+	end)
+	widgets.layout, y = AddChoiceRow(frame, y, L.LAYOUT, ns.LAYOUT_ORDER, ns.LAYOUT_LABEL, function()
+		return ns.ValidLayout(DB.layout)
+	end, function(key)
+		DB.layout = key
+		Changed()
+	end)
+	widgets.bothEnds, y = AddCheckRow(frame, y, L.BOTH_ENDS, "bothEnds")
 	widgets.scale, y = AddSliderRow(frame, y, L.SCALE, 50, 200, 5, "%d%%", function(v)
 		DB.scale = v / 100
 	end)
@@ -670,6 +690,13 @@ loader:SetScript("OnEvent", function(_, _, name)
 		return
 	end
 	PandiaLavaJumpDB = PandiaLavaJumpDB or {}
+	-- Test builds had Bounce and Side to side as styles; both are the Slider now.
+	local old = PandiaLavaJumpDB.style
+	if old == "bounce" then
+		PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = "slider", "bottom", false
+	elseif old == "side" then
+		PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = "slider", "right", true
+	end
 	Kit.CopyDefaults(PandiaLavaJumpDB, Defaults())
 	DB = PandiaLavaJumpDB
 	if type(DB.pos) ~= "table" then

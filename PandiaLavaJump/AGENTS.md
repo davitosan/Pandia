@@ -4,13 +4,13 @@ Read [../AGENTS.md](../AGENTS.md) first (workspace rules). This file is Lava Jum
 
 ## Purpose
 
-A metronome for ground damage (lava, slime, fire): one beat per server damage tick, drawn in a user-chosen style (default Bounce: a vertical bar whose marker lands on the bottom at each deadline, green jump zone at the bottom). Being airborne when the tick lands avoids the damage.
+A metronome for ground damage (lava, slime, fire): one beat per server damage tick, drawn in a user-chosen style (default Scrolling beats: upcoming ticks scroll into a fixed jump line). Being airborne when the tick lands avoids the damage.
 
 ## Key files
 
 - `PandiaLavaJump.toc` — Forever load gate, `PandiaLavaJumpDB`
 - `LavaLogic.lua` — pure timing (`PandiaLavaJumpLogic`): hit sync, learned tick length, marker height, jump window, dodge/hit grading, session end. Covered by `../tests/lava_logic_test.lua`
-- `Styles.lua` — the six display styles (`ns.GetStyleView`): bounce, side, ring, fill, pulse, scroll. Each view gets `Update(f, x, inWindow, P)` per frame, `SetActive` on window changes, `Zone(frac)` on settings changes. `ring.tga` / `dot.tga` are generated white textures tinted with `SetVertexColor`.
+- `Styles.lua` — display styles (`ns.GetStyleView`): scroll, slider, fill, ring, pulse. Slider, fill and scroll take a layout (`DB.layout`: the jump end, left/right/bottom/top); slider can jump at both ends (`DB.bothEnds`, the old side-to-side). Views are cached per `ns.ViewKey(style, layout, bothEnds)`. Old test-build styles `bounce` / `side` are migrated to slider on load. Each view gets `Update(f, x, inWindow, P)` per frame, `SetActive` on window changes, `Zone(frac)` on settings changes. `ring.tga` / `dot.tga` are generated white textures tinted with `SetVertexColor`.
 - `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, root frame (JUMP text, marks, ping, hit flash hang off the style's holder), test mode, options pages (parent blurb, Display, Timing, Alerts, then the launcher's Minimap)
 - `Locales.lua` → `PandiaLavaJumpLocale`
 
