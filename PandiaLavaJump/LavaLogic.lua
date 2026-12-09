@@ -351,6 +351,40 @@ end
 
 -- The session is over: feet on the ground and no hits for a couple of ticks, or no hit and
 -- no dodge for a long time.
+-- Burns left by mob fire spells. A Fireball's impact is told apart by its combat text, but its
+-- burn ticks are plain "DAMAGE" like lava (checked in game 2026-12-09). They tick every ~2.02s
+-- counted from the impact, so each spell hit starts a track and fire hits on its beat are
+-- dropped. A track ends once a tick is missed or after BURN_MAX. Lava on its own beat still
+-- counts; only a lava tick that lands on a burn's beat is lost.
+M.BURN_PERIOD = 2.02
+M.BURN_TOL = 0.2
+M.BURN_MAX = 16
+M.BURN_SLOTS = 4
+
+function M.AddBurn(list, t)
+	list[#list + 1] = { start = t, last = t }
+	if #list > M.BURN_SLOTS then
+		table.remove(list, 1)
+	end
+end
+
+-- True when a fire hit at t is the next tick of a tracked burn (that track moves on to t).
+function M.IsBurnTick(list, t)
+	for i = #list, 1, -1 do
+		local b = list[i]
+		if t - b.last > M.BURN_PERIOD + M.BURN_TOL or t - b.start > M.BURN_MAX then
+			table.remove(list, i)
+		end
+	end
+	for _, b in ipairs(list) do
+		if math.abs(t - b.last - M.BURN_PERIOD) <= M.BURN_TOL then
+			b.last = t
+			return true
+		end
+	end
+	return false
+end
+
 function M.ShouldEnd(s, now)
 	if not s.anchor then
 		return true

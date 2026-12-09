@@ -299,6 +299,29 @@ do
 	check("swimming starts at once in combat", M.Hit(M.New(2), 50, true, 6), "start")
 end
 
+-- Burns: a Fireball at 363.29 ticked at 365.33 and 367.35 in game.
+do
+	local b = {}
+	M.AddBurn(b, 363.29)
+	check("first burn tick dropped", M.IsBurnTick(b, 365.33), true)
+	check("lava off the beat counts", M.IsBurnTick(b, 366.30), false)
+	check("second burn tick dropped", M.IsBurnTick(b, 367.35), true)
+	check("a missed tick ends the track", M.IsBurnTick(b, 371.41), false)
+	check("track removed", #b, 0)
+	for i = 1, 6 do
+		M.AddBurn(b, i)
+	end
+	check("tracks capped", #b, M.BURN_SLOTS)
+	local c = {}
+	M.AddBurn(c, 0)
+	local t = 0
+	for _ = 1, 7 do
+		t = t + 2.02
+		M.IsBurnTick(c, t)
+	end
+	check("tracks end after BURN_MAX", M.IsBurnTick(c, t + 2.02), false)
+end
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)

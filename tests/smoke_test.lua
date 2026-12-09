@@ -675,16 +675,21 @@ do
 	run("fade", W.Frames, 60, 1 / 60)
 	W.Fire("PLAYER_ENTERING_WORLD")
 	run("fade", W.Frames, 60, 1 / 60)
-	-- A mob's Fireball and its burn tick on a beat like lava, but are spell damage.
+	-- A mob's Fireball is spell damage; its burn then ticks as plain DAMAGE on the impact's beat.
 	W.swimming = true
 	run("fireball", fireSpell)
-	W.time = W.time + 2.0
-	run("fireball burn", fireSpell, "SPELL_PERIODIC_DAMAGE")
-	W.time = W.time + 2.0
-	run("fireball burn 2", fireSpell, "SPELL_PERIODIC_DAMAGE")
+	W.time = W.time + 2.04
+	run("fireball burn", lava)
+	W.time = W.time + 2.02
+	run("fireball burn 2", lava)
 	W.Frames(5, 1 / 60)
-	check("mob fire spells never start it, even swimming", not shown())
+	check("mob fire spells and their burns never start it, even swimming", not shown())
+	W.time = W.time + 1.0
+	run("lava off the burn's beat", lava)
+	check("lava on its own beat still counts during a burn", shown())
 	W.swimming = false
+	W.Fire("PLAYER_ENTERING_WORLD")
+	run("fade", W.Frames, 60, 1 / 60)
 	-- A loading screen ends the session.
 	W.Fire("PLAYER_ENTERING_WORLD")
 	run("fade", W.Frames, 60, 1 / 60)

@@ -568,12 +568,13 @@ end
 -- Events ------------------------------------------------------------------------
 
 -- Lava and slime are environmental damage: the game's combat text calls it "DAMAGE", while a
--- mob's fire spell or its burn is "SPELL_DAMAGE" / "SPELL_PERIODIC_DAMAGE" (checked in game
--- 2026-12-08: lava tick and Fireball, both WOUND school 4). Combat text arrives in the same
--- frame as the hit, before or after it, so a hit is decided a moment later. Without
--- combat text (turned off), every hit counts as before.
+-- mob's fire spell is "SPELL_DAMAGE" (checked in game 2026-12-08: lava tick and Fireball, both
+-- WOUND school 4). The spell's burn ticks are plain "DAMAGE" too, so they are dropped by their
+-- beat (Logic.IsBurnTick). Combat text arrives in the same frame as the hit, before or after
+-- it, so a hit is decided a moment later. Without combat text (turned off), every hit counts.
 local PAIR_WINDOW = 0.1
 local lastSpellText = -math.huge
+local burns = {} -- Logic.AddBurn tracks for the burns those spells leave
 
 -- Print timing to chat also names each combat text kind and whether a hit counted.
 local function DebugLine(text)
@@ -607,11 +608,14 @@ local function OnCombat(unit, action, _, _, school)
 	end
 	local t = GetTime()
 	C_Timer.After(PAIR_WINDOW, function()
-		if math.abs(lastSpellText - t) > PAIR_WINDOW then
+		if math.abs(lastSpellText - t) <= PAIR_WINDOW then
+			Logic.AddBurn(burns, t)
+			DebugLine("fire hit ignored (spell)")
+		elseif Logic.IsBurnTick(burns, t) then
+			DebugLine("fire hit ignored (burn)")
+		else
 			DebugLine("fire hit counted")
 			Kit.SafeCall(GroundHit, t)
-		else
-			DebugLine("fire hit ignored (spell)")
 		end
 	end)
 end
