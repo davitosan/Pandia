@@ -567,6 +567,34 @@ end
 
 -- Events ------------------------------------------------------------------------
 
+-- Timing printout extra: the player's debuffs at each ground hit, to learn whether a mob's
+-- fire on the ground (Flamestrike) can be told apart from lava by its debuff.
+local function Show(v)
+	if Kit.IsSecret(v) then
+		return "secret"
+	end
+	return tostring(v)
+end
+
+local function PrintDebuffs()
+	if not (C_UnitAuras and C_UnitAuras.GetAuraDataByIndex) then
+		return
+	end
+	local parts = {}
+	for i = 1, 40 do
+		local ok, a = pcall(C_UnitAuras.GetAuraDataByIndex, "player", i, "HARMFUL")
+		if not ok then
+			parts[#parts + 1] = "error"
+			break
+		end
+		if not a then
+			break
+		end
+		parts[#parts + 1] = Show(a.name) .. " " .. Show(a.spellId) .. " " .. Show(a.sourceUnit)
+	end
+	print("|cffff8020Lava Jump|r debuffs: " .. (#parts > 0 and table.concat(parts, ", ") or "none"))
+end
+
 local function OnCombat(unit, action, _, _, school)
 	if unit ~= "player" then
 		return
@@ -576,6 +604,9 @@ local function OnCombat(unit, action, _, _, school)
 	end
 	if not TICK_ACTION[action] or not GROUND_SCHOOL[school] then
 		return
+	end
+	if DB.debug then
+		PrintDebuffs()
 	end
 	-- Real ground damage during a test: hand over to a real session synced to this tick.
 	local trusted = IsSwimming() and true or false
