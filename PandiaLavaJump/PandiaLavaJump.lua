@@ -46,6 +46,8 @@ end
 
 local S = Logic.New()
 local testing = false
+local testEnd = 0
+local TEST_MAX_SECONDS = 60 -- backup: a forgotten test turns itself off
 local testButton -- options button; its label follows the test state
 local fading = nil -- seconds of fade left
 local pingMs, nextPing = 0, 0
@@ -246,7 +248,11 @@ local function OnUpdate(_, elapsed)
 		end
 		RefreshMarks()
 	end
-	if not testing and Logic.ShouldEnd(S, now) then
+	if testing then
+		if now >= testEnd then
+			EndSession()
+		end
+	elseif Logic.ShouldEnd(S, now) then
 		EndSession()
 	end
 end
@@ -342,6 +348,7 @@ local function ToggleTest()
 	end
 	EndSession()
 	testing = true
+	testEnd = GetTime() + TEST_MAX_SECONDS
 	if testButton then
 		testButton:SetText(L.STOP_TEST)
 	end

@@ -233,6 +233,21 @@ function build.fill(root, layout)
 	return v
 end
 
+-- Beats in the player's class color (falls back to lava orange).
+local function ClassRGB()
+	local ok, r, g, b = pcall(function()
+		local _, class = UnitClass("player")
+		local c = class and C_ClassColor and C_ClassColor.GetClassColor(class)
+		if c then
+			return c:GetRGB()
+		end
+	end)
+	if ok and type(r) == "number" then
+		return r, g, b
+	end
+	return LAVA[1], LAVA[2], LAVA[3]
+end
+
 -- Scrolling beats: upcoming ticks scroll toward a fixed jump line near the jump end and
 -- reach it at their deadline. The green band before the line is the jump window.
 function build.scroll(root, layout)
@@ -249,9 +264,10 @@ function build.scroll(root, layout)
 	SizeAlong(line, ax, 4, THICK + 4)
 	Place(line, v.frame, ax, LINE)
 	local beats = {}
+	local cr, cg, cb = ClassRGB()
 	for k = 1, 3 do
 		local b = Circle(v.frame, "OVERLAY", "dot", DOT)
-		b:SetVertexColor(LAVA[1], LAVA[2], LAVA[3], 1)
+		b:SetVertexColor(cr, cg, cb, 1)
 		beats[k] = b
 	end
 	function v:Zone(frac)
