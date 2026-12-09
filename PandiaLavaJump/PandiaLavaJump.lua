@@ -577,14 +577,6 @@ local function OnCombat(unit, action, _, _, school)
 	if not TICK_ACTION[action] or not GROUND_SCHOOL[school] then
 		return
 	end
-	-- Lava and slime do not put you in combat; a mob's fire on a beat (Flamestrike) does.
-	-- So only out-of-combat hits may start a session; a running one keeps going in a fight.
-	if not Logic.Active(S) or testing then
-		local inCombat = UnitAffectingCombat("player")
-		if Kit.IsSecret(inCombat) or inCombat then
-			return
-		end
-	end
 	-- Real ground damage during a test: hand over to a real session synced to this tick.
 	local trusted = IsSwimming() and true or false
 	if testing then

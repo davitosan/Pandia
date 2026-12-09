@@ -663,21 +663,6 @@ do
 	W.time = W.time + 2.02 - 0.5
 	run("second ground hit on the beat", lava, 8)
 	check("two slime ticks show it", shown())
-	W.Fire("PLAYER_ENTERING_WORLD")
-	run("fade", W.Frames, 60, 1 / 60)
-	-- A mob's Flamestrike ticks fire on a beat too, but puts you in combat; lava does not.
-	W.unitInCombat = true
-	run("flamestrike tick", lava)
-	W.time = W.time + 2.02
-	run("flamestrike tick 2", lava)
-	W.Frames(10, 1 / 60)
-	check("fire ticks in combat do not start it", not shown())
-	W.unitInCombat = false
-	run("ground tick", lava)
-	W.time = W.time + 2.02
-	run("ground tick 2", lava)
-	W.Frames(10, 1 / 60)
-	check("out-of-combat ticks start it", shown())
 	-- A loading screen ends the session.
 	W.Fire("PLAYER_ENTERING_WORLD")
 	run("fade", W.Frames, 60, 1 / 60)

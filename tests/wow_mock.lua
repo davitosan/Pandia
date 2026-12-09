@@ -366,9 +366,6 @@ function GetNetStats()
 	count("GetNetStats")
 	return 0, 0, W.pingHome or 40, W.pingWorld or 61
 end
-function UnitAffectingCombat(unit)
-	return W.inCombat or W.unitInCombat or false
-end
 function InCombatLockdown()
 	return W.inCombat or false
 end
