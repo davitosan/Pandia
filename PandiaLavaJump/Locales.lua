@@ -36,8 +36,6 @@ L.TIMING_NOTE = "Every hit resyncs the beat, and the real tick length is learned
 L.SOUND_NONE = "None"
 L.WINDOW_SOUND = "Jump zone sound"
 L.WINDOW_CHANNEL = "Jump zone channel"
-L.DODGE_SOUND = "Dodge sound"
-L.DODGE_CHANNEL = "Dodge channel"
 L.SOUND_PREVIEW = "Preview"
 L.SOUND_QUEST = "Quest ping"
 L.SOUND_QUEST_COMPLETE = "Quest complete"
@@ -94,7 +92,6 @@ L.YES, L.NO = "yes", "no"
 
 if locale == "deDE" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Keiner", "Sprungzonen-Ton", "Sprungzonen-Kanal"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "Ausweich-Ton", "Ausweich-Kanal"
 	L.SOUND_PREVIEW = "Vorschau"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Quest-Ping", "Quest abgeschlossen", "Questlog öffnen"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Karten-Ping", "Schlachtzugswarnung", "Bereitschaftscheck"
@@ -122,7 +119,6 @@ if locale == "deDE" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "SPRING-Text anzeigen", "SPRING", "Test"
 elseif locale == "esES" or locale == "esMX" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Ninguno", "Sonido de la zona", "Canal de la zona"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "Sonido al esquivar", "Canal al esquivar"
 	L.SOUND_PREVIEW = "Vista previa"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Aviso de misión", "Misión completada", "Abrir registro"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Aviso del mapa", "Aviso de banda", "Comprobación de lista"
@@ -150,7 +146,6 @@ elseif locale == "esES" or locale == "esMX" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostrar texto SALTA", "SALTA", "Prueba"
 elseif locale == "frFR" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Aucun", "Son de la zone", "Canal de la zone"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "Son d'esquive", "Canal d'esquive"
 	L.SOUND_PREVIEW = "Aperçu"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Ping de quête", "Quête terminée", "Ouvrir le journal"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Ping de carte", "Alerte de raid", "Appel"
@@ -178,7 +173,6 @@ elseif locale == "frFR" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Afficher le texte SAUTEZ", "SAUTEZ", "Test"
 elseif locale == "itIT" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Nessuno", "Suono della zona", "Canale della zona"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "Suono schivata", "Canale schivata"
 	L.SOUND_PREVIEW = "Anteprima"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Ping missione", "Missione completata", "Apri registro"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Ping mappa", "Avviso incursione", "Controllo pronto"
@@ -206,7 +200,6 @@ elseif locale == "itIT" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostra testo SALTA", "SALTA", "Prova"
 elseif locale == "ptBR" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Nenhum", "Som da zona", "Canal da zona"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "Som de esquiva", "Canal de esquiva"
 	L.SOUND_PREVIEW = "Prévia"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Aviso de missão", "Missão concluída", "Abrir registro"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Aviso do mapa", "Alerta de raide", "Confirmação de pronto"
@@ -234,7 +227,6 @@ elseif locale == "ptBR" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Mostrar texto PULE", "PULE", "Teste"
 elseif locale == "ruRU" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "Нет", "Звук зоны прыжка", "Канал зоны прыжка"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "Звук уклонения", "Канал уклонения"
 	L.SOUND_PREVIEW = "Прослушать"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "Звук задания", "Задание выполнено", "Открыть журнал"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "Звук карты", "Рейдовое предупреждение", "Проверка готовности"
@@ -262,7 +254,6 @@ elseif locale == "ruRU" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Показывать ПРЫГАЙ", "ПРЫГАЙ", "Тест"
 elseif locale == "koKR" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "없음", "점프 구간 소리", "점프 구간 채널"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "회피 소리", "회피 채널"
 	L.SOUND_PREVIEW = "미리듣기"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "퀘스트 알림", "퀘스트 완료", "퀘스트 목록 열기"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "지도 알림", "공격대 경보", "전투 준비"
@@ -290,7 +281,6 @@ elseif locale == "koKR" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "점프 문구 표시", "점프", "테스트"
 elseif locale == "zhCN" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "无", "跳跃区音效", "跳跃区声道"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "躲避音效", "躲避声道"
 	L.SOUND_PREVIEW = "试听"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "任务提示", "任务完成", "打开任务日志"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "地图提示", "团队警报", "就位确认"
@@ -318,7 +308,6 @@ elseif locale == "zhCN" then
 	L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "显示“跳”文字", "跳", "测试"
 elseif locale == "zhTW" then
 	L.SOUND_NONE, L.WINDOW_SOUND, L.WINDOW_CHANNEL = "無", "跳躍區音效", "跳躍區聲道"
-	L.DODGE_SOUND, L.DODGE_CHANNEL = "躲避音效", "躲避聲道"
 	L.SOUND_PREVIEW = "試聽"
 	L.SOUND_QUEST, L.SOUND_QUEST_COMPLETE, L.SOUND_QUEST_OPEN = "任務提示", "任務完成", "開啟任務日誌"
 	L.SOUND_MAP, L.SOUND_RAID, L.SOUND_READY = "地圖提示", "團隊警告", "就位確認"

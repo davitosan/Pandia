@@ -101,7 +101,7 @@ local function ValidKey(key, labels, fallback)
 	return labels[key] and key or fallback
 end
 
--- prefix "window" (the jump zone opens) or "dodge": DB.<prefix>Sound / DB.<prefix>Channel
+-- prefix "window" (the jump zone opening): DB.<prefix>Sound / DB.<prefix>Channel
 local function PlayAlert(prefix)
 	local key = ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none")
 	if key ~= "none" then
@@ -122,8 +122,6 @@ local function Defaults()
 		debug = false, -- print each graded tick to chat
 		windowSound = "raid", -- see SOUND_ID, or "none"
 		windowChannel = "SFX",
-		dodgeSound = "none", -- plays when a tick is dodged
-		dodgeChannel = "SFX",
 		jumpText = true,
 		style = "scroll", -- see Styles.lua
 		layout = "left", -- jump end for slider / fill / scroll
@@ -333,8 +331,6 @@ local function OnUpdate(_, elapsed)
 		end
 		if result == "hit" then
 			FlashHit()
-		elseif result == "dodged" then
-			PlayAlert("dodge")
 		end
 		RefreshMarks()
 	end
@@ -517,16 +513,14 @@ local function RefreshCanvas()
 	widgets.window:SetValue(tonumber(DB.window) or 300)
 	widgets.debug:SetChecked(DB.debug and true or false)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
-	for _, prefix in ipairs({ "window", "dodge" }) do
-		local alert = widgets[prefix .. "Alert"]
-		RefreshChoice(alert.sound)
-		RefreshChoice(alert.channel)
-		-- Channel and Preview only matter with a sound picked.
-		local has = ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none") ~= "none"
-		for _, w in ipairs({ alert.preview, alert.channel }) do
-			w:SetEnabled(has)
-			w:SetAlpha(has and 1 or 0.4)
-		end
+	local alert = widgets.windowAlert
+	RefreshChoice(alert.sound)
+	RefreshChoice(alert.channel)
+	-- Channel and Preview only matter with a sound picked.
+	local has = ValidKey(DB.windowSound, SOUND_LABEL, "none") ~= "none"
+	for _, w in ipairs({ alert.preview, alert.channel }) do
+		w:SetEnabled(has)
+		w:SetAlpha(has and 1 or 0.4)
 	end
 	RefreshChoice(widgets.style)
 	RefreshChoice(widgets.layout)
@@ -739,7 +733,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.WINDOW_SOUND, L.WINDOW_CHANNEL, L.DODGE_SOUND, L.DODGE_CHANNEL, L.JUMP_TEXT }
+	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.WINDOW_SOUND, L.WINDOW_CHANNEL, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -865,9 +859,7 @@ local function BuildAlertsCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
 	widgets.jumpText, y = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
 	y = y - 12 -- gap before the sound rows
-	widgets.windowAlert, y = AddSoundRows(frame, y, "window", L.WINDOW_SOUND, L.WINDOW_CHANNEL)
-	y = y - 12
-	widgets.dodgeAlert = AddSoundRows(frame, y, "dodge", L.DODGE_SOUND, L.DODGE_CHANNEL)
+	widgets.windowAlert = AddSoundRows(frame, y, "window", L.WINDOW_SOUND, L.WINDOW_CHANNEL)
 	return frame
 end
 
@@ -917,7 +909,7 @@ loader:SetScript("OnEvent", function(_, _, name)
 		db.windowChannel = db.soundChannel
 	end
 	db.sound, db.soundKind, db.soundKey, db.soundChannel, db.soundWhen = nil, nil, nil, nil, nil
-	db.jumpSound, db.jumpChannel = nil, nil
+	db.jumpSound, db.jumpChannel, db.dodgeSound, db.dodgeChannel = nil, nil, nil, nil
 	Kit.CopyDefaults(PandiaLavaJumpDB, Defaults())
 	DB = PandiaLavaJumpDB
 	if type(DB.pos) ~= "table" then
