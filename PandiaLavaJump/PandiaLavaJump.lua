@@ -279,6 +279,8 @@ local EndSession
 -- Jump presses (JumpOrAscendStart post-hook) with their landing time, for calibration, the
 -- early / late word and the timing printout. Landing is polled only for ~1s after a press.
 local JUMP_AIRTIME = 0.6 -- fallback when no landing was seen
+local AUTO_MAX = 200 -- ms, cap on the learned shift
+local AUTO_STEP = 30 -- ms, most the learned shift moves per graded tick
 local lastJump
 local jumps = {} -- newest last, at most 3: { press, land }
 if type(JumpOrAscendStart) == "function" then
@@ -364,7 +366,10 @@ local function LearnTick(result)
 	if not testing then
 		Logic.AddSample(DB.calib, a, b, ok)
 		t = Logic.Calibrate(DB.calib)
-		DB.auto = -math.floor(t * 1000 + 0.5)
+		-- Move toward the estimate in small steps so the zone never jumps mid-session.
+		local target = Logic.Clamp(-math.floor(t * 1000 + 0.5), -AUTO_MAX, AUTO_MAX)
+		local cur = tonumber(DB.auto) or 0
+		DB.auto = cur + Logic.Clamp(target - cur, -AUTO_STEP, AUTO_STEP)
 	end
 	if not ok then
 		local v = Logic.Verdict(a, b, t)
@@ -521,11 +526,12 @@ function EndSession()
 		DB.period = S.period
 	end
 	Logic.Stop(S)
-	testing = false
-	if hintOn then
+	-- Only a real session uses up the first-run hint.
+	if hintOn and not testing then
 		DB.hintSeen = true
-		hintOn = false
 	end
+	hintOn = false
+	testing = false
 	for i = #jumps, 1, -1 do
 		jumps[i] = nil
 	end
