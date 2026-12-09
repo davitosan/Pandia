@@ -615,6 +615,14 @@ do
 	end
 	local function lava(school, action)
 		W.Fire("UNIT_COMBAT", "player", action or "WOUND", "", W.SECRET, school or 4)
+		W.Fire("COMBAT_TEXT_UPDATE", "DAMAGE")
+		W.FlushTimers()
+	end
+	-- A mob's fire spell: same UNIT_COMBAT, but combat text says SPELL_DAMAGE.
+	local function fireSpell(kind)
+		W.Fire("COMBAT_TEXT_UPDATE", kind or "SPELL_DAMAGE")
+		W.Fire("UNIT_COMBAT", "player", "WOUND", "", W.SECRET, 4)
+		W.FlushTimers()
 	end
 	check("lava metronome not built before a hit", metronome == nil)
 	W.swimming = true
@@ -665,6 +673,18 @@ do
 	check("two slime ticks show it", shown())
 	W.Fire("PLAYER_ENTERING_WORLD")
 	run("fade", W.Frames, 60, 1 / 60)
+	W.Fire("PLAYER_ENTERING_WORLD")
+	run("fade", W.Frames, 60, 1 / 60)
+	-- A mob's Fireball and its burn tick on a beat like lava, but are spell damage.
+	W.swimming = true
+	run("fireball", fireSpell)
+	W.time = W.time + 2.0
+	run("fireball burn", fireSpell, "SPELL_PERIODIC_DAMAGE")
+	W.time = W.time + 2.0
+	run("fireball burn 2", fireSpell, "SPELL_PERIODIC_DAMAGE")
+	W.Frames(5, 1 / 60)
+	check("mob fire spells never start it, even swimming", not shown())
+	W.swimming = false
 	-- A loading screen ends the session.
 	W.Fire("PLAYER_ENTERING_WORLD")
 	run("fade", W.Frames, 60, 1 / 60)

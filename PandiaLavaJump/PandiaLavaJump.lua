@@ -567,6 +567,22 @@ end
 
 -- Events ------------------------------------------------------------------------
 
+-- Lava and slime are environmental damage: the game's combat text calls it "DAMAGE", while a
+-- mob's fire spell or its burn is "SPELL_DAMAGE" / "SPELL_PERIODIC_DAMAGE" (checked in game
+-- 2026-12-08: lava tick and Fireball, both WOUND school 4). Combat text arrives in the same
+-- frame as the hit, before or after it, so a hit is decided a moment later. Without
+-- combat text (turned off), every hit counts as before.
+local PAIR_WINDOW = 0.1
+local lastSpellText = -math.huge
+
+local function OnCombatText(kind)
+	if type(kind) == "string" and not Kit.IsSecret(kind) and (kind:find("SPELL", 1, true) or kind:find("PERIODIC", 1, true)) then
+		lastSpellText = GetTime()
+	end
+end
+
+local GroundHit
+
 local function OnCombat(unit, action, _, _, school)
 	if unit ~= "player" then
 		return
@@ -577,6 +593,15 @@ local function OnCombat(unit, action, _, _, school)
 	if not TICK_ACTION[action] or not GROUND_SCHOOL[school] then
 		return
 	end
+	local t = GetTime()
+	C_Timer.After(PAIR_WINDOW, function()
+		if math.abs(lastSpellText - t) > PAIR_WINDOW then
+			Kit.SafeCall(GroundHit, t)
+		end
+	end)
+end
+
+function GroundHit(t)
 	local trusted = IsSwimming() and true or false
 	-- Real ground damage during a test: hand over to a real session synced to this tick.
 	if testing then
@@ -587,7 +612,7 @@ local function OnCombat(unit, action, _, _, school)
 	if not Logic.Active(S) then
 		S.period = Logic.New(DB.period).period
 	end
-	local r = Logic.Hit(S, GetTime(), trusted)
+	local r = Logic.Hit(S, t, trusted)
 	if r == "start" then
 		ShowSession()
 		FlashHit()
@@ -596,51 +621,12 @@ local function OnCombat(unit, action, _, _, school)
 	end
 end
 
--- Diagnostics (Print timing to chat): every argument of the player's damage events, combat
--- text and hostile casts, to find a field that tells lava from a mob's fire. Temporary.
-local function Arg(v)
-	if Kit.IsSecret(v) then
-		return "<secret>"
-	end
-	return tostring(v)
-end
-
-local function PrintArgs(tag, ...)
-	local n = select("#", ...)
-	local parts = {}
-	for i = 1, n do
-		parts[i] = Arg((select(i, ...)))
-	end
-	local combat = UnitAffectingCombat("player")
-	print(string.format("|cffff8020Lava Jump|r %.2f %s [%s] combat=%s", GetTime() % 1000, tag, table.concat(parts, " | "), Arg(combat)))
-end
-
 local events = CreateFrame("Frame")
 events:SetScript("OnEvent", function(_, event, ...)
-	if DB and DB.debug then
-		if event == "UNIT_COMBAT" then
-			local unit = ...
-			if unit == "player" then
-				PrintArgs("UNIT_COMBAT", ...)
-			end
-		elseif event == "COMBAT_TEXT_UPDATE" then
-			local extra = {}
-			if GetCurrentCombatTextEventInfo then
-				extra = { pcall(GetCurrentCombatTextEventInfo) }
-			end
-			PrintArgs("CTEXT " .. Arg((...)), unpack(extra))
-		elseif event == "UNIT_SPELLCAST_SUCCEEDED" or event == "UNIT_SPELLCAST_START" or event == "UNIT_SPELLCAST_CHANNEL_START" then
-			local unit = ...
-			if unit and unit ~= "player" and not unit:find("^party") then
-				local ok, hostile = pcall(UnitCanAttack, "player", unit)
-				if ok and hostile and not Kit.IsSecret(hostile) then
-					PrintArgs(event:gsub("UNIT_SPELLCAST_", "CAST_"), ...)
-				end
-			end
-		end
-	end
 	if event == "UNIT_COMBAT" then
 		Kit.SafeCall(OnCombat, ...)
+	elseif event == "COMBAT_TEXT_UPDATE" then
+		OnCombatText(...)
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_DEAD" then
 		if Logic.Active(S) then
 			EndSession()
@@ -653,9 +639,6 @@ local function RegisterEvents()
 	events:RegisterEvent("PLAYER_ENTERING_WORLD")
 	events:RegisterEvent("PLAYER_DEAD")
 	events:RegisterEvent("COMBAT_TEXT_UPDATE")
-	events:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED")
-	events:RegisterEvent("UNIT_SPELLCAST_START")
-	events:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START")
 end
 
 -- Options (Esc > Options > AddOns): a short parent page, then Display, Timing, Alerts, and
