@@ -857,9 +857,9 @@ end
 local function BuildAlertsCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
-	widgets.windowAlert, y = AddSoundRows(frame, y, "window", L.WINDOW_SOUND, L.WINDOW_CHANNEL)
-	y = y - 12 -- gap before the on-screen option
-	widgets.jumpText = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
+	widgets.jumpText, y = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
+	y = y - 12 -- gap before the sound rows
+	widgets.windowAlert = AddSoundRows(frame, y, "window", L.WINDOW_SOUND, L.WINDOW_CHANNEL)
 	return frame
 end
 
