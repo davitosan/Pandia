@@ -1,0 +1,6 @@
+package-as: PandiaLavaJump
+
+manual-changelog: CHANGELOG.md
+
+ignore:
+  - AGENTS.md

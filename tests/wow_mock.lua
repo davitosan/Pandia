@@ -24,6 +24,7 @@ end
 -- Frames ---------------------------------------------------------------------
 local eventFrames = {} -- event -> { frame = true }
 local allFrames = {}
+W.allFrames = allFrames
 local Frame = {}
 local METHOD_PREFIXES = {
 	"^Set", "^Get", "^Clear", "^Enable", "^Disable", "^Register", "^Unregister", "^Start", "^Stop",
@@ -351,6 +352,22 @@ function time()
 end
 function GetCursorPosition()
 	return W.cursorX or 0, W.cursorY or 0
+end
+-- Movement and network state for Lava Jump (W.falling / W.swimming / W.pingWorld).
+function IsFalling()
+	count("IsFalling")
+	return W.falling or false
+end
+function JumpOrAscendStart() end
+function IsSwimming()
+	return W.swimming or false
+end
+function GetNetStats()
+	count("GetNetStats")
+	return 0, 0, W.pingHome or 40, W.pingWorld or 61
+end
+function UnitAffectingCombat(unit)
+	return W.unitInCombat or false
 end
 function InCombatLockdown()
 	return W.inCombat or false

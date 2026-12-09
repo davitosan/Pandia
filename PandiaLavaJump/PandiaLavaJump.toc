@@ -1,0 +1,39 @@
+## Interface: 16001
+## AllowLoadGameType: forever
+## ExcludeLoadGameType: standard, classic
+## Title: Pandia Lava Jump
+## Title-deDE: Pandia Lava Jump
+## Title-esES: Pandia Lava Jump
+## Title-esMX: Pandia Lava Jump
+## Title-frFR: Pandia Lava Jump
+## Title-itIT: Pandia Lava Jump
+## Title-koKR: Pandia Lava Jump
+## Title-ptBR: Pandia Lava Jump
+## Title-ruRU: Pandia Lava Jump
+## Title-zhCN: Pandia Lava Jump
+## Title-zhTW: Pandia Lava Jump
+## Notes: Metronome for lava, slime and fire on the ground: a bouncing marker with a ping-adjusted jump window so you are in the air when the damage ticks.
+## Notes-deDE: Metronom für Lava, Schleim und Feuer am Boden: ein pendelnder Zeiger mit pingbereinigtem Sprungfenster, damit du beim Schadenstick in der Luft bist.
+## Notes-esES: Metrónomo para lava, limo y fuego en el suelo: un marcador que oscila con una ventana de salto ajustada al ping para estar en el aire cuando llega el tic.
+## Notes-esMX: Metrónomo para lava, limo y fuego en el suelo: un marcador que oscila con una ventana de salto ajustada al ping para estar en el aire cuando llega el tic.
+## Notes-frFR: Métronome pour la lave, la vase et le feu au sol : un curseur qui oscille avec une fenêtre de saut ajustée au ping pour être en l'air au tic de dégâts.
+## Notes-itIT: Metronomo per lava, melma e fuoco a terra: un indicatore oscillante con una finestra di salto corretta per il ping, per essere in aria al tick di danno.
+## Notes-koKR: 바닥의 용암, 점액, 불을 위한 메트로놈: 핑을 반영한 점프 구간으로 피해 틱 때 공중에 있도록 돕습니다.
+## Notes-ptBR: Metrônomo para lava, gosma e fogo no chão: um marcador que oscila com janela de pulo ajustada ao ping para você estar no ar no tique de dano.
+## Notes-ruRU: Метроном для лавы, слизи и огня на земле: метка с окном прыжка с учётом пинга, чтобы быть в воздухе в момент тика урона.
+## Notes-zhCN: 针对地面岩浆、软泥和火焰的节拍器：摆动指针加上按延迟校正的跳跃窗口，让你在伤害跳动时处于空中。
+## Notes-zhTW: 針對地面岩漿、軟泥和火焰的節拍器：擺動指針加上按延遲校正的跳躍窗口，讓你在傷害跳動時處於空中。
+## Author: Ashtar Senior
+## Version: 1.0.10
+## SavedVariables: PandiaLavaJumpDB
+## X-License: GPL-3.0-or-later
+## Category: Pandia
+## X-Category: Pandia
+## IconTexture: Interface/AddOns/PandiaLavaJump/pandia-icon
+
+Locales.lua
+PandiaKit.lua
+Launcher.lua
+LavaLogic.lua
+Styles.lua
+PandiaLavaJump.lua

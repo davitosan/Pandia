@@ -25,6 +25,8 @@
 !/PandiaQuestMarkers/**
 !/PandiaChat/
 !/PandiaChat/**
+!/PandiaLavaJump/
+!/PandiaLavaJump/**
 
 # Packager output (never commit)
 **/.release/

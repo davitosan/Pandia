@@ -9,6 +9,8 @@ Four CurseForge projects (one per addon). Project IDs are already in each `.toc`
 | Pandia Quest Links | 1813537 | [pandia-quest-links](https://www.curseforge.com/wow/addons/pandia-quest-links) |
 | Pandia Quest Markers | 1813544 | [pandia-quest-markers](https://www.curseforge.com/wow/addons/pandia-quest-markers) |
 
+Pandia Lava Jump has no CurseForge project yet: create one, then add its ID to `PandiaLavaJump/PandiaLavaJump.toc` as `## X-Curse-Project-ID:`. Until then the release job still builds its zip for the GitHub Release but cannot upload it to CurseForge.
+
 ## Setup (done)
 
 - Project IDs are in each `.toc` as `X-Curse-Project-ID`.
@@ -29,7 +31,7 @@ Interface `16001` must match a Forever game version CurseForge knows.
    git push origin v1.0.0
    ```
 
-3. The **release** workflow packages all four addons, uploads each zip to its CurseForge project, and attaches the same zips to the GitHub Release.
+3. The **release** workflow packages every Pandia addon, uploads each zip to its CurseForge project (when its .toc has a project ID), and attaches the same zips to the GitHub Release.
 
 ## Local dry-run (optional)
 
