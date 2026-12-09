@@ -12,19 +12,20 @@
 ## Title-ruRU: Pandia Lava Jump
 ## Title-zhCN: Pandia Lava Jump
 ## Title-zhTW: Pandia Lava Jump
-## Notes: Metronome for lava, slime and fire on the ground: a bouncing marker with a ping-adjusted jump window so you are in the air when the damage ticks.
-## Notes-deDE: Metronom für Lava, Schleim und Feuer am Boden: ein pendelnder Zeiger mit pingbereinigtem Sprungfenster, damit du beim Schadenstick in der Luft bist.
-## Notes-esES: Metrónomo para lava, limo y fuego en el suelo: un marcador que oscila con una ventana de salto ajustada al ping para estar en el aire cuando llega el tic.
-## Notes-esMX: Metrónomo para lava, limo y fuego en el suelo: un marcador que oscila con una ventana de salto ajustada al ping para estar en el aire cuando llega el tic.
-## Notes-frFR: Métronome pour la lave, la vase et le feu au sol : un curseur qui oscille avec une fenêtre de saut ajustée au ping pour être en l'air au tic de dégâts.
-## Notes-itIT: Metronomo per lava, melma e fuoco a terra: un indicatore oscillante con una finestra di salto corretta per il ping, per essere in aria al tick di danno.
-## Notes-koKR: 바닥의 용암, 점액, 불을 위한 메트로놈: 핑을 반영한 점프 구간으로 피해 틱 때 공중에 있도록 돕습니다.
-## Notes-ptBR: Metrônomo para lava, gosma e fogo no chão: um marcador que oscila com janela de pulo ajustada ao ping para você estar no ar no tique de dano.
-## Notes-ruRU: Метроном для лавы, слизи и огня на земле: метка с окном прыжка с учётом пинга, чтобы быть в воздухе в момент тика урона.
-## Notes-zhCN: 针对地面岩浆、软泥和火焰的节拍器：摆动指针加上按延迟校正的跳跃窗口，让你在伤害跳动时处于空中。
-## Notes-zhTW: 針對地面岩漿、軟泥和火焰的節拍器：擺動指針加上按延遲校正的跳躍窗口，讓你在傷害跳動時處於空中。
+## Notes: Metronome for lava, slime and fire on the ground: jump while the beat is in the green jump zone and the damage tick misses you. Adjusts for your ping and learns your timing.
+## Notes-deDE: Metronom für Lava, Schleim und Feuer am Boden: Spring, während der Schlag in der grünen Sprungzone ist, und der Schadenstick verfehlt dich. Berücksichtigt deinen Ping und lernt dein Timing.
+## Notes-esES: Metrónomo para lava, limo y fuego en el suelo: salta cuando el pulso esté en la zona de salto verde y el tic de daño no te alcanzará. Se ajusta a tu ping y aprende tu ritmo.
+## Notes-esMX: Metrónomo para lava, limo y fuego en el suelo: salta cuando el pulso esté en la zona de salto verde y el tic de daño no te alcanzará. Se ajusta a tu ping y aprende tu ritmo.
+## Notes-frFR: Métronome pour la lave, la vase et le feu au sol : sautez quand le battement est dans la zone de saut verte et le tic de dégâts vous rate. S'adapte à votre ping et apprend votre timing.
+## Notes-itIT: Metronomo per lava, melma e fuoco a terra: salta quando il battito è nella zona di salto verde e il tick di danno ti manca. Si adatta al tuo ping e impara il tuo tempismo.
+## Notes-koKR: 바닥의 용암, 점액, 불을 위한 메트로놈: 박자가 초록색 점프 구간에 있을 때 점프하면 피해 틱을 피합니다. 핑을 반영하고 당신의 타이밍을 학습합니다.
+## Notes-ptBR: Metrônomo para lava, gosma e fogo no chão: pule enquanto a batida estiver na zona de pulo verde e o tique de dano erra você. Ajusta-se ao seu ping e aprende o seu tempo.
+## Notes-ruRU: Метроном для лавы, слизи и огня на земле: прыгайте, пока удар в зелёной зоне прыжка, и тик урона пройдёт мимо. Учитывает ваш пинг и подстраивается под ваш тайминг.
+## Notes-zhCN: 针对地面岩浆、软泥和火焰的节拍器：在节拍位于绿色跳跃区时起跳，伤害跳动就会落空。会根据延迟校正，并学习你的起跳时机。
+## Notes-zhTW: 針對地面岩漿、軟泥和火焰的節拍器：在節拍位於綠色跳躍區時起跳，傷害跳動就會落空。會根據延遲校正，並學習你的起跳時機。
 ## Author: Ashtar Senior
-## Version: 1.0.10
+## Version: 1.0.11
+## X-Curse-Project-ID: 1862953
 ## SavedVariables: PandiaLavaJumpDB
 ## X-License: GPL-3.0-or-later
 ## Category: Pandia

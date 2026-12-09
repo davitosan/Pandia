@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.11
+
+- No changes in this addon; version matches the other Pandia addons (first release of Pandia Lava Jump)
+
 ## 1.0.10
 
 - Addon list description (Notes) updated in every language to cover the 1.0.9 features

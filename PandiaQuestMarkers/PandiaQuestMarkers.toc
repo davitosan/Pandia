@@ -24,7 +24,7 @@
 ## Notes-zhCN: 在任务怪物姓名板上显示团队标记和任务进度，也可追踪自定义NPC；点击标记提示和可选音效。
 ## Notes-zhTW: 在任務怪物名條上顯示團隊標記與任務進度，也可追蹤自訂NPC；點擊標記提示與可選音效。
 ## Author: Ashtar Senior
-## Version: 1.0.10
+## Version: 1.0.11
 ## X-Curse-Project-ID: 1813544
 ## SavedVariables: PandiaQuestMarkersDB
 ## X-License: GPL-3.0-or-later

@@ -1,15 +1,14 @@
 # CurseForge release
 
-Four CurseForge projects (one per addon). Project IDs are already in each `.toc` as `X-Curse-Project-ID`:
+Five CurseForge projects (one per addon). Project IDs are already in each `.toc` as `X-Curse-Project-ID`:
 
 | Addon | Project ID | CurseForge |
 |-------|------------|------------|
 | Pandia Chat | 1813505 | [pandia-chat](https://www.curseforge.com/wow/addons/pandia-chat) |
+| Pandia Lava Jump | 1862953 | [pandia-lava-jump](https://www.curseforge.com/wow/addons/pandia-lava-jump) |
 | Pandia Nameplates | 1813508 | [pandia-nameplates](https://www.curseforge.com/wow/addons/pandia-nameplates) |
 | Pandia Quest Links | 1813537 | [pandia-quest-links](https://www.curseforge.com/wow/addons/pandia-quest-links) |
 | Pandia Quest Markers | 1813544 | [pandia-quest-markers](https://www.curseforge.com/wow/addons/pandia-quest-markers) |
-
-Pandia Lava Jump has no CurseForge project yet: create one, then add its ID to `PandiaLavaJump/PandiaLavaJump.toc` as `## X-Curse-Project-ID:`. Until then the release job still builds its zip for the GitHub Release but cannot upload it to CurseForge.
 
 ## Setup (done)
 
@@ -49,6 +48,7 @@ Use the matching JPG under `docs/curseforge/avatars/` as each project’s logo (
 | Project | File |
 |---------|------|
 | Pandia Chat | `docs/curseforge/avatars/pandia-chat.jpg` |
+| Pandia Lava Jump | `docs/curseforge/avatars/pandia-lava-jump.jpg` |
 | Pandia Nameplates | `docs/curseforge/avatars/pandia-nameplates.jpg` |
 | Pandia Quest Links | `docs/curseforge/avatars/pandia-quest-links.jpg` |
 | Pandia Quest Markers | `docs/curseforge/avatars/pandia-quest-markers.jpg` |
