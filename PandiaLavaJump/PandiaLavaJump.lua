@@ -24,6 +24,31 @@ local DEFAULT_POS = { point = "CENTER", x = 0, y = -150 }
 local MARK_READY = "Interface\\RaidFrame\\ReadyCheck-Ready"
 local MARK_HIT = "Interface\\RaidFrame\\ReadyCheck-NotReady"
 
+-- Window-open sounds (SOUNDKIT names, numeric ids as fallback), played on Master.
+local SOUND_ORDER = { "ping", "click", "warning", "alarm" }
+local SOUNDS = {
+	ping = { "MAP_PING", 3175 },
+	click = { "IG_MAINMENU_OPTION_CHECKBOX_ON", 856 },
+	warning = { "RAID_WARNING", 8959 },
+	alarm = { "ALARM_CLOCK_WARNING_2", 12867 },
+}
+local SOUND_LABEL = {
+	ping = function() return L.SOUND_PING end,
+	click = function() return L.SOUND_CLICK end,
+	warning = function() return L.SOUND_WARNING end,
+	alarm = function() return L.SOUND_ALARM end,
+}
+
+local function ValidSound(key)
+	return SOUNDS[key] and key or "ping"
+end
+
+local function PlayAlert(key)
+	local s = SOUNDS[ValidSound(key)]
+	local id = (SOUNDKIT and SOUNDKIT[s[1]]) or s[2]
+	PlaySound(id, "Master")
+end
+
 local function Defaults()
 	return {
 		minimap = PandiaLauncher[ADDON].Defaults().minimap,
@@ -36,6 +61,7 @@ local function Defaults()
 		window = 300, -- ms
 		debug = false, -- print each graded tick to chat
 		sound = true,
+		soundKind = "ping", -- see SOUNDS
 		jumpText = true,
 		style = "scroll", -- see Styles.lua
 		layout = "left", -- jump end for slider / fill / scroll
@@ -230,7 +256,7 @@ local function OnUpdate(_, elapsed)
 	view:Update(f, x, inWindow, S.period)
 	SetInWindow(inWindow)
 	if inWindow and not ui.wasIn and DB.sound then
-		PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON or 856, "Master")
+		PlayAlert(DB.soundKind)
 	end
 	ui.wasIn = inWindow
 	if result and DB.debug then
@@ -427,6 +453,7 @@ local function RefreshCanvas()
 	widgets.window:SetValue(tonumber(DB.window) or 300)
 	widgets.debug:SetChecked(DB.debug and true or false)
 	widgets.sound:SetChecked(DB.sound and true or false)
+	RefreshChoice(widgets.soundKind)
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
 	RefreshChoice(widgets.style)
 	RefreshChoice(widgets.layout)
@@ -639,7 +666,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.JUMP_TEXT }
+	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND, L.SOUND_KIND, L.JUMP_TEXT }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -737,6 +764,13 @@ local function BuildAlertsCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
 	widgets.sound, y = AddCheckRow(frame, y, L.SOUND, "sound")
+	widgets.soundKind, y = AddChoiceRow(frame, y, L.SOUND_KIND, SOUND_ORDER, SOUND_LABEL, function()
+		return ValidSound(DB.soundKind)
+	end, function(key)
+		DB.soundKind = key
+		PlayAlert(key)
+		Changed()
+	end)
 	widgets.jumpText = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
 	return frame
 end

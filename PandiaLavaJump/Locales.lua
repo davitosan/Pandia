@@ -35,6 +35,11 @@ L.TIMING_NOTE = "Every hit resyncs the beat, and the real tick length is learned
 
 L.SOUND = "Sound when the window opens"
 L.JUMP_TEXT = "Show JUMP text"
+L.SOUND_KIND = "Sound"
+L.SOUND_PING = "Ping"
+L.SOUND_CLICK = "Click"
+L.SOUND_WARNING = "Raid warning"
+L.SOUND_ALARM = "Alarm"
 L.JUMP = "JUMP"
 L.TEST_LABEL = "Test"
 L.PING_FMT = "%d ms"
@@ -63,6 +68,7 @@ L.RESULT_out = "out"
 L.YES, L.NO = "yes", "no"
 
 if locale == "deDE" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "Ton", "Ping", "Klick", "Schlachtzugswarnung", "Alarm"
 	L.PREVIEW = "Vorschau"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "Richtung", "Schrumpfen", "Wachsen"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "Stil", "Schieber", "Schließender Ring", "Füllen", "Puls", "Laufende Takte"
@@ -79,6 +85,7 @@ if locale == "deDE" then
 	L.TIMING_NOTE = "Jeder Treffer synchronisiert den Takt neu, und die echte Ticklänge wird aus deinen Treffern gelernt, damit nichts wegdriftet. Wirst du trotz Sprung genau bei der Landung getroffen, erhöhe den Versatz: Er verschiebt das Fenster nach vorn."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Ton, wenn das Fenster öffnet", "SPRING-Text anzeigen", "SPRING", "Test"
 elseif locale == "esES" or locale == "esMX" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "Sonido", "Ping", "Clic", "Aviso de banda", "Alarma"
 	L.PREVIEW = "Vista previa"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "Dirección", "Encoger", "Crecer"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "Estilo", "Deslizador", "Anillo que se cierra", "Llenar y vaciar", "Pulso", "Ritmos en movimiento"
@@ -95,6 +102,7 @@ elseif locale == "esES" or locale == "esMX" then
 	L.TIMING_NOTE = "Cada golpe resincroniza el ritmo y la duración real del tic se aprende de tus golpes, así no se desfasa mientras esquivas. Si aún te golpea al saltar justo cuando el marcador toca el fondo, sube el desfase: adelanta la ventana."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Sonido al abrirse la ventana", "Mostrar texto SALTA", "SALTA", "Prueba"
 elseif locale == "frFR" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "Son", "Ping", "Clic", "Avertissement de raid", "Alarme"
 	L.PREVIEW = "Aperçu"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "Sens", "Rétrécir", "Grandir"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "Style", "Curseur", "Anneau qui se resserre", "Remplissage", "Pulsation", "Battements défilants"
@@ -111,6 +119,7 @@ elseif locale == "frFR" then
 	L.TIMING_NOTE = "Chaque coup resynchronise le rythme et la vraie durée du tic est apprise de vos coups, donc il ne dérive pas pendant que vous esquivez. Si vous êtes encore touché en sautant juste quand le curseur touche le bas, augmentez le décalage : il avance la fenêtre."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Son à l'ouverture de la fenêtre", "Afficher le texte SAUTEZ", "SAUTEZ", "Test"
 elseif locale == "itIT" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "Suono", "Ping", "Clic", "Avviso incursione", "Allarme"
 	L.PREVIEW = "Anteprima"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "Direzione", "Restringi", "Cresci"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "Stile", "Cursore", "Anello che si chiude", "Riempimento", "Impulso", "Battiti scorrevoli"
@@ -127,6 +136,7 @@ elseif locale == "itIT" then
 	L.TIMING_NOTE = "Ogni colpo risincronizza il ritmo e la durata reale del tick viene appresa dai colpi, così non va fuori tempo mentre schivi. Se vieni ancora colpito saltando proprio quando l'indicatore atterra, aumenta lo scostamento: anticipa la finestra."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Suono all'apertura della finestra", "Mostra testo SALTA", "SALTA", "Prova"
 elseif locale == "ptBR" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "Som", "Ping", "Clique", "Aviso de raide", "Alarme"
 	L.PREVIEW = "Prévia"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "Direção", "Encolher", "Crescer"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "Estilo", "Controle deslizante", "Anel que fecha", "Encher e esvaziar", "Pulso", "Batidas rolando"
@@ -143,6 +153,7 @@ elseif locale == "ptBR" then
 	L.TIMING_NOTE = "Cada golpe ressincroniza o ritmo e a duração real do tique é aprendida dos seus golpes, então ele não sai do tempo enquanto você esquiva. Se ainda for atingido pulando bem quando o marcador toca o fundo, aumente o deslocamento: ele adianta a janela."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Som ao abrir a janela", "Mostrar texto PULE", "PULE", "Teste"
 elseif locale == "ruRU" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "Звук", "Пинг", "Щелчок", "Объявление рейду", "Будильник"
 	L.PREVIEW = "Предпросмотр"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "Направление", "Сжиматься", "Расти"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "Стиль", "Ползунок", "Сжимающееся кольцо", "Заполнение", "Пульс", "Бегущие доли"
@@ -159,6 +170,7 @@ elseif locale == "ruRU" then
 	L.TIMING_NOTE = "Каждый удар заново синхронизирует ритм, а настоящая длина тика берётся из ваших ударов, поэтому он не уплывает, пока вы уклоняетесь. Если вас всё ещё бьёт при прыжке в момент касания низа, увеличьте сдвиг: окно станет раньше."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "Звук при открытии окна", "Показывать ПРЫГАЙ", "ПРЫГАЙ", "Тест"
 elseif locale == "koKR" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "소리", "핑", "딸깍", "공격대 경보", "알람"
 	L.PREVIEW = "미리 보기"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "방향", "줄어듦", "커짐"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "스타일", "슬라이더", "좁혀지는 원", "채우기", "맥박", "흐르는 박자"
@@ -175,6 +187,7 @@ elseif locale == "koKR" then
 	L.TIMING_NOTE = "피격할 때마다 박자를 다시 맞추고 실제 틱 길이를 학습하므로 회피하는 동안 어긋나지 않습니다. 표시가 바닥에 닿을 때 점프해도 맞는다면 보정 값을 올리세요. 구간이 앞당겨집니다."
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "구간이 열릴 때 소리", "점프 문구 표시", "점프", "테스트"
 elseif locale == "zhCN" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "声音", "提示音", "点击", "团队警告", "闹钟"
 	L.PREVIEW = "预览"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "方向", "收缩", "扩大"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "样式", "滑块", "收缩圆环", "填充", "脉冲", "滚动节拍"
@@ -191,6 +204,7 @@ elseif locale == "zhCN" then
 	L.TIMING_NOTE = "每次受伤都会重新同步节拍，并从受伤记录学习真实间隔，因此躲避时不会漂移。如果在指针落到底部时跳起仍被打中，请调高偏移：窗口会提前。"
 	L.SOUND, L.JUMP_TEXT, L.JUMP, L.TEST_LABEL = "窗口开启时播放声音", "显示“跳”文字", "跳", "测试"
 elseif locale == "zhTW" then
+	L.SOUND_KIND, L.SOUND_PING, L.SOUND_CLICK, L.SOUND_WARNING, L.SOUND_ALARM = "聲音", "提示音", "點擊", "團隊警告", "鬧鐘"
 	L.PREVIEW = "預覽"
 	L.SIZE_DIR, L.DIR_SHRINK, L.DIR_GROW = "方向", "收縮", "擴大"
 	L.STYLE, L.STYLE_SLIDER, L.STYLE_RING, L.STYLE_FILL, L.STYLE_PULSE, L.STYLE_SCROLL = "樣式", "滑塊", "收縮圓環", "填充", "脈衝", "滾動節拍"
