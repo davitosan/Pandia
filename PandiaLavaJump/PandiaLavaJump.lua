@@ -487,8 +487,11 @@ end
 local function BuildPreview(canvas)
 	local box = CreateFrame("Frame", nil, canvas)
 	-- Right of the controls column (dropdowns 180 wide, slider + value ~250).
-	box:SetSize(190, 230)
-	box:SetPoint("TOPLEFT", canvas, "TOPLEFT", controlX + 270, -44)
+	-- Stretches between the controls and the canvas edge, and clips what does not fit.
+	box:SetHeight(230)
+	box:SetPoint("TOPLEFT", canvas, "TOPLEFT", controlX + 262, -44)
+	box:SetPoint("TOPRIGHT", canvas, "TOPRIGHT", -12, -44)
+	box:SetClipsChildren(true)
 	local bg = box:CreateTexture(nil, "BACKGROUND")
 	bg:SetAllPoints()
 	bg:SetColorTexture(0.18, 0.06, 0.02, 0.9)
@@ -498,7 +501,7 @@ local function BuildPreview(canvas)
 	-- Styles are drawn at full size, so shrink them to fit the box.
 	local root = CreateFrame("Frame", nil, box)
 	root:SetSize(300, 300)
-	root:SetScale(0.6)
+	root:SetScale(0.55)
 	root:SetPoint("CENTER", box, "CENTER", 0, -6)
 	local jump = root:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
 	jump:SetTextColor(0.45, 1, 0.45)
