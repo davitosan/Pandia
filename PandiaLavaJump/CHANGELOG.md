@@ -9,5 +9,6 @@ Initial release for WoW Forever.
 - Display styles (Display → Style): Scrolling beats (default), Slider, Fill and reset, Closing ring, Pulse
 - Layout for Scrolling beats, Slider and Fill: horizontal or vertical, jump at either end; the Slider can also jump at both ends; the Closing ring can shrink or grow
 - Dodged / hit marks for each tick, optional sound and JUMP text when the window opens
+- Live preview of the chosen style on the Display page
 - Test mode (a start/stop toggle) to place the metronome and practice on land
 - Options under Esc → Options → AddOns: Display, Timing, Alerts, Minimap

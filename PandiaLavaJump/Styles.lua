@@ -368,10 +368,16 @@ function ns.ViewKey(style, layout, bothEnds, ringDir)
 	return key
 end
 
-local views = {}
+-- Views are cached per root (the in-game metronome and the options preview each get their own).
+local viewsByRoot = {}
 
 function ns.GetStyleView(root, style, layout, bothEnds, ringDir)
 	local key = ns.ViewKey(style, layout, bothEnds, ringDir)
+	local views = viewsByRoot[root]
+	if not views then
+		views = {}
+		viewsByRoot[root] = views
+	end
 	local v = views[key]
 	if not v then
 		v = build[ns.ValidStyle(style)](root, ns.ValidLayout(layout), bothEnds and true or false, ns.ValidRingDir(ringDir) == "grow")

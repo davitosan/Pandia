@@ -451,9 +451,76 @@ local function RefreshCanvas()
 	end
 end
 
+-- Live preview on the Display page: the chosen style on a looping simulated beat.
+local preview
+
+local function RefreshPreview()
+	if not preview then
+		return
+	end
+	local key = ns.ViewKey(DB.style, DB.layout, DB.bothEnds, DB.ringDir)
+	if preview.key ~= key then
+		if preview.view then
+			preview.view.frame:Hide()
+		end
+		preview.view, preview.key = ns.GetStyleView(preview.root, DB.style, DB.layout, DB.bothEnds, DB.ringDir)
+		preview.view.frame:Show()
+		local j = preview.view.jump
+		preview.jump:ClearAllPoints()
+		preview.jump:SetPoint(j[1], preview.view.frame, j[2], j[3], j[4])
+		preview.active = nil
+		preview.view:SetActive(false)
+	end
+	preview.period = Logic.New(DB.period).period
+	preview.view:Zone(WindowSeconds() / preview.period)
+end
+
+local function PreviewOnUpdate()
+	if not (preview.canvas:IsShown() and preview.view) then
+		return
+	end
+	local P = preview.period
+	local u = GetTime() / P
+	local j = math.floor(u)
+	local f = u - j
+	local x = (j % 2 == 0) and f or (1 - f)
+	local inWindow = (1 - f) * P <= WindowSeconds()
+	preview.view:Update(f, x, inWindow, P)
+	if preview.active ~= inWindow then
+		preview.active = inWindow
+		preview.view:SetActive(inWindow)
+		preview.jump:SetShown(inWindow and DB.jumpText)
+	end
+end
+
+local function BuildPreview(canvas)
+	local box = CreateFrame("Frame", nil, canvas)
+	-- Right of the controls column (dropdowns are 180 wide).
+	box:SetSize(200, 230)
+	box:SetPoint("TOPLEFT", canvas, "TOPLEFT", controlX + 200, -44)
+	local bg = box:CreateTexture(nil, "BACKGROUND")
+	bg:SetAllPoints()
+	bg:SetColorTexture(0.18, 0.06, 0.02, 0.9)
+	local title = box:CreateFontString(nil, "ARTWORK", "GameFontNormalSmall")
+	title:SetPoint("TOP", 0, -6)
+	title:SetText(L.PREVIEW)
+	-- Styles are drawn at full size, so shrink them to fit the box.
+	local root = CreateFrame("Frame", nil, box)
+	root:SetSize(300, 300)
+	root:SetScale(0.6)
+	root:SetPoint("CENTER", box, "CENTER", 0, -6)
+	local jump = root:CreateFontString(nil, "OVERLAY", "GameFontNormalHuge")
+	jump:SetTextColor(0.45, 1, 0.45)
+	jump:SetText(L.JUMP)
+	jump:Hide()
+	preview = { canvas = canvas, root = root, jump = jump }
+	box:SetScript("OnUpdate", PreviewOnUpdate)
+end
+
 local function Changed()
 	ApplySettings()
 	RefreshCanvas()
+	RefreshPreview()
 end
 
 local function AddRowLabel(parent, y, text)
@@ -508,7 +575,7 @@ local function AddChoiceRow(parent, y, labelText, order, labels, get, set)
 	if Kit.HasWowDropdown() then
 		local drop = CreateFrame("DropdownButton", nil, parent, "WowStyle1DropdownTemplate")
 		drop:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
-		drop:SetWidth(220)
+		drop:SetWidth(180)
 		drop:SetupMenu(function(_, root)
 			for _, key in ipairs(order) do
 				root:CreateRadio(labels[key](), function()
@@ -521,7 +588,7 @@ local function AddChoiceRow(parent, y, labelText, order, labels, get, set)
 		return drop, y - ROW_H
 	end
 	local btn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
-	btn:SetSize(220, 22)
+	btn:SetSize(180, 22)
 	btn:SetPoint("LEFT", parent, "TOPLEFT", controlX, y - 16)
 	btn.isCycle = true
 	function btn:Refresh()
@@ -600,6 +667,8 @@ end
 local function BuildDisplayCanvas()
 	local frame = NewCanvas()
 	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_DISPLAY)
+	BuildPreview(frame)
+	frame:HookScript("OnShow", RefreshPreview)
 	widgets.enabled, y = AddCheckRow(frame, y, L.ENABLE, "enabled", ApplyEnabled)
 	widgets.style, y = AddChoiceRow(frame, y, L.STYLE, ns.STYLE_ORDER, ns.STYLE_LABEL, function()
 		return ns.ValidStyle(DB.style)
