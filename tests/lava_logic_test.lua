@@ -270,6 +270,18 @@ do
 	check("oldest dropped", many[1][1], 6)
 end
 
+-- A dodging streak keeps the session alive past END_IDLE, and the next hit after it still
+-- syncs instead of starting over.
+do
+	local s = M.New(2)
+	M.Hit(s, 100, true)
+	run(s, 100, 160, 0.06, 0.5, yes)
+	check("dodging for a minute does not end it", M.ShouldEnd(s, 160), false)
+	check("hit after a dodge streak syncs", M.Hit(s, 162.0, true), "sync")
+	run(s, 162, 200, 0.06, 0.5, no)
+	check("no hit and no dodge ends it", M.ShouldEnd(s, 200), true)
+end
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)

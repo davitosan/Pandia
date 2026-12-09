@@ -560,7 +560,7 @@ end
 -- Events ------------------------------------------------------------------------
 
 local function OnCombat(unit, action, _, _, school)
-	if testing or unit ~= "player" then
+	if unit ~= "player" then
 		return
 	end
 	if Kit.IsSecret(action) or Kit.IsSecret(school) then
@@ -569,10 +569,17 @@ local function OnCombat(unit, action, _, _, school)
 	if not TICK_ACTION[action] or not GROUND_SCHOOL[school] then
 		return
 	end
+	-- Real ground damage during a test: hand over to a real session synced to this tick.
+	local trusted = IsSwimming() and true or false
+	if testing then
+		EndSession()
+		fading = nil
+		trusted = true
+	end
 	if not Logic.Active(S) then
 		S.period = Logic.New(DB.period).period
 	end
-	local r = Logic.Hit(S, GetTime(), IsSwimming() and true or false)
+	local r = Logic.Hit(S, GetTime(), trusted)
 	if r == "start" then
 		ShowSession()
 		FlashHit()

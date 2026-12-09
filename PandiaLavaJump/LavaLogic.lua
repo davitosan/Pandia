@@ -21,11 +21,11 @@ M.SYNC_TOL = 0.25 -- a hit this close to a predicted tick re-anchors the beat
 M.AGREE_TOL = 0.15 -- two hits this close to k ticks apart agree with each other
 M.GRACE = 0.4 -- how long after the expected hit a tick is graded
 M.MAX_LEAD = 1.6
-M.STALE_TICKS = 6 -- a hit after this many silent ticks starts a new session
+M.STALE_TICKS = 6 -- a hit after this many ticks with no hit or dodge starts a new session
 M.MAX_HITS = 8
 M.MAX_MARKS = 10
 M.END_OUTS = 2 -- ticks in a row with no hit and feet on the ground: out of the lava
-M.END_IDLE = 30 -- seconds since the last hit, whatever happens
+M.END_IDLE = 30 -- seconds with no hit and no dodge, whatever happens
 
 local floor, abs = math.floor, math.abs
 
@@ -67,6 +67,7 @@ function M.New(period)
 		hits = {}, -- recent on-beat hit times, oldest first
 		cand = nil, -- an unconfirmed hit (off beat, or no session yet and not swimming)
 		lastHit = nil,
+		live = nil, -- last hit or dodge: a dodging streak keeps the session going
 		nextDeadline = nil,
 		lastCross = -math.huge,
 		pDeadline = nil, -- a passed deadline waiting to be graded
@@ -135,7 +136,7 @@ local function Start(s, first, t)
 	end
 	PushHit(s, t)
 	s.period = M.EstimatePeriod(s.hits, s.period)
-	s.anchor, s.lastHit, s.cand = t, t, nil
+	s.anchor, s.lastHit, s.live, s.cand = t, t, t, nil
 	s.parity, s.nextDeadline, s.lastCross, s.pDeadline = 0, nil, -math.huge, nil
 	s.markHead, s.markCount, s.dodged, s.hitCount, s.outs = 0, 0, 0, 0, 0
 	M.PushMark(s, false)
@@ -152,7 +153,7 @@ end
 -- A ground-damage hit seen at time t. trusted: we know it is ground damage (swimming), so a
 -- single hit may start a session. Returns "start", "sync", "dup", "offbeat" or "candidate".
 function M.Hit(s, t, trusted)
-	if s.anchor and t - s.anchor > M.STALE_TICKS * s.period then
+	if s.anchor and t - (s.live or s.anchor) > M.STALE_TICKS * s.period then
 		M.Stop(s)
 	end
 	if not s.anchor then
@@ -194,7 +195,7 @@ function M.Hit(s, t, trusted)
 	PushHit(s, t)
 	s.period = M.EstimatePeriod(s.hits, s.period)
 	s.parity = (s.parity + k) % 2
-	s.anchor, s.lastHit, s.cand = t, t, nil
+	s.anchor, s.lastHit, s.live, s.cand = t, t, t, nil
 	return "sync"
 end
 
@@ -242,6 +243,9 @@ function M.Step(s, now, lead, window, isFalling)
 			s.outs = s.outs + 1
 		else
 			s.outs = 0
+			if result == "dodged" then
+				s.live = now
+			end
 			M.PushMark(s, result == "dodged")
 		end
 	end
@@ -337,13 +341,13 @@ function M.Verdict(a, b, t)
 	return nil
 end
 
--- The session is over: feet on the ground and no hits for a couple of ticks, or no hit
--- for a long time (jumping around on land after leaving the lava).
+-- The session is over: feet on the ground and no hits for a couple of ticks, or no hit and
+-- no dodge for a long time.
 function M.ShouldEnd(s, now)
 	if not s.anchor then
 		return true
 	end
-	return s.outs >= M.END_OUTS or now - (s.lastHit or s.anchor) > M.END_IDLE
+	return s.outs >= M.END_OUTS or now - (s.live or s.anchor) > M.END_IDLE
 end
 
 return M

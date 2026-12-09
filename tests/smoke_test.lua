@@ -716,6 +716,18 @@ do
 		run("forgotten test", W.Frames, 12 * 30, 1 / 30)
 		check("test turns itself off after 60s", not shown())
 		check("button back to test after timeout", testBtn._text == PandiaLavaJumpLocale.TEST, testBtn._text)
+		-- Real lava during a test hands over to a real session (no 60s cutoff).
+		run("test before lava", testBtn._scripts.OnClick, testBtn)
+		run("lava during test", lava)
+		check("button back to test on real lava", testBtn._text == PandiaLavaJumpLocale.TEST, testBtn._text)
+		W.falling = true
+		for _ = 1, 35 do
+			run("dodging frames", W.Frames, 121, 1 / 60)
+		end
+		check("dodging past 60s keeps the metronome", shown())
+		W.falling = false
+		W.Fire("PLAYER_ENTERING_WORLD")
+		run("fade", W.Frames, 60, 1 / 60)
 		run("start again", testBtn._scripts.OnClick, testBtn)
 		run("stop test", testBtn._scripts.OnClick, testBtn)
 		run("fade after stop", W.Frames, 60, 1 / 60)
