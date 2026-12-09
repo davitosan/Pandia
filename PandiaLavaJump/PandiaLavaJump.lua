@@ -90,21 +90,23 @@ local CHANNEL_LABEL = {
 	Dialog = function() return L.CHAN_DIALOG end,
 }
 
--- When the sound plays: as the JUMP text appears (window opens) or as the marker lands.
-local SOUND_WHEN_ORDER = { "off", "jump", "land" }
-local SOUND_WHEN_LABEL = {
-	off = function() return L.SOUND_OFF end,
-	jump = function() return L.SOUND_WHEN_JUMP end,
-	land = function() return L.SOUND_WHEN_LAND end,
-}
+-- Each alert picks a sound ("none" = silent) and its own channel.
+local SOUND_CHOICES = { "none" }
+for _, key in ipairs(SOUND_KEYS) do
+	SOUND_CHOICES[#SOUND_CHOICES + 1] = key
+end
+SOUND_LABEL.none = function() return L.SOUND_NONE end
 
 local function ValidKey(key, labels, fallback)
 	return labels[key] and key or fallback
 end
 
-local function PlayConfiguredSound()
-	local key = ValidKey(DB.soundKey, SOUND_LABEL, "map")
-	pcall(PlaySound, SOUND_ID[key], ValidKey(DB.soundChannel, CHANNEL_LABEL, "Master"))
+-- prefix "window" or "jump": DB.<prefix>Sound / DB.<prefix>Channel
+local function PlayAlert(prefix)
+	local key = ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none")
+	if key ~= "none" then
+		pcall(PlaySound, SOUND_ID[key], ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "Master"))
+	end
 end
 
 local function Defaults()
@@ -118,11 +120,11 @@ local function Defaults()
 		offset = 0, -- ms; positive moves the window earlier
 		window = 300, -- ms
 		debug = false, -- print each graded tick to chat
-		sound = true,
-		soundKey = "map", -- see SOUND_ID
-		soundChannel = "Master",
-		soundWhen = "jump", -- "jump" (window opens) or "land" (marker lands)
+		windowSound = "map", -- see SOUND_ID, or "none"
+		windowChannel = "Master",
 		jumpText = true,
+		jumpSound = "none", -- plays with the JUMP text
+		jumpChannel = "Master",
 		style = "scroll", -- see Styles.lua
 		layout = "left", -- jump end for slider / fill / scroll
 		bothEnds = false, -- slider only
@@ -315,10 +317,10 @@ local function OnUpdate(_, elapsed)
 	local x, inWindow, result, f = Logic.Step(S, now, Lead(), WindowSeconds(), IsFalling)
 	view:Update(f, x, inWindow, S.period)
 	SetInWindow(inWindow)
-	if DB.sound and inWindow ~= (ui.wasIn or false) then
-		local when = ValidKey(DB.soundWhen, SOUND_WHEN_LABEL, "jump")
-		if (inWindow and when == "jump") or (not inWindow and when == "land") then
-			PlayConfiguredSound()
+	if inWindow and not ui.wasIn then
+		PlayAlert("window")
+		if DB.jumpText then
+			PlayAlert("jump")
 		end
 	end
 	ui.wasIn = inWindow
@@ -515,16 +517,21 @@ local function RefreshCanvas()
 	widgets.offset:SetValue(tonumber(DB.offset) or 0)
 	widgets.window:SetValue(tonumber(DB.window) or 300)
 	widgets.debug:SetChecked(DB.debug and true or false)
-	RefreshChoice(widgets.soundWhen)
-	RefreshChoice(widgets.soundKey)
-	RefreshChoice(widgets.soundChannel)
-	-- Sound and Channel only matter while a sound plays.
-	local on = DB.sound and true or false
-	for _, w in ipairs({ widgets.soundKey, widgets.soundPreview, widgets.soundChannel }) do
-		w:SetEnabled(on)
-		w:SetAlpha(on and 1 or 0.4)
-	end
 	widgets.jumpText:SetChecked(DB.jumpText and true or false)
+	for _, prefix in ipairs({ "window", "jump" }) do
+		local row = widgets[prefix .. "Alert"]
+		RefreshChoice(row.sound)
+		RefreshChoice(row.channel)
+		-- Jump sound rows follow the JUMP text toggle; channel and preview need a sound.
+		local on = prefix == "window" or DB.jumpText
+		local has = on and ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none") ~= "none"
+		row.sound:SetEnabled(on and true or false)
+		row.sound:SetAlpha(on and 1 or 0.4)
+		for _, w in ipairs({ row.preview, row.channel }) do
+			w:SetEnabled(has and true or false)
+			w:SetAlpha(has and 1 or 0.4)
+		end
+	end
 	RefreshChoice(widgets.style)
 	RefreshChoice(widgets.layout)
 	widgets.bothEnds:SetChecked(DB.bothEnds and true or false)
@@ -736,7 +743,7 @@ end
 local function MeasureLabels(frame)
 	local probe = frame:CreateFontString(nil, "ARTWORK", "GameFontHighlight")
 	local widest = 0
-	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.SOUND_ENABLE, L.SOUND, L.SOUND_CHANNEL, L.JUMP_TEXT }
+	local texts = { L.STYLE, L.LAYOUT, L.BOTH_ENDS, L.SIZE_DIR, L.SCALE, L.SHOW_MARKS, L.SHOW_PING, L.PING_COMP, L.OFFSET, L.WINDOW, L.TICK_LENGTH, L.DEBUG, L.WINDOW_SOUND, L.WINDOW_CHANNEL, L.JUMP_TEXT, L.JUMP_SOUND, L.JUMP_CHANNEL }
 	for i = 1, #texts do
 		probe:SetText(texts[i])
 		local sw = probe:GetStringWidth() or 0
@@ -830,40 +837,40 @@ local function BuildTimingCanvas()
 	return frame
 end
 
-local function BuildAlertsCanvas()
-	local frame = NewCanvas()
-	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
-	-- On screen first, then the sound: one dropdown for off / when, then which sound and channel.
-	widgets.jumpText, y = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText")
-	widgets.soundWhen, y = AddChoiceRow(frame, y, L.SOUND_ENABLE, SOUND_WHEN_ORDER, SOUND_WHEN_LABEL, function()
-		return DB.sound and ValidKey(DB.soundWhen, SOUND_WHEN_LABEL, "jump") or "off"
+-- Sound dropdown (None first) with a Preview button, then its channel dropdown.
+local function AddSoundRows(frame, y, prefix, soundLabel, channelLabel)
+	local row = {}
+	local soundY = y
+	row.sound, y = AddChoiceRow(frame, y, soundLabel, SOUND_CHOICES, SOUND_LABEL, function()
+		return ValidKey(DB[prefix .. "Sound"], SOUND_LABEL, "none")
 	end, function(key)
-		DB.sound = key ~= "off"
-		if key ~= "off" then
-			DB.soundWhen = key
-		end
+		DB[prefix .. "Sound"] = key
 		Changed()
 		RefreshCanvas()
 	end)
-	local soundY = y
-	widgets.soundKey, y = AddChoiceRow(frame, y, L.SOUND, SOUND_KEYS, SOUND_LABEL, function()
-		return ValidKey(DB.soundKey, SOUND_LABEL, "map")
+	row.preview = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+	row.preview:SetSize(90, 22)
+	row.preview:SetPoint("LEFT", frame, "TOPLEFT", controlX + 188, soundY - 16)
+	row.preview:SetText(L.SOUND_PREVIEW)
+	row.preview:SetScript("OnClick", function()
+		PlayAlert(prefix)
+	end)
+	row.channel, y = AddChoiceRow(frame, y, channelLabel, CHANNELS, CHANNEL_LABEL, function()
+		return ValidKey(DB[prefix .. "Channel"], CHANNEL_LABEL, "Master")
 	end, function(key)
-		DB.soundKey = key
+		DB[prefix .. "Channel"] = key
 		Changed()
 	end)
-	local preview = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-	preview:SetSize(90, 22)
-	preview:SetPoint("LEFT", frame, "TOPLEFT", controlX + 188, soundY - 16)
-	preview:SetText(L.SOUND_PREVIEW)
-	preview:SetScript("OnClick", PlayConfiguredSound)
-	widgets.soundPreview = preview
-	widgets.soundChannel, y = AddChoiceRow(frame, y, L.SOUND_CHANNEL, CHANNELS, CHANNEL_LABEL, function()
-		return ValidKey(DB.soundChannel, CHANNEL_LABEL, "Master")
-	end, function(key)
-		DB.soundChannel = key
-		Changed()
-	end)
+	return row, y
+end
+
+local function BuildAlertsCanvas()
+	local frame = NewCanvas()
+	local y = Kit.AddSectionHeader(frame, -16, L.SECTION_ALERTS)
+	widgets.windowAlert, y = AddSoundRows(frame, y, "window", L.WINDOW_SOUND, L.WINDOW_CHANNEL)
+	y = y - 12 -- gap between the window and JUMP text groups
+	widgets.jumpText, y = AddCheckRow(frame, y, L.JUMP_TEXT, "jumpText", RefreshCanvas)
+	widgets.jumpAlert = AddSoundRows(frame, y, "jump", L.JUMP_SOUND, L.JUMP_CHANNEL)
 	return frame
 end
 
@@ -905,13 +912,14 @@ loader:SetScript("OnEvent", function(_, _, name)
 	elseif old == "side" then
 		PandiaLavaJumpDB.style, PandiaLavaJumpDB.layout, PandiaLavaJumpDB.bothEnds = "slider", "right", true
 	end
-	-- Test builds had four built-in sounds (soundKind); map them onto the shared list.
-	local oldSound = PandiaLavaJumpDB.soundKind
-	if oldSound and PandiaLavaJumpDB.soundKey == nil then
+	-- Test builds had one sound (sound / soundKind / soundKey / soundChannel / soundWhen).
+	local db = PandiaLavaJumpDB
+	if db.windowSound == nil and (db.sound ~= nil or db.soundKey or db.soundKind) then
 		local map = { ping = "map", click = "igOpen", warning = "raid", alarm = "alarm2" }
-		PandiaLavaJumpDB.soundKey = map[oldSound]
+		db.windowSound = (db.sound == false) and "none" or db.soundKey or map[db.soundKind] or "map"
+		db.windowChannel = db.soundChannel
 	end
-	PandiaLavaJumpDB.soundKind = nil
+	db.sound, db.soundKind, db.soundKey, db.soundChannel, db.soundWhen = nil, nil, nil, nil, nil
 	Kit.CopyDefaults(PandiaLavaJumpDB, Defaults())
 	DB = PandiaLavaJumpDB
 	if type(DB.pos) ~= "table" then
