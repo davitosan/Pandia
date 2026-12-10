@@ -472,22 +472,24 @@ do
 end
 
 -- Custom NPCs added by ID: the name comes from the game's creature cache, retried once
--- when the client has not seen the NPC yet. Unknown IDs stay unnamed.
+-- up to three times when the client has not seen the NPC yet. Unknown IDs stay unnamed.
 do
 	local list = PandiaQuestMarkersDB.customNpcs
 	W.npcNames = { [7523] = "Suffering Highborne", [2850] = "Broken Tooth" }
-	W.npcPending = { [2850] = true }
+	W.npcPending = { [2850] = 3 }
 	list[7523] = { enabled = true }
 	list[2850] = { enabled = true }
 	list[99999] = { enabled = true }
+	local startAsks = W.counts.GetHyperlink or 0
 	local page = pageFrames["Pandia Quest Markers/Custom NPCs"]
 	check("custom npcs page found", page ~= nil)
 	run("open custom npcs page", page.OnRefresh)
 	check("cached npc named on open", list[7523].name == "Suffering Highborne", list[7523].name)
 	check("uncached npc not named yet", list[2850].name == nil)
-	run("name retry", W.FlushTimers)
-	check("uncached npc named after retry", list[2850].name == "Broken Tooth", list[2850].name)
+	run("name retries", W.FlushTimers)
+	check("uncached npc named on the last retry", list[2850].name == "Broken Tooth", list[2850].name)
 	check("unknown npc stays unnamed", list[99999].name == nil)
+	check("unknown npc asked 4 times", W.counts.GetHyperlink - startAsks == 4 + 4 + 1, W.counts.GetHyperlink - startAsks)
 	local before = W.counts.GetHyperlink or 0
 	run("reopen custom npcs page", page.OnRefresh)
 	run("timers after reopen", W.FlushTimers)

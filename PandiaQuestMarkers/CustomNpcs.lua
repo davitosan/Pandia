@@ -72,11 +72,13 @@ local function LookupName(id)
 	return name ~= "" and name or nil
 end
 
-local NAME_RETRY = 1
+-- Retry delays in seconds. The game sends no event when the name arrives, so ask again a few
+-- times; a slow server can take more than a second.
+local NAME_RETRY = { 1, 2, 3 } -- after 1, 3 and 6 seconds
 local asked = {} -- IDs already looked up this session, so the list does not ask again on every refresh
 
--- Fills in the name of an unnamed entry, retrying once after NAME_RETRY seconds.
-local function FillName(id, retry)
+-- Fills in the name of an unnamed entry. try is the retry count so far (0 on the first ask).
+local function FillName(id, try)
 	local list = List()
 	local entry = list and list[id]
 	if type(entry) ~= "table" or entry.name then
@@ -88,9 +90,9 @@ local function FillName(id, retry)
 		if RefreshList then
 			RefreshList()
 		end
-	elseif retry and C_Timer then
-		C_Timer.After(NAME_RETRY, function()
-			FillName(id, false)
+	elseif NAME_RETRY[try + 1] and C_Timer then
+		C_Timer.After(NAME_RETRY[try + 1], function()
+			FillName(id, try + 1)
 		end)
 	end
 end
@@ -105,7 +107,7 @@ local function Track(id, name)
 	Say(L.CUSTOM_ADDED, Label(id, entry.name))
 	if not entry.name then
 		asked[id] = true
-		FillName(id, true)
+		FillName(id, 0)
 	end
 	return true
 end
@@ -239,7 +241,7 @@ RefreshList = function()
 		local id = sorted[i].id
 		if not sorted[i].name and not asked[id] then
 			asked[id] = true
-			FillName(id, true)
+			FillName(id, 0)
 		end
 	end
 	for i = #sorted + 1, #rows do

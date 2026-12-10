@@ -646,13 +646,13 @@ C_TooltipInfo = {
 		count("GetWorldCursor")
 		return nil
 	end,
-	-- Creature cache: W.npcNames[id] = name. W.npcPending[id] = true answers empty once,
+	-- Creature cache: W.npcNames[id] = name. W.npcPending[id] = n answers empty n times,
 	-- like an NPC the client has not seen yet, then caches it.
 	GetHyperlink = function(link)
 		count("GetHyperlink")
 		local id = tonumber(tostring(link):match("^unit:Creature%-0%-0%-0%-0%-(%d+)%-"))
 		if id and W.npcPending and W.npcPending[id] then
-			W.npcPending[id] = nil
+			W.npcPending[id] = W.npcPending[id] > 1 and W.npcPending[id] - 1 or nil
 			return { type = 2, lines = {} }
 		end
 		local name = id and W.npcNames and W.npcNames[id]
