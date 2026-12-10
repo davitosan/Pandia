@@ -24,7 +24,7 @@
 ## Notes-zhCN: 针对地面岩浆、软泥和火焰的节拍器：在节拍位于绿色跳跃区时起跳，伤害跳动就会落空。会根据延迟校正，并学习你的起跳时机。
 ## Notes-zhTW: 針對地面岩漿、軟泥和火焰的節拍器：在節拍位於綠色跳躍區時起跳，傷害跳動就會落空。會根據延遲校正，並學習你的起跳時機。
 ## Author: Ashtar Senior
-## Version: 1.0.11
+## Version: 1.0.12
 ## X-Curse-Project-ID: 1862953
 ## SavedVariables: PandiaLavaJumpDB
 ## X-License: GPL-3.0-or-later

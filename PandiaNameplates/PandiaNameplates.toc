@@ -24,7 +24,7 @@
 ## Notes-zhCN: 姓名板上显示职业染色的目标的目标名字；战斗中显示潜行者/德鲁伊连击点；每个姓名板上显示仇恨百分比。
 ## Notes-zhTW: 名條上顯示職業染色的目標的目標名字；戰鬥中顯示盜賊／德魯伊連擊點；每個名條上顯示仇恨百分比。
 ## Author: Ashtar Senior
-## Version: 1.0.11
+## Version: 1.0.12
 ## X-Curse-Project-ID: 1813508
 ## SavedVariables: PandiaNameplatesDB
 ## X-License: GPL-3.0-or-later
