@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.0.12
 
 - Custom NPCs added by NPC ID or Wowhead link now show their name instead of "Unknown NPC" when the game knows that NPC. NPCs already in your list get their name the next time you open the Custom NPCs page
 
