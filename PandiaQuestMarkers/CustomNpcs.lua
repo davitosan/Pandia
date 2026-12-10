@@ -59,14 +59,54 @@ local function UnitNpc(unit)
 	return id, name ~= "" and name or nil
 end
 
+-- Name of an NPC ID from the game's creature cache, through a unit hyperlink tooltip.
+-- nil when the client has not seen that NPC yet; the request then makes it ask the server,
+-- so a second try a moment later usually has the name.
+local function LookupName(id)
+	if not (C_TooltipInfo and C_TooltipInfo.GetHyperlink) then
+		return nil
+	end
+	local ok, data = pcall(C_TooltipInfo.GetHyperlink, "unit:Creature-0-0-0-0-" .. id .. "-0000000000")
+	local line = ok and type(data) == "table" and type(data.lines) == "table" and data.lines[1]
+	local name = type(line) == "table" and SafeText(line.leftText) or nil
+	return name ~= "" and name or nil
+end
+
+local NAME_RETRY = 1
+local asked = {} -- IDs already looked up this session, so the list does not ask again on every refresh
+
+-- Fills in the name of an unnamed entry, retrying once after NAME_RETRY seconds.
+local function FillName(id, retry)
+	local list = List()
+	local entry = list and list[id]
+	if type(entry) ~= "table" or entry.name then
+		return
+	end
+	local name = LookupName(id)
+	if name then
+		entry.name = name
+		if RefreshList then
+			RefreshList()
+		end
+	elseif retry and C_Timer then
+		C_Timer.After(NAME_RETRY, function()
+			FillName(id, false)
+		end)
+	end
+end
+
 local function Track(id, name)
 	local list = List()
 	if not list or not id then
 		return false
 	end
-	local entry = CustomLogic.Add(list, id, name)
+	local entry = CustomLogic.Add(list, id, name or LookupName(id))
 	Changed()
 	Say(L.CUSTOM_ADDED, Label(id, entry.name))
+	if not entry.name then
+		asked[id] = true
+		FillName(id, true)
+	end
 	return true
 end
 ns.TrackNpc = Track
@@ -193,6 +233,14 @@ RefreshList = function()
 		row.check:SetChecked(e.enabled)
 		row.label:SetText(Label(e.id, e.name))
 		row:Show()
+	end
+	-- Entries added by ID before names were looked up, or while the client did not know them.
+	for i = 1, #sorted do
+		local id = sorted[i].id
+		if not sorted[i].name and not asked[id] then
+			asked[id] = true
+			FillName(id, true)
+		end
 	end
 	for i = #sorted + 1, #rows do
 		rows[i]:Hide()

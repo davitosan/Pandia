@@ -646,6 +646,18 @@ C_TooltipInfo = {
 		count("GetWorldCursor")
 		return nil
 	end,
+	-- Creature cache: W.npcNames[id] = name. W.npcPending[id] = true answers empty once,
+	-- like an NPC the client has not seen yet, then caches it.
+	GetHyperlink = function(link)
+		count("GetHyperlink")
+		local id = tonumber(tostring(link):match("^unit:Creature%-0%-0%-0%-0%-(%d+)%-"))
+		if id and W.npcPending and W.npcPending[id] then
+			W.npcPending[id] = nil
+			return { type = 2, lines = {} }
+		end
+		local name = id and W.npcNames and W.npcNames[id]
+		return { type = 2, lines = name and { { leftText = name } } or {} }
+	end,
 }
 TooltipDataProcessor = { AddTooltipPostCall = noop }
 C_QuestLog = {

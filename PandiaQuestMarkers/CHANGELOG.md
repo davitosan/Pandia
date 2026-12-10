@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Custom NPCs added by NPC ID or Wowhead link now show their name instead of "Unknown NPC" when the game knows that NPC. NPCs already in your list get their name the next time you open the Custom NPCs page
+
 ## 1.0.11
 
 - No changes in this addon; version matches the other Pandia addons (first release of Pandia Lava Jump)
