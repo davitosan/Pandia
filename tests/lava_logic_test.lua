@@ -322,6 +322,27 @@ do
 	check("tracks end after BURN_MAX", M.IsBurnTick(c, t + 2.02), false)
 end
 
+-- A miss after a minute of dodging: the learned tick length was a little short (2.01s against
+-- a real 2.025s), so the beat is 0.45s behind. The hit still re-anchors, is graded a hit, and
+-- the span from the first hit fixes the tick length.
+do
+	local s = M.New(2)
+	local P = 2.025
+	M.Hit(s, 100, true)
+	M.Hit(s, 100 + P - 0.015, true)
+	M.Hit(s, 100 + 2 * P - 0.03, true)
+	near("short learned period", s.period, 2.01, 0.001)
+	local results = {}
+	local miss = 100 + 32 * P
+	run(s, 100 + 2 * P, miss - 0.3, 0.06, 0.5, yes)
+	run(s, miss - 0.3, miss, 0.06, 0.5, no, function(r) results[#results + 1] = r end)
+	check("late miss re-anchors", M.Hit(s, miss, true), "sync")
+	run(s, miss, miss + 1, 0.06, 0.5, no, function(r) results[#results + 1] = r end)
+	check("late miss graded a hit", results[#results], "hit")
+	near("period fixed by the long span", s.period, P, 0.002)
+	check("mob hit half a tick off still ignored", M.Hit(s, miss + 3 * P + P / 2, true), "offbeat")
+end
+
 if fails > 0 then
 	print(fails .. " failed")
 	os.exit(1)
