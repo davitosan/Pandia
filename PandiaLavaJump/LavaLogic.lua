@@ -18,6 +18,11 @@ M.DEFAULT_PERIOD = 2.0
 M.MIN_PERIOD = 1.9
 M.MAX_PERIOD = 2.15
 M.SYNC_TOL = 0.25 -- a hit this close to a predicted tick re-anchors the beat
+-- After a dodging streak the beat has run on the learned tick length alone, so a small error
+-- in it adds up: the tolerance grows by DRIFT_TOL per tick since the last hit, up to
+-- SYNC_TOL_MAX (well under half a tick, so the tick count stays unambiguous).
+M.DRIFT_TOL = 0.015
+M.SYNC_TOL_MAX = 0.6
 M.AGREE_TOL = 0.15 -- two hits this close to k ticks apart agree with each other
 M.GRACE = 0.4 -- how long after the expected hit a tick is graded
 M.MAX_LEAD = 1.6
@@ -65,6 +70,7 @@ function M.New(period)
 		anchor = nil, -- time of the last on-beat hit; nil while no session runs
 		parity = 0, -- flips the slider direction so it keeps bouncing across re-anchors
 		hits = {}, -- recent on-beat hit times, oldest first
+		hitTicks = {}, -- the tick number of each of those hits
 		cand = nil, -- an unconfirmed hit (off beat, or no session yet and not swimming)
 		lastHit = nil,
 		live = nil, -- last hit or dodge: a dodging streak keeps the session going
@@ -81,8 +87,22 @@ function M.New(period)
 	}
 end
 
--- Tick length from a chain of hits: total time over total ticks between them.
-function M.EstimatePeriod(hits, guess)
+-- How far a hit k ticks after the anchor may be from the prediction and still be on the beat.
+function M.SyncTol(k)
+	return Clamp(M.SYNC_TOL + M.DRIFT_TOL * ((k or 1) - 1), M.SYNC_TOL, M.SYNC_TOL_MAX)
+end
+
+-- Tick length from a chain of hits: total time over total ticks between them. With ticks
+-- (each hit's tick number) it spans the oldest to the newest hit, so hits a long dodging
+-- streak apart pin the length down far better than neighbours do.
+function M.EstimatePeriod(hits, guess, ticks)
+	if ticks and #hits >= 2 then
+		local k = ticks[#ticks] - ticks[1]
+		if k >= 1 then
+			return Clamp((hits[#hits] - hits[1]) / k, M.MIN_PERIOD, M.MAX_PERIOD)
+		end
+		return guess
+	end
 	local sumDt, sumK = 0, 0
 	for i = 2, #hits do
 		local k = TicksBetween(hits[i - 1], hits[i], guess, M.SYNC_TOL)
@@ -119,23 +139,29 @@ function M.Mark(s, i)
 	return s.marks[idx]
 end
 
-local function PushHit(s, t)
-	local hits = s.hits
-	hits[#hits + 1] = t
-	if #hits > M.MAX_HITS then
+local function PushHit(s, t, k)
+	local hits, ticks = s.hits, s.hitTicks
+	local n = #hits
+	ticks[n + 1] = n > 0 and ticks[n] + (k or 1) or 0
+	hits[n + 1] = t
+	if n + 1 > M.MAX_HITS then
 		table.remove(hits, 1)
+		table.remove(ticks, 1)
 	end
 end
 
 local function Start(s, first, t)
 	for i = #s.hits, 1, -1 do
 		s.hits[i] = nil
+		s.hitTicks[i] = nil
 	end
 	if first then
 		PushHit(s, first)
+		PushHit(s, t, Round((t - first) / s.period))
+	else
+		PushHit(s, t)
 	end
-	PushHit(s, t)
-	s.period = M.EstimatePeriod(s.hits, s.period)
+	s.period = M.EstimatePeriod(s.hits, s.period, s.hitTicks)
 	s.anchor, s.lastHit, s.live, s.cand, s.chain = t, t, t, nil, nil
 	s.parity, s.nextDeadline, s.lastCross, s.pDeadline = 0, nil, -math.huge, nil
 	s.markHead, s.markCount, s.dodged, s.hitCount, s.outs = 0, 0, 0, 0, 0
@@ -185,23 +211,24 @@ function M.Hit(s, t, trusted, need)
 		return "dup"
 	end
 	local err = t - (s.anchor + k * s.period)
-	if abs(err) > M.SYNC_TOL then
+	if abs(err) > M.SyncTol(k) then
 		local cand = s.cand
 		if cand and TicksBetween(cand, t, s.period, M.AGREE_TOL) then
 			-- Two off-beat hits agree: the beat we had was wrong (the session started on a
 			-- mob's hit). Re-anchor on them, keep the slider going the same way.
-			local parity = (s.parity + k) % 2
+			-- Keep the tick length: two hits are a poor measure of it.
+			local parity, period = (s.parity + k) % 2, s.period
 			local marks, head, count, dodged, hitCount = s.marks, s.markHead, s.markCount, s.dodged, s.hitCount
 			Start(s, cand, t)
-			s.parity = parity
+			s.parity, s.period = parity, period
 			s.marks, s.markHead, s.markCount, s.dodged, s.hitCount = marks, head, count, dodged, hitCount
 			return "sync"
 		end
 		s.cand = t
 		return "offbeat"
 	end
-	PushHit(s, t)
-	s.period = M.EstimatePeriod(s.hits, s.period)
+	PushHit(s, t, k)
+	s.period = M.EstimatePeriod(s.hits, s.period, s.hitTicks)
 	s.parity = (s.parity + k) % 2
 	s.anchor, s.lastHit, s.live, s.cand = t, t, t, nil
 	return "sync"
@@ -229,16 +256,18 @@ function M.Step(s, now, lead, window, isFalling)
 		s.lastCross = s.nextDeadline
 		s.pDeadline = s.nextDeadline
 		s.pFalling = isFalling and isFalling() and true or false
+		s.pTol = M.SyncTol(Round((s.pDeadline + lead - s.anchor) / P))
 	end
 	s.nextDeadline = deadline
 
 	local result
 	local pd = s.pDeadline
-	if pd and now >= pd + lead + M.GRACE then
+	local tol = s.pTol or M.SYNC_TOL
+	if pd and now >= pd + lead + math.max(M.GRACE, tol) then
 		local expect = pd + lead
 		s.gradeDeadline = pd
 		s.gradeErr = s.lastHit and (s.lastHit - expect) or nil
-		local hit = s.lastHit and abs(s.lastHit - expect) <= M.SYNC_TOL
+		local hit = s.lastHit and abs(s.lastHit - expect) <= tol
 		if hit then
 			result = "hit"
 		elseif s.pFalling then
