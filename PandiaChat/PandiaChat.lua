@@ -214,8 +214,11 @@ local function ApplySticky()
 	for i = 1, #STICKY_KEYS do
 		local key = STICKY_KEYS[i]
 		local info = ChatTypeInfo[key]
-		if info then
-			info.sticky = DB.sticky[key] and 1 or 0
+		local want = DB.sticky[key] and 1 or 0
+		-- Every write taints the field; the chat edit box reads it on close and then
+		-- does arithmetic on its (secret) header width, which errors. Write real changes only.
+		if info and info.sticky ~= want then
+			info.sticky = want
 		end
 	end
 end

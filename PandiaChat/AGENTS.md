@@ -58,6 +58,7 @@ Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have *
 - `SetMaxLines` clears the window and does not survive a reload: apply it per frame at `PLAYER_LOGIN` **before** restoring history, then only when the value changes (`appliedMaxLines[frame]`).
 - Side buttons: only `Show()` frames Pandia hid itself (`hiddenByPandia`); Blizzard hides some on its own.
 - Sliders debounce `AfterChange` (one `ApplyAll` after the drag settles); `ScheduleApply` coalesces to one call per frame.
+- Sticky: write `ChatTypeInfo[type].sticky` only when it differs from the current value. Every write taints that field; `ChatFrameEditBox` reads it in `ResetChatType`, then does arithmetic on the header width, which errors when that width is secret. With default settings Pandia must never write.
 - Turning clamp-to-edge **off** leaves Blizzard insets alone (do not invent old values).
 
 ## Options
