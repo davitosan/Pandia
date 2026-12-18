@@ -17,6 +17,11 @@
 !/tools/
 !/tools/**
 !/.luacheckrc
+!/.claude/
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
+!/.claude/skills/
 !/PandiaNameplates/
 !/PandiaNameplates/**
 !/PandiaQuestLinks/

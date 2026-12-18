@@ -1,80 +1,37 @@
 # Pandia Chat
 
-Read [../AGENTS.md](../AGENTS.md) first (workspace rules). This file is Chat-only.
+Keeps chat settings that have no Esc → Options control and no chat-tab right-click control (font flags and shadow, fade, clamp to edge, insert mode, max lines, sticky channels, side buttons), and optionally saves chat history across sessions.
 
-## Purpose
-
-Persist chat FontString / ScrollingMessageFrame / ChatFrame settings that have **no** Esc → Options control and **no** chat-tab right-click control. Optionally save chat history across sessions.
-
-## Skip (stock already covers)
-
-- Font size
-- Chat background color / opacity
-- Channel colors, class colors, timestamps, and other Esc chat options
-
-## Include
-
-| Area | APIs / knobs |
-|------|----------------|
-| Font | `SetFont` flags (`OUTLINE` / thin / thick), `SetShadowOffset`, `SetShadowColor`, optional face path, `ChatFontNormal` |
-| Fade | `SetFading`, `SetTimeVisible`, `SetFadeDuration` |
-| Layout | `SetClampedToScreen` + `SetClampRectInsets(0,0,0,0)` when edge snap is on; `SetInsertMode` |
-| History (live) | `SetMaxLines` only when override enabled **and** the value changed (clears the window) |
-| History (saved) | `hooksecurefunc` post-hook on `AddMessage` (never replace the method: taint), line-capped buffer trimmed in batches, LibDeflate compress + `EncodeForPrint` into SV; skip Combat Log |
-| Sticky | `ChatTypeInfo[type].sticky` for say/party/raid/instance/guild/officer/whisper/channel |
-| Side buttons | Show/Hide `ChatFrameNButtonFrame` and `ChatFrameMenuButton` |
-
-## Key files
-
-- `PandiaChat.toc` — Forever load gate, `PandiaChatDB`, `PandiaChatHistoryDB` (per-character), libs, compartment
-- `Libs/LibStub`, `Libs/LibDeflate` — vendored; compress history blobs
-- `HistoryCodec.lua` — pure escape/serialize/trim (`PandiaChatHistoryCodec`); covered by `../tests/chat_history_test.lua`
-- `PandiaChatHistory.lua` — capture, flush/restore, session break
-- `PandiaChat.lua` — `ApplyAll`, options canvas
-- `Locales.lua` → `PandiaChatLocale`
+Stock options already cover font size, background color and opacity, channel and class colors and timestamps. Do not duplicate them.
 
 ## Vendored libs
 
-- `Libs/LibDeflate` — **LibDeflate 1.0.2-release**, zlib License (compatible with GPL-3.0-or-later). Keep `LICENSE.txt`. Upstream: https://github.com/SafeteeWoW/LibDeflate. Do not edit for feature work; upgrade by replacing the upstream file and re-checking the license notice.
-- `Libs/LibStub` — public domain **LibStub minor 2** (Kaelten et al.). Hand-copied standard stub (upstream fetch failed when vendoring); not a byte-identical git pin. Same API LibDeflate expects. Optional: LibDeflate also runs if LibStub is absent. Prefer replacing with an official `LibStub.lua` when convenient; do not invent API changes.
+- `Libs/LibDeflate`: LibDeflate 1.0.2-release, zlib License; keep `LICENSE.txt`. Do not edit it for feature work; upgrade by replacing the upstream file and re-checking the license notice.
+- `Libs/LibStub`: public-domain LibStub minor 2, hand-copied rather than a pinned upstream file. Replace it with an official `LibStub.lua` when convenient; do not change its API. LibDeflate also runs without it.
 
-## Saved history rules
+## Saved history
 
-- Default store: `PandiaChatHistoryDB` (per character). Option `historyShared` uses `PandiaChatDB.sharedHistory` instead.
-- Never hook / save the combat-log frame.
-- Skip `issecretvalue` chat lines (Forever instance lockdown); do not compare or serialize them.
-- In-memory buffer while playing; compress only on `PLAYER_LOGOUT` (and when switching stores). Trimming never compresses.
+- Store: `PandiaChatHistoryDB` (per character), or `PandiaChatDB.sharedHistory` with option `historyShared`.
+- Capture with a `hooksecurefunc` post-hook on `AddMessage`. Replacing the method taints chat.
+- Never hook or save the Combat Log frame.
+- Skip `issecretvalue` lines (Forever instance lockdown); do not compare or serialize them.
+- Keep an in-memory buffer, trimmed in batches by line count only (no age pruning). Compress (LibDeflate + `EncodeForPrint`) only on `PLAYER_LOGOUT` and when switching stores. Raw deflate bytes in SavedVariables corrupt the file, so always `EncodeForPrint`.
 - SV format V3: one `rrggbb<TAB>escaped text` line per message. V1 (three float colors) and V2 still load.
-- Battle.net names (`|Kq2|k` Kstrings) and `BNplayer` link IDs are session-only: never save them raw. Capture swaps each Kstring for the friend's BattleTag between `\001` marks (`Codec.StabilizeBNet`); restore looks the BattleTag up again and rebuilds the Kstring and link ID (`Codec.ResolveBNet`). Unknown friends lose the link. V1/V2 Kstrings load as unknown.
-- Do **not** write raw deflate bytes into SavedVariables — always `EncodeForPrint`.
-- Restore via `frame:AddMessage` with a restoring flag so the post-hook does not double-save.
-- After restore, inject one grey `SESSION_BREAK` line per chat window (not Combat Log), using the client chat timestamp format when timestamps are on. Saved into history so past reloads stay marked.
-- Offline guild gap-fill via `C_Club` is **not** supported: club message bodies are protected and cannot be injected into ChatFrame (use the Guild window / Guildy for that).
+- Battle.net names (`|Kq2|k` Kstrings) and `BNplayer` link IDs change every session, so never save them raw. Capture swaps each Kstring for the friend's BattleTag between `\001` marks (`Codec.StabilizeBNet`); restore looks the BattleTag up and rebuilds the Kstring and link ID (`Codec.ResolveBNet`). Unknown friends lose the link.
+- Restore through `frame:AddMessage` with a restoring flag so the post-hook does not save twice.
+- After restore, add one grey `SESSION_BREAK` line per window (not Combat Log), with the client timestamp format when timestamps are on. It is saved into history so past reloads stay marked.
+- Offline guild messages via `C_Club` cannot be filled in: club message bodies are protected and cannot be injected into a ChatFrame.
 
-## Apply rules (live UI)
+## Applying settings
 
-- Preserve each window’s current font **size** from `GetFont()`; never own size permanently.
-- Re-apply on login, `UPDATE_CHAT_WINDOWS`, after `FCF_SetChatWindowFontSize`, and on options edits.
-- `SetMaxLines` clears the window and does not survive a reload: apply it per frame at `PLAYER_LOGIN` **before** restoring history, then only when the value changes (`appliedMaxLines[frame]`).
+- Keep each window's current font size from `GetFont()`; Pandia never owns size.
+- Re-apply on login, `UPDATE_CHAT_WINDOWS`, after `FCF_SetChatWindowFontSize`, and on option edits. Sliders debounce to one `ApplyAll` after the drag; `ScheduleApply` coalesces to one call per frame.
+- `SetMaxLines` clears the window and does not survive a reload: apply it per frame at `PLAYER_LOGIN` before restoring history, then only when the value changes (`appliedMaxLines[frame]`).
 - Side buttons: only `Show()` frames Pandia hid itself (`hiddenByPandia`); Blizzard hides some on its own.
-- Sliders debounce `AfterChange` (one `ApplyAll` after the drag settles); `ScheduleApply` coalesces to one call per frame.
-- Sticky: write `ChatTypeInfo[type].sticky` only when it differs from the current value. Every write taints that field; `ChatFrameEditBox` reads it in `ResetChatType`, then does arithmetic on the header width, which errors when that width is secret. With default settings Pandia must never write.
-- Turning clamp-to-edge **off** leaves Blizzard insets alone (do not invent old values).
+- Sticky: write `ChatTypeInfo[type].sticky` only when it differs from the current value. Every write taints that field, and `ChatFrameEditBox` reads it in `ResetChatType` before arithmetic on a header width that can be secret. With default settings Pandia must not write it.
+- Turning clamp-to-edge off leaves Blizzard's insets alone.
+- Do not replace Blizzard chat frames or message filters.
 
 ## Options
 
-- Parent canvas + `Settings.RegisterCanvasLayoutSubcategory` pages: **Display** (font/fade/layout/side buttons), **History** (live max-lines + saved), **Sticky** (two-column type toggles), **Minimap** (from `Launcher.lua`). Parent holds blurb + Reset.
-- Register with `C_Timer.After(0, …)` off `ADDON_LOADED`
-- Outline / font face / insert mode: `WowStyle1DropdownTemplate` (cycle-button fallback)
-- Shadow X/Y: sliders ±5 px; shadow alpha on the color picker only
-- Controls use `GameTooltip` tips from `L.TIP_*`
-- Compartment → `PandiaChat_OnAddonCompartmentClick` → open **Display** by `GetID()`; block in combat
-- No slash commands
-
-## Do not
-
-- Replace Blizzard chat frames or message filters
-- Open settings in combat
-- Duplicate stock font-size or background opacity UI
-- Save Combat Log
-- Age-prune history (line cap only)
+Unlike the other addons: the parent page holds the blurb and Reset, then **Display**, **History**, **Sticky** and the launcher's **Minimap**. The compartment opens Display. Dropdowns use `WowStyle1DropdownTemplate` with a cycle-button fallback.
