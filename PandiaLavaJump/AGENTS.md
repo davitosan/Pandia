@@ -1,18 +1,8 @@
 # Pandia Lava Jump
 
-Read [../AGENTS.md](../AGENTS.md) first (workspace rules). This file is Lava Jump-only.
+A metronome for ground damage (lava, slime, fire): one beat per server damage tick, drawn in a user-chosen style. Being airborne when the tick lands avoids the damage.
 
-## Purpose
-
-A metronome for ground damage (lava, slime, fire): one beat per server damage tick, drawn in a user-chosen style (default Scrolling beats: upcoming ticks scroll into a fixed jump line). Being airborne when the tick lands avoids the damage.
-
-## Key files
-
-- `PandiaLavaJump.toc` — Forever load gate, `PandiaLavaJumpDB`
-- `LavaLogic.lua` — pure timing (`PandiaLavaJumpLogic`): hit sync, learned tick length, marker height, jump window, dodge/hit grading, session end. Covered by `../tests/lava_logic_test.lua`
-- `Styles.lua` — display styles (`ns.GetStyleView`): scroll, slider, fill, ring, pulse. Slider, fill and scroll take a layout (`DB.layout`: the jump end, left/right/bottom/top); slider can jump at both ends (`DB.bothEnds`). Scroll beats use the player's class color (no option). Ring and pulse take a size direction (`DB.dirs[style]`: shrink/grow; defaults ring shrink, pulse grow). Views are cached per root and `ns.ViewKey(style, layout, bothEnds, dirs)`; the Display page has its own preview root. Each view gets `Update(f, x, inWindow, P)` per frame, `SetActive` on window changes, `Zone(frac)` on settings changes. `ring.tga` / `dot.tga` are generated white textures tinted with `SetVertexColor`.
-- `PandiaLavaJump.lua` — `UNIT_COMBAT` handling, root frame (JUMP text, marks, ping, hit flash hang off the style's holder), test mode (toggle, stops itself after 60s), options pages (parent blurb, Display with a live preview, Timing, Alerts, then the launcher's Minimap). Alerts: Show JUMP text, then the jump zone sound (Quest Markers sound list, None first, Preview) and channel, saved as `DB.windowSound` / `DB.windowChannel` (default Raid warning on SFX)
-- `Locales.lua` → `PandiaLavaJumpLocale`
+Player-facing text says "jump zone", never "window": players read "window" as a frame. Code and DB keys may keep `window`.
 
 ## Timing model
 
@@ -26,13 +16,7 @@ A metronome for ground damage (lava, slime, fire): one beat per server damage ti
 
 ## Forever / API notes
 
-- `COMBAT_LOG_EVENT_UNFILTERED` is forbidden for addons. `UNIT_COMBAT` on "player" gives action and school readable (checked in game 2026-12-08: lava = "WOUND", school 4) but the **amount is secret**; `UnitHealth("player")` is secret too. Never read the amount.
+- Addons cannot use the combat log on Forever. `UNIT_COMBAT` on "player" gives readable action and school (checked in game 2026-12-08: lava = "WOUND", school 4), but the amount is secret, and so is `UnitHealth("player")`. Never read or compare the amount.
 - Accepted schools: 4 (fire) and 8 (nature, slime). Accepted actions: WOUND, ABSORB, RESIST, IMMUNE.
-- Hot path: `OnUpdate` only runs while the metronome is shown. Per frame each style moves at most three regions (scroll: three beats); colors, marks and zones change only on state changes; ping is read every 5s. Exception: `IsFalling()` is polled per frame for up to ~1.2s after a jump press, to find the landing.
-
-## Do not
-
-- Read or compare the `UNIT_COMBAT` amount.
-- Add slash commands (options UI only).
-- Show the frame outside a session or test.
-- Say "window" in player-facing text: the UI calls it the jump zone (players read "window" as a frame). Code and DB keys may keep `window`.
+- The frame shows only during a session or test mode, and `OnUpdate` runs only while it shows. Per frame each style moves at most three regions; colors, marks and zones change only on state changes; ping is read every 5s. The exception is polling `IsFalling()` for up to ~1.2s after a jump press, to find the landing.
+- Styles (`Styles.lua`) get `Update(f, x, inWindow, P)` per frame, `SetActive` on window changes and `Zone(frac)` on settings changes; views are cached per root and `ns.ViewKey(...)`. `ring.tga` / `dot.tga` are white textures tinted with `SetVertexColor`.

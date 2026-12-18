@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(gh pr merge*)",
+      "mcp__t3-code__pull_request_merge",
+      "Bash(git push*--force*main*)",
+      "Bash(git push*-f *main*)",
+      "Bash(git push*+main*)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/.claude/hooks/guard-paths.sh\""
+          }
+        ]
+      }
+    ]
+  }
+}

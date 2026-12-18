@@ -1,6 +1,7 @@
 # WoW AddOns folder — only track Pandia addons
 /*
 !/.gitignore
+!/.gitattributes
 !/AGENTS.md
 !/CLAUDE.md
 !/LICENSE
@@ -17,6 +18,11 @@
 !/tools/
 !/tools/**
 !/.luacheckrc
+!/.claude/
+/.claude/*
+!/.claude/settings.json
+!/.claude/hooks/
+!/.claude/skills/
 !/PandiaNameplates/
 !/PandiaNameplates/**
 !/PandiaQuestLinks/
