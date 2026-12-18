@@ -33,10 +33,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Fetch main (lint compares PandiaPlateSlots.lua against it)
+        run: git fetch --depth=1 origin +refs/heads/main:refs/remotes/origin/main
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Install lupa (embedded LuaJIT for bytecode checks)
         run: pip install lupa
-      - name: Lint (compile, accidental globals, use-before-declare, shared files identical, encoding)
+      - name: Lint (compile, globals, use-before-declare, shared files, encoding, Forever rules, slot VERSION)
         run: python tools/lint.py

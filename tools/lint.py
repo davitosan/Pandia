@@ -9,10 +9,14 @@ Run from the repo root:  pip install lupa && python3 tools/lint.py
    declared, which silently reads nil at runtime).
 4. Shared files are byte-identical in every addon that ships them (see SHARED).
 5. Sources are UTF-8 without BOM (UTF-16 breaks the client loader).
+6. Forever rules: no SetRaidTarget, combat log or slash commands in code, and every .toc has the
+   Forever load gate.
+7. PandiaPlateSlots.lua changed since origin/main must raise its VERSION (newest loaded copy wins).
 """
 import hashlib
 import pathlib
 import re
+import subprocess
 import sys
 
 from lupa import luajit21
@@ -38,6 +42,36 @@ ALLOWED_GLOBAL_WRITES = {
     "PandiaLavaJumpLogic",
     "PandiaChatLocale", "PandiaNameplatesLocale", "PandiaQuestLinksLocale", "PandiaQuestMarkersLocale", "PandiaLavaJumpLocale",
 }
+
+FOREVER_GATE = ["## Interface: 16001", "## AllowLoadGameType: forever", "## ExcludeLoadGameType: standard, classic"]
+# Code (comments stripped) that breaks a Forever rule -> why.
+FORBIDDEN = [
+    (re.compile(r"\bSetRaidTarget\s*\("), "calls SetRaidTarget, which is protected on Forever (Quest Markers marks through the secure /tm !N macro)"),
+    (re.compile(r"COMBAT_LOG_EVENT_UNFILTERED"), "uses COMBAT_LOG_EVENT_UNFILTERED, which Forever forbids for addons"),
+    (re.compile(r"\bSlashCmdList\b|\bSLASH_\w+"), "registers a slash command (Pandia addons are options-UI only)"),
+]
+PLATE_SLOTS = "PandiaNameplates/PandiaPlateSlots.lua"
+
+
+def lua_version(src):
+    m = re.search(rb"^local VERSION = (\d+)", src, re.M)
+    return int(m.group(1)) if m else None
+
+
+def check_plate_slots_version(problems):
+    try:
+        base = subprocess.run(["git", "show", f"origin/main:{PLATE_SLOTS}"], cwd=ROOT,
+                              capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError):
+        print(f"note: no origin/main to compare {PLATE_SLOTS} with; VERSION bump not checked")
+        return
+    head = (ROOT / PLATE_SLOTS).read_bytes()
+    if base.replace(b"\r\n", b"\n") == head.replace(b"\r\n", b"\n"):
+        return
+    old, new = lua_version(base), lua_version(head)
+    if new is None or (old is not None and new <= old):
+        problems.append(f"{PLATE_SLOTS}: changed since origin/main but VERSION is {new} (was {old}); bump it")
+
 
 LUA = r'''
 local ju = require("jit.util")
@@ -90,6 +124,11 @@ def main():
                 problems.append(f"{rel}: must be UTF-8 without BOM")
                 continue
             src = raw.decode("utf-8")
+            for n, line in enumerate(src.splitlines(), 1):
+                code = line.split("--", 1)[0]
+                for pattern, why in FORBIDDEN:
+                    if pattern.search(code):
+                        problems.append(f"{rel}:{n}: {why}")
             result, err = scan(src, str(rel))
             if result is None:
                 problems.append(f"{rel}: does not compile: {err}")
@@ -113,6 +152,13 @@ def main():
                 problems.append(f"{addon}/{shared}: missing (shared file must exist in {", ".join(owners)})")
         if len(set(digests.values())) > 1:
             problems.append(f"{shared} differs between addons: copy one version to {", ".join(owners)}")
+    for addon in ADDONS:
+        toc = ROOT / addon / f"{addon}.toc"
+        lines = {l.strip() for l in toc.read_text(encoding="utf-8").splitlines()}
+        for gate in FOREVER_GATE:
+            if gate not in lines:
+                problems.append(f"{toc.relative_to(ROOT)}: missing Forever load gate line '{gate}'")
+    check_plate_slots_version(problems)
     for p in problems:
         print(p)
     if problems:
