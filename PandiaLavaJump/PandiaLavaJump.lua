@@ -576,6 +576,21 @@ local PAIR_WINDOW = 0.1
 local lastSpellText = -math.huge
 local burns = {} -- Logic.AddBurn tracks for the burns those spells leave
 
+-- A mob's poison or fire DoT ticks as plain "DAMAGE" on the 2s beat too (poison checked in
+-- game 2026-12-16: WOUND school 8, out of combat). Its debuff shows up in combat text as
+-- SPELL_AURA_START_HARMFUL / SPELL_AURA_END_HARMFUL, so harmful auras are counted, and while
+-- one is up a hit on land does not start a session (swimming in lava still does). The count
+-- is forgotten after DEBUFF_MAX seconds without a change, in case an end was missed.
+local DEBUFF_MAX = 60
+local debuffs, debuffAt = 0, -math.huge
+
+local function DebuffUp(now)
+	if debuffs > 0 and now - debuffAt > DEBUFF_MAX then
+		debuffs = 0
+	end
+	return debuffs > 0
+end
+
 -- Print timing to chat also names each combat text kind and whether a hit counted.
 local function DebugLine(text)
 	if DB and DB.debug then
@@ -589,6 +604,11 @@ local function OnCombatText(kind)
 		return
 	end
 	DebugLine("text " .. kind)
+	if kind == "SPELL_AURA_START_HARMFUL" then
+		debuffs, debuffAt = debuffs + 1, GetTime()
+	elseif kind == "SPELL_AURA_END_HARMFUL" then
+		debuffs, debuffAt = math.max(debuffs - 1, 0), GetTime()
+	end
 	-- A spell hit (SPELL_DAMAGE, SPELL_RESIST, ...). Auras, heals and energize also show up
 	-- (PERIODIC_HEAL, SPELL_AURA_END, ...) and may share a frame with a lava tick.
 	if kind:find("^SPELL_") and not (kind:find("AURA", 1, true) or kind:find("HEAL", 1, true) or kind:find("ENERGIZE", 1, true)) then
@@ -631,6 +651,10 @@ function GroundHit(t)
 		trusted = true
 	end
 	if not Logic.Active(S) then
+		if not trusted and DebuffUp(t) then
+			DebugLine("hit ignored (debuff)")
+			return
+		end
 		S.period = Logic.New(DB.period).period
 	end
 	local r = Logic.Hit(S, t, trusted)
@@ -649,6 +673,7 @@ events:SetScript("OnEvent", function(_, event, ...)
 	elseif event == "COMBAT_TEXT_UPDATE" then
 		OnCombatText(...)
 	elseif event == "PLAYER_ENTERING_WORLD" or event == "PLAYER_DEAD" then
+		debuffs = 0
 		if Logic.Active(S) then
 			EndSession()
 		end

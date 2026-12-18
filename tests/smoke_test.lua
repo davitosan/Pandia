@@ -726,6 +726,24 @@ do
 	run("fade", W.Frames, 60, 1 / 60)
 	check("loading screen ends the session", not shown())
 	check("first-session hint marked as seen", PandiaLavaJumpDB.hintSeen == true)
+	-- A mob's poison DoT ticks as plain DAMAGE on the beat too; while its debuff is up, hits on
+	-- land do not start it. Once the debuff ends they do again.
+	W.Fire("COMBAT_TEXT_UPDATE", "SPELL_AURA_START_HARMFUL")
+	run("poison tick", lava, 8)
+	W.time = W.time + 2.02
+	run("poison tick 2", lava, 8)
+	W.Frames(5, 1 / 60)
+	check("a DoT on land does not start it", not shown())
+	W.Fire("COMBAT_TEXT_UPDATE", "SPELL_AURA_END_HARMFUL")
+	W.time = W.time + 2.02
+	run("slime tick", lava, 8)
+	W.time = W.time + 2.02
+	run("slime tick 2", lava, 8)
+	check("slime after the debuff ends shows it", shown())
+	W.Fire("PLAYER_ENTERING_WORLD")
+	run("fade", W.Frames, 60, 1 / 60)
+	W.Fire("PLAYER_ENTERING_WORLD")
+	run("fade", W.Frames, 60, 1 / 60)
 	-- Self-calibration: jumping late in the zone and still getting hit (the server moment was
 	-- earlier) moves the zone earlier, after a few samples.
 	do
